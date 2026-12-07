@@ -355,3 +355,10 @@ details.faq-item[open]{border-color:#D9CBB0;box-shadow:0 10px 26px rgba(31,51,36
 @media (max-width:559px){.take-list{background:none;border:0;box-shadow:none;border-radius:0;padding:0}.take-list li{padding:13px 2px;border-bottom:1px solid #E4DCCB}.take-list li:last-child{border-bottom:0}}
 .band-white .step-num{top:auto;bottom:-22px;right:10px;font-size:110px;-webkit-text-stroke:1.2px rgba(232,160,110,.22)}
 .band-white .step p,.band-white .step h3{position:relative;z-index:1}
+
+.trip-fee{margin-top:18px;background:rgba(246,241,231,.07);border:1px solid rgba(246,241,231,.18);border-radius:14px;padding:14px 16px;max-width:420px}
+.trip-fee strong{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#E8A06E;margin-bottom:6px}
+.trip-fee ul{list-style:none;margin:0;padding:0}
+.trip-fee li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid rgba(246,241,231,.12);font-size:15px;color:#F6F1E7}
+.trip-fee li:last-child{border-bottom:0}
+.trip-fee b{font-variant-numeric:tabular-nums}
