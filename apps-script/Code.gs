@@ -528,7 +528,7 @@ function newCode_() {
 function firstName_(n) { const f = String(n || '').trim().split(/\s+/)[0]; return f ? f.charAt(0).toUpperCase() + f.slice(1).toLowerCase() : 'there'; }
 function clean_(d) {
   const out = {};
-  Object.keys(d).slice(0, 40).forEach(function (k) { const v = d[k]; out[String(k).slice(0, 40)] = typeof v === 'string' ? v.slice(0, k === 'photo' ? 40000 : 2000) : v; });
+  Object.keys(d).slice(0, 40).forEach(function (k) { const v = d[k]; out[String(k).slice(0, 40)] = typeof v === 'string' ? v.slice(0, 2000) : v; });
   if (out.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(out.email)) out.email = '';
   if (out.code) out.code = String(out.code).replace(/[^A-Z0-9]/g, '').slice(0, 16);
   return out;
@@ -569,13 +569,12 @@ function testAcceptFlow() {
  * crewTick (every 10 min) emails approved applicants their sign-in link and emails the roster about posted jobs.
  * Customer names and addresses are NEVER stored here: crew only get the meet point.
  */
-const CREW_COLS = ['Email', 'Name', 'Phone', 'Status', 'Applied', 'Screening', 'Login token', 'Login expires', 'Session token', 'Session expires', 'KCJH ID', 'Welcomed', 'Password hash', 'Password salt', 'Profile', 'Photo', 'Agreement signed'];
+const CREW_COLS = ['Email', 'Name', 'Phone', 'Status', 'Applied', 'Screening', 'Login token', 'Login expires', 'Session token', 'Session expires', 'KCJH ID', 'Welcomed'];
 const JOB_COLS = ['Job ID', 'Date', 'Start', 'Area', 'Pay', 'Meet point', 'Notes for crew', 'Crew needed', 'Status', 'Claimed by', 'Claimed at', 'Alerted at', 'Calendar event', 'Jobber visit'];
 
 function crewSheets_() {
   const ss = sheet_().ss;
   let c = ss.getSheetByName('Crew'); if (!c) { c = ss.insertSheet('Crew'); c.appendRow(CREW_COLS); c.setFrozenRows(1); }
-  if (c.getLastColumn() < CREW_COLS.length) c.getRange(1, 1, 1, CREW_COLS.length).setValues([CREW_COLS]);
   let j = ss.getSheetByName('Jobs'); if (!j) { j = ss.insertSheet('Jobs'); j.appendRow(JOB_COLS); j.setFrozenRows(1); }
   return { crew: c, jobs: j };
 }
@@ -598,12 +597,6 @@ function crew_(d) {
   if (d.type === 'crew_session') return crewSession_(d);
   if (d.type === 'crew_data') return crewData_(d);
   if (d.type === 'crew_claim') return crewClaim_(d);
-  if (d.type === 'crew_pwlogin') return crewPwLogin_(d);
-  if (d.type === 'crew_setpw') return crewSetPw_(d);
-  if (d.type === 'crew_sign') return crewSign_(d);
-  if (d.type === 'crew_agreement') return crewAgreementPdf_(d);
-  if (d.type === 'crew_profile') return crewProfile_(d);
-  if (d.type === 'crew_photo') return crewPhoto_(d);
   return { ok: false };
 }
 
@@ -668,18 +661,9 @@ function crewData_(d) {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const jobs = rows_(crewSheets_().jobs).filter(function (j) { return j[0] && !(j[1] instanceof Date && j[1] < today); });
   const claimed = function (j) { return String(j[9] || '').toLowerCase().split(',').map(function (x) { return x.trim(); }).filter(String); };
-  const ro = rosterFor_(me);
-  const prof = parseJ_(me[14]); const sig = parseJ_(me[16]);
-  const paperwork = ro ? 'done' : 'todo';               // W-9 + direct deposit = the onboarding form landed in the LOCKED roster
   return {
-    ok: true, first: firstName_(me[1]), name: titleCase_(me[1]), email: email, kcjhId: String(me[10] || (ro && ro.kid) || ''),
-    setup: { password: !!me[12], agreement: !!(sig.at || ro), agreementInApp: !!sig.at, paperwork: paperwork },
-    sig: sig.at ? { name: sig.sig, at: sig.atText } : null,
-    profile: { birthday: prof.birthday || (ro && ro.dob) || '', phone: prof.phone || String(me[2] || ''), email: prof.email || '', emergency: prof.emergency || '' },
-    photo: String(me[15] || ''),
-    agreement: (!sig.at && !ro) ? { html: AGREEMENT_HTML, initials: AGREEMENT_INITIALS, version: AGREEMENT_VERSION } : null,
-    hours: crewHours_(me, ro),
-    onboarding: ONBOARD_FORM, timesheet: (ro && ro.token) ? TIMESHEET_APP + '?t=' + encodeURIComponent(ro.token) : TIMESHEET_APP,
+    ok: true, first: firstName_(me[1]), kcjhId: String(me[10] || ''),
+    onboarding: prop_('CREW_ONBOARD_URL'), timesheet: timesheetUrl_(String(me[10] || '')),
     open: jobs.filter(function (j) { return /open/i.test(j[8]) && claimed(j).indexOf(email) < 0; }).map(function (j) { return jobView_(j, false); }),
     mine: jobs.filter(function (j) { return claimed(j).indexOf(email) >= 0 && !/cancel/i.test(j[8]); }).map(function (j) { return jobView_(j, true); })
   };
@@ -798,7 +782,7 @@ function syncRoster_() {
     const email = String(v[r][cEmail] || v[r][cPers] || '').toLowerCase().trim(); if (!email) continue;
     const ex = have.filter(function (x) { return String(x[10]) === kid || String(x[0]).toLowerCase() === email; }).pop();
     if (ex) {
-      crew.getRange(ex.row, 1, 1, 3).setValues([[email, name, String(parseJ_(ex[14]).phone || v[r][cPhone] || ex[2] || '')]]);
+      crew.getRange(ex.row, 1, 1, 3).setValues([[email, name, String(v[r][cPhone] || ex[2] || '')]]);
       crew.getRange(ex.row, 11).setValue(kid);
       if (!active && /active|approved/i.test(ex[3])) crew.getRange(ex.row, 4).setValue('inactive');
     } else if (active) {
@@ -818,175 +802,3 @@ function timesheetUrl_(kid) {
   } catch (err) {}
   return TIMESHEET_APP;
 }
-
-
-/* ================= CREW APP v2 (12/7/26): passwords, in-app agreement, profile, hours =================
- * Crew-tab columns M–Q: Password hash, Password salt, Profile (JSON), Photo (small JPEG data URL), Agreement signed (JSON).
- * Passwords: salted, 2,000 rounds of HMAC-SHA256 with a secret pepper (Script Property PW_PEPPER, made on first use). Never stored plain.
- * 5 wrong passwords = 15-minute lock for that email. Same answer for unknown emails, so the roster can't be guessed.
- * Agreement: the text below is the Independent Contractor Agreement, template 11/2026, word for word (pages 1–3).
- * On signing: record saved (Crew col Q), signed PDF emailed to the crew member + hello@. Never SSN or bank info here.
- * W-9 + direct deposit stay on the existing onboarding form for now (decided 12/7); built-in version comes after https + Drive "Allow". */
-const ONBOARD_FORM = 'https://forms.gle/EgjDFbqAAE3eBahYA';
-const AGREEMENT_VERSION = 'Independent Contractor Agreement, template 11/2026';
-const AGREEMENT_HTML = '<h4>1. The relationship</h4><p>You ("Contractor") are an independent contractor, not an employee of KC Junk Haulers LLC ("KCJH"). You choose whether to accept each job. You are free to work for others. You are not eligible for employee benefits, unemployment or workers\' compensation through KCJH. Nothing here creates a partnership or joint venture.</p>' +
-  '<h4>2. The work and pay</h4><p>KCJH offers jobs one at a time. The job, location, time and pay are agreed before you start (a text is fine). You are paid at the rate on page 3 (hourly or per job), by direct deposit (ACH) within 3 business days after the job, unless agreed otherwise. You are responsible for your own taxes. KCJH will report your payments on IRS Form 1099-NEC when required. A completed W-9 is required before your first payment. Tips a customer gives for your work are yours unless agreed otherwise.</p>' +
-  '<h4>3. Risks of this work (please read)</h4><p>Junk removal is physical work with real risks, including:</p><ul><li>Lifting and carrying heavy, awkward items: furniture, appliances, mattresses, debris. Risk of back, shoulder and knee strain or injury.</li><li>Sharp and broken items: glass, nails, metal edges, broken furniture. Risk of cuts and punctures.</li><li>Dust, mold, pests and unknown materials in garages, basements, attics and storage units.</li><li>Stairs, ladders, uneven ground, ice and weather. Risk of slips, trips and falls.</li><li>Vehicles, trailers, loading and dump sites, including traffic and heavy equipment.</li></ul><p>You understand these risks, accept them for the work you choose to do, and agree to work carefully. If anything looks unsafe, you can and should stop and call the crew lead. You will never be penalized for stopping over safety.</p>' +
-  '<h4>4. Safety rules you agree to follow</h4><ul><li>Wear the gear provided or required: gloves, closed-toe work boots, safety glasses, and an N95 mask for dust or mold.</li><li>Team-lift anything over about 50 lb. Use the dolly and straps for appliances.</li><li>No alcohol, drugs or impairment on the job or while driving for a job.</li><li>Do not handle hazardous materials (paint, chemicals, propane, asbestos, needles, biohazards). Stop and call the crew lead.</li><li>Follow traffic laws and load trailers safely and strapped.</li><li>Report any injury, near miss or property damage to the crew lead right away.</li></ul>' +
-  '<h4>5. Insurance and injuries</h4><p>As an independent contractor, you are responsible for your own health insurance and any injury or disability coverage. KCJH does not provide workers\' compensation for contractors. KCJH may help you find low-cost occupational accident insurance; ask the crew lead. If you are injured, get care first, then tell the crew lead the same day.</p>' +
-  '<h4>6. Release and indemnity</h4><p>To the fullest extent allowed by law, you release KCJH, its owners and crew leads from claims for injury or loss that come from the ordinary risks of this work described in Section 3, and you agree to cover (indemnify) KCJH for claims caused by your own carelessness, misconduct or breaking these rules. This does not release KCJH from responsibility for its own gross negligence or intentional misconduct, or anything the law does not allow to be waived.</p>' +
-  '<h4>7. Customers and their property</h4><p>Treat customers and their homes with respect: protect floors, walls and doorways, and clean up when done. Report any damage immediately. Do not try to hide or fix it yourself. Do not take, keep or sell any customer item unless the crew lead says it is OK. Once hauled, items belong to KCJH. Personal items found (photos, documents, jewelry, cash, keepsakes) go to the crew lead, never into the trailer or your pocket. Do not ask customers for payment, tips or side work. Do not post customer homes, faces or addresses online.</p>' +
-  '<h4>8. Tools, vehicles and conduct</h4><p>KCJH equipment stays with KCJH and is returned in good shape. Report anything broken. If you drive your own vehicle for a job, you must have a valid license and insurance, and you are responsible for it. No harassment, threats or discrimination toward anyone. Phones away in front of customers. Arrive on time or let the crew lead know as early as you can.</p>' +
-  '<h4>9. Confidentiality</h4><p>Customer names, addresses, phone numbers, prices and KCJH business information stay private, during and after your work with KCJH.</p>' +
-  '<h4>10. Ending this agreement</h4><p>Either side can end this agreement at any time, for any reason, with notice by text or email. KCJH pays for all work you completed.</p>' +
-  '<h4>11. Other terms</h4><p>You must be at least 18. This is the full agreement between you and KCJH about this work and replaces earlier understandings. Changes must be in writing (text or email is fine). Missouri law applies. If any part is not enforceable, the rest still applies. Electronic signatures count the same as handwritten ones.</p>';
-const AGREEMENT_INITIALS = ['I understand the risks of this work (Section 3).', 'I will follow the safety rules (Section 4).', 'I am responsible for my own insurance and taxes (Sections 2 and 5).', 'I agree to the release and indemnity (Section 6).'];
-
-function parseJ_(v) { try { return v ? JSON.parse(v) : {}; } catch (e) { return {}; } }
-function crewSet_(r, col, val) { crewSheets_().crew.getRange(r.row, col).setValue(val); r[col - 1] = val; }
-function pepper_() {
-  let p = prop_('PW_PEPPER');
-  if (!p) { p = rand_(48); PropertiesService.getScriptProperties().setProperty('PW_PEPPER', p); }
-  return p;
-}
-function hashPw_(pw, salt) {
-  const key = salt + pepper_(); let h = String(pw);
-  for (let i = 0; i < 2000; i++) h = Utilities.base64Encode(Utilities.computeHmacSha256Signature(h + salt, key));
-  return h;
-}
-function newSession_(r) {
-  const s = rand_(40);
-  crewSheets_().crew.getRange(r.row, 9, 1, 2).setValues([[s, new Date(Date.now() + 30 * 24 * 3600 * 1000)]]);
-  return s;
-}
-function crewPwLogin_(d) {
-  const email = String(d.email || '').toLowerCase().trim(), pw = String(d.pw || '');
-  const cache = CacheService.getScriptCache(), k = 'pwfail:' + email;
-  const fails = Number(cache.get(k) || 0);
-  if (fails >= 5) return { ok: false, locked: true };
-  const r = findCrew_(email);
-  const good = r && /approved|active/i.test(r[3]) && r[12] && r[13] && hashPw_(pw, String(r[13])) === String(r[12]);
-  if (!good) { cache.put(k, String(fails + 1), 900); return { ok: false }; }
-  cache.remove(k);
-  return { ok: true, session: newSession_(r), first: firstName_(r[1]) };
-}
-function crewSetPw_(d) {
-  const me = crewBySession_(d.s); if (!me) return { ok: false, auth: false };
-  const pw = String(d.pw || '');
-  if (pw.length < 8 || pw.length > 200) return { ok: false, error: 'Use at least 8 characters.' };
-  const salt = rand_(24);
-  crewSheets_().crew.getRange(me.row, 13, 1, 2).setValues([[hashPw_(pw, salt), salt]]);
-  return { ok: true };
-}
-
-/* Agreement */
-function agreementDoc_(sig, kid) {
-  const initials = AGREEMENT_INITIALS.map(function (t) { return '<li>&#10003; ' + esc_(t) + ' <b>' + esc_(sig.initials || '') + '</b></li>'; }).join('');
-  return '<html><head><meta charset="utf-8"><style>body{font-family:Georgia,serif;color:#1F3324;font-size:11pt;line-height:1.5;margin:0}h1{font-size:18pt;margin:0 0 4px}h4{font-size:11pt;margin:14px 0 4px;text-transform:uppercase;letter-spacing:.06em}.m{color:#5B6157;font-size:9.5pt}table{border-collapse:collapse;width:100%;margin-top:8px}td{border:1px solid #CFC6B4;padding:6px 8px;font-size:10pt;vertical-align:top}td b{display:block;font-size:8pt;letter-spacing:.08em;text-transform:uppercase;color:#7A6A50}</style></head><body>' +
-    '<h1>KC Junk Haulers LLC · Independent Contractor Agreement</h1><p class="m">Labor help for junk removal, hauling and cleanouts. hello@kcjunkhaulers.com · kcjunkhaulers.com · Template 11/2026</p>' + AGREEMENT_HTML +
-    '<h4>Sign-off</h4><table><tr><td><b>Contractor full legal name</b>' + esc_(sig.legal) + '</td><td><b>Start date</b>' + esc_(sig.start) + '</td></tr>' +
-    '<tr><td><b>Pay rate</b>' + esc_(sig.rate) + '</td><td><b>Phone</b>' + esc_(sig.phone) + '</td></tr></table>' +
-    '<p><b>Initialed to show read and understood:</b></p><ul>' + initials + '</ul>' +
-    '<p>By signing, you confirm you are 18 or older, you have read all 3 pages, and you agree to this Independent Contractor Agreement.</p>' +
-    '<table><tr><td><b>Contractor signature (typed full name)</b>' + esc_(sig.sig) + '</td><td><b>Date</b>' + esc_(sig.atText) + '</td></tr>' +
-    '<tr><td><b>For KC Junk Haulers LLC</b>Matthew Hatfield, authorized representative</td><td><b>Date</b>' + esc_(sig.atText) + '</td></tr></table>' +
-    '<p class="m">Signed electronically on the KCJH crew app by ' + esc_(sig.email) + (kid ? ' (crew member ' + esc_(kid) + ')' : '') + '. Read-to-end confirmed before signing. Record ID ' + esc_(sig.id) + '.</p></body></html>';
-}
-function agreementPdf_(sig, kid) {
-  return Utilities.newBlob(agreementDoc_(sig, kid), 'text/html', 'agreement.html').getAs('application/pdf')
-    .setName('KCJH Signed Agreement - ' + sig.legal + ' - ' + Utilities.formatDate(new Date(sig.at), 'America/Chicago', 'yyyy-MM-dd') + '.pdf');
-}
-function crewSign_(d) {
-  const me = crewBySession_(d.s); if (!me) return { ok: false, auth: false };
-  if (parseJ_(me[16]).at) return { ok: true, already: true };
-  const legal = String(d.legal || '').trim(), sig = String(d.sig || '').trim(), start = String(d.start || '').trim(), phone = String(d.phone || '').trim(), ini = String(d.initials || '').trim();
-  if (!d.read || legal.length < 3 || sig.length < 3 || !start || phone.replace(/\D/g, '').length < 10 || !ini || d.checks !== 4) return { ok: false, error: 'Fill in every box.' };
-  const now = new Date();
-  const rec = { id: rand_(10).toUpperCase(), legal: legal, sig: sig, start: start, phone: phone, initials: ini, rate: '$20/hour',
-    email: String(me[0]), at: now.toISOString(), atText: Utilities.formatDate(now, 'America/Chicago', 'MMMM d, yyyy h:mm a') + ' CT', version: AGREEMENT_VERSION, ua: String(d.ua || '').slice(0, 200) };
-  crewSet_(me, 17, JSON.stringify(rec));
-  const pdf = agreementPdf_(rec, String(me[10] || ''));
-  MailApp.sendEmail({ to: String(me[0]), subject: 'Your signed KC Junk Haulers agreement', name: 'KC Junk Haulers', replyTo: NOTIFY_TO, attachments: [pdf],
-    htmlBody: shell_('Thanks, ' + esc_(firstName_(me[1])) + '!', '<p>Your signed Independent Contractor Agreement is attached. Keep it for your records. You can also download it any time from the Me tab in the crew app.</p><p>Next step: the W-9 and direct deposit form, so we can pay you.</p>' + button_(portal_(), 'Open the Crew App')) });
-  MailApp.sendEmail({ to: NOTIFY_TO, subject: 'AGREEMENT SIGNED: ' + legal, name: 'KCJH Crew', attachments: [pdf],
-    htmlBody: shell_('Agreement signed', '<p><strong>' + esc_(legal) + '</strong> (' + esc_(me[0]) + ') signed the Independent Contractor Agreement in the crew app on ' + esc_(rec.atText) + '. Start date ' + esc_(start) + '.</p><p>Signed PDF attached. File it in LOCKED - Contractor Onboarding.</p>') });
-  return { ok: true };
-}
-function crewAgreementPdf_(d) {
-  const me = crewBySession_(d.s); if (!me) return { ok: false, auth: false };
-  const sig = parseJ_(me[16]); if (!sig.at) return { ok: false };
-  const pdf = agreementPdf_(sig, String(me[10] || ''));
-  return { ok: true, name: pdf.getName(), pdf: Utilities.base64Encode(pdf.getBytes()) };
-}
-
-/* Profile + photo */
-function crewProfile_(d) {
-  const me = crewBySession_(d.s); if (!me) return { ok: false, auth: false };
-  const old = parseJ_(me[14]);
-  const p = { birthday: String(d.birthday || '').slice(0, 10), phone: String(d.phone || '').slice(0, 30), email: String(d.email || '').slice(0, 120), emergency: String(d.emergency || '').slice(0, 120) };
-  if (p.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)) return { ok: false, error: 'Check the email address.' };
-  crewSet_(me, 15, JSON.stringify(p));
-  if (p.phone) crewSet_(me, 3, p.phone);
-  const changed = Object.keys(p).filter(function (k) { return (old[k] || '') !== p[k]; });
-  if (changed.length) MailApp.sendEmail({ to: NOTIFY_TO, subject: 'CREW PROFILE UPDATED: ' + titleCase_(me[1]) + (me[10] ? ' (' + me[10] + ')' : ''), name: 'KCJH Crew',
-    htmlBody: shell_('Crew profile updated', '<p><strong>' + esc_(titleCase_(me[1])) + '</strong> updated: ' + esc_(changed.join(', ')) + '.</p><p>Birthday: ' + esc_(p.birthday || '-') + '<br>Phone: ' + esc_(p.phone || '-') + '<br>Contact email: ' + esc_(p.email || '-') + '<br>Emergency contact: ' + esc_(p.emergency || '-') + '</p><p>If this changes their HR record, update the KCJH Crew Roster (LOCKED). Their sign-in email stays ' + esc_(me[0]) + '.</p>') });
-  return { ok: true };
-}
-function crewPhoto_(d) {
-  const me = crewBySession_(d.s); if (!me) return { ok: false, auth: false };
-  const ph = String(d.photo || '');
-  if (ph && !/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(ph)) return { ok: false };
-  if (ph.length > 40000) return { ok: false, error: 'Photo too large' };
-  crewSet_(me, 16, ph);
-  return { ok: true };
-}
-
-/* Roster (LOCKED HR list) lookup: by KCJH ID, then business or personal email. Only reads name/ID/DOB/token, never SSN/bank (not in the roster). */
-function rosterFor_(me) {
-  try {
-    const v = SpreadsheetApp.openById(ROSTER_ID).getSheets()[0].getDataRange().getValues(); const h = v[0].map(String);
-    const c = function (re) { for (let i = 0; i < h.length; i++) if (re.test(h[i])) return i; return -1; };
-    const cK = c(/kcjh id/i), cE = c(/^email$/i), cP = c(/personal email/i), cT = c(/token/i), cD = c(/^dob$|birth/i), cN = c(/^name$/i);
-    const kid = String(me[10] || '').trim(), em = String(me[0] || '').toLowerCase().trim();
-    for (let r = 1; r < v.length; r++) {
-      const row = v[r];
-      const hit = (kid && cK >= 0 && String(row[cK]).trim() === kid) ||
-        (em && ((cE >= 0 && String(row[cE]).toLowerCase().trim() === em) || (cP >= 0 && String(row[cP]).toLowerCase().trim() === em)));
-      if (!hit) continue;
-      const dob = cD >= 0 ? row[cD] : '';
-      return { kid: cK >= 0 ? String(row[cK] || '').trim() : '', token: cT >= 0 ? String(row[cT] || '').trim() : '', name: cN >= 0 ? String(row[cN]) : '',
-        dob: dob instanceof Date ? Utilities.formatDate(dob, 'America/Chicago', 'yyyy-MM-dd') : '' };
-    }
-  } catch (err) { Logger.log('roster ' + err); }
-  return null;
-}
-
-/* Hours: read-only from "KCJH Crew Timesheet - Hours" (Entries tab). Matches by KCJH ID or name. Columns found by header. */
-const TIMESHEET_SHEET = '1HDh9pfbkEdzn2tt60bOI2SSR7Ley2Bp2pM14J-6Xx8o';
-function crewHours_(me, ro) {
-  try {
-    const ss = SpreadsheetApp.openById(TIMESHEET_SHEET);
-    const sh = ss.getSheetByName(prop_('HOURS_TAB') || 'Hours') || ss.getSheets()[0];
-    const v = sh.getDataRange().getValues(); if (v.length < 2) return [];
-    const h = v[0].map(String);
-    const c = function (re) { for (let i = 0; i < h.length; i++) if (re.test(h[i])) return i; return -1; };
-    // Hours tab headers (checked 12/7): Name, Date, Started, Completed, Lunch, Time away (hrs), Paid hours, Pay ($20/hr), Notes. No status column yet (Pay Register is tabled).
-    const cId = c(/kcjh id|crew id/i), cName = c(/^name$|full name/i), cDate = c(/^date$|work date/i), cHrs = c(/^paid hours$/i), cPay = c(/^pay\b/i),
-      cStart = c(/^started$|^time started/i), cEnd = c(/^completed$|^time completed/i), cStatus = c(/^status$/i);
-    const kid = String(me[10] || (ro && ro.kid) || ''), nm = String(me[1] || '').toLowerCase().trim(), first = nm.split(/\s+/)[0], last = nm.split(/\s+/).pop();
-    const out = [];
-    for (let r = 1; r < v.length; r++) {
-      const row = v[r];
-      const n = cName >= 0 ? String(row[cName]).toLowerCase() : '';
-      const mine = (kid && cId >= 0 && String(row[cId]).trim() === kid) || (n && n.indexOf(first) >= 0 && n.indexOf(last) >= 0);
-      if (!mine) continue;
-      const dt = cDate >= 0 ? row[cDate] : '';
-      const t = function (x) { return x instanceof Date ? Utilities.formatDate(x, 'America/Chicago', 'HHmm') : String(x || ''); };
-      out.push({ date: dt instanceof Date ? Utilities.formatDate(dt, 'America/Chicago', 'yyyy-MM-dd') : String(dt || ''),
-        hrs: cHrs >= 0 ? Number(row[cHrs]) || 0 : 0, pay: cPay >= 0 ? Number(String(row[cPay]).replace(/[^0-9.]/g, '')) || 0 : 0,
-        span: cStart >= 0 && cEnd >= 0 ? t(row[cStart]) + '–' + t(row[cEnd]) : '', status: cStatus >= 0 ? String(row[cStatus] || '') : '' });
-    }
-    return out.slice(-12);
-  } catch (err) { Logger.log('hours ' + err); return []; }
-}
-function debugCrewApp() { const r = rows_(crewSheets_().crew).filter(function (x) { return /active/i.test(x[3]); })[0]; Logger.log(JSON.stringify(rosterFor_(r))); Logger.log(JSON.stringify(crewHours_(r, rosterFor_(r)))); }
