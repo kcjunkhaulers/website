@@ -663,7 +663,7 @@ function crewData_(d) {
   const claimed = function (j) { return String(j[9] || '').toLowerCase().split(',').map(function (x) { return x.trim(); }).filter(String); };
   return {
     ok: true, first: firstName_(me[1]), kcjhId: String(me[10] || ''),
-    onboarding: prop_('CREW_ONBOARD_URL'), timesheet: prop_('CREW_TIMESHEET_URL') || 'https://forms.gle/aKjSNpgK8Lwry1sq6',
+    onboarding: prop_('CREW_ONBOARD_URL'), timesheet: timesheetUrl_(String(me[10] || '')),
     open: jobs.filter(function (j) { return /open/i.test(j[8]) && claimed(j).indexOf(email) < 0; }).map(function (j) { return jobView_(j, false); }),
     mine: jobs.filter(function (j) { return claimed(j).indexOf(email) >= 0 && !/cancel/i.test(j[8]); }).map(function (j) { return jobView_(j, true); })
   };
@@ -791,3 +791,14 @@ function syncRoster_() {
   }
 }
 function runRosterSync() { syncRoster_(); Logger.log(JSON.stringify(rows_(crewSheets_().crew).map(function (r) { return [r[10], r[1], r[3]]; }))); }
+
+/* Personal timesheet link: the custom timesheet app (crew link = ?t=<their roster token>). */
+const TIMESHEET_APP = 'https://script.google.com/macros/s/AKfycbzx_aCaxBD613Htu74q5N-s568CWcSd7cdC0-hHBwGv6WixoqETmaN3SRCnM_8asT4/exec';
+function timesheetUrl_(kid) {
+  try {
+    const v = SpreadsheetApp.openById(ROSTER_ID).getSheets()[0].getDataRange().getValues(); const h = v[0].map(String);
+    const cK = h.findIndex(function (x) { return /kcjh id/i.test(x); }), cT = h.findIndex(function (x) { return /token/i.test(x); });
+    for (let r = 1; r < v.length; r++) if (String(v[r][cK]).trim() === kid && cT >= 0 && v[r][cT]) return TIMESHEET_APP + '?t=' + encodeURIComponent(String(v[r][cT]).trim());
+  } catch (err) {}
+  return TIMESHEET_APP;
+}
