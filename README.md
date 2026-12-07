@@ -6,15 +6,15 @@ Plain static site (HTML, CSS, vanilla JS). No framework, no build step. Ported f
 
 | Path | What it is |
 |---|---|
-| `site/index.html` | Home page (lead form, how it works, what we take, areas, FAQ). LocalBusiness + FAQPage JSON-LD, canonical, Open Graph, Twitter card. |
-| `site/quote.html` | Quote / price calculator page. `noindex`, not in the sitemap. |
-| `site/css/site.css` | All styles (colors, fonts, radii, responsive rules from the mock). |
-| `site/js/config.js` | `FORM_ENDPOINT` + shared helpers (send, session storage). |
-| `site/js/home.js` | Home lead form: validate, send, thank-you box, hand-off to the quote page. |
-| `site/js/quote.js` | Calculator (loads, add-ons, specials, "Bigger job?" tiers, 10% military toggle, estimate lines) and Send My Quote. |
-| `site/img/` | Photos as compressed JPEG (full size + `-800` phone size) and the logo. |
-| `site/favicon.png` | Favicon / Apple touch icon (192 px, from the logo). |
-| `site/sitemap.xml`, `site/robots.txt` | Home page only in the sitemap. |
+| `docs/index.html` | Home page (lead form, how it works, what we take, areas, FAQ). LocalBusiness + FAQPage JSON-LD, canonical, Open Graph, Twitter card. |
+| `docs/quote.html` | Quote / price calculator page. `noindex`, not in the sitemap. |
+| `docs/css/site.css` | All styles (colors, fonts, radii, responsive rules from the mock). |
+| `docs/js/config.js` | `FORM_ENDPOINT` + shared helpers (send, session storage). |
+| `docs/js/home.js` | Home lead form: validate, send, thank-you box, hand-off to the quote page. |
+| `docs/js/quote.js` | Calculator (loads, add-ons, specials, "Bigger job?" tiers, 10% military toggle, estimate lines) and Send My Quote. |
+| `docs/img/` | Photos as compressed JPEG (full size + `-800` phone size) and the logo. |
+| `docs/favicon.png` | Favicon / Apple touch icon (192 px, from the logo). |
+| `docs/sitemap.xml`, `docs/robots.txt` | Home page only in the sitemap. |
 | `src/` | The original mock files (reference only, not deployed). |
 | `screenshots/` | Headless Chrome checks at 1280, 390 and 360 px. |
 
@@ -22,7 +22,7 @@ Personal data (name, email, ZIP) moves from the home page to the quote page thro
 
 ## Hooking up the forms (FORM_ENDPOINT)
 
-Open `site/js/config.js` and set the URL on the first line of code:
+Open `docs/js/config.js` and set the URL on the first line of code:
 
 ```js
 var FORM_ENDPOINT = "https://your-endpoint.example/submit";
@@ -53,7 +53,7 @@ cd site && python3 -m http.server 8080   # then open http://localhost:8080
 4. Pages → Custom domains → add `kcjunkhaulers.com` and `www.kcjunkhaulers.com`. Cloudflare shows the exact target (`<project>.pages.dev`).
 
 ### Option B: GitHub Pages
-1. Push to a GitHub repo. Settings → Pages → Source: "Deploy from a branch". Pages only serves `/` or `/docs`, so either rename `site` to `docs` or move the contents of `site/` to the repo root.
+1. Push to a GitHub repo. Settings → Pages → Source: "Deploy from a branch". Pages only serves `/` or `/docs`, so either rename `site` to `docs` or move the contents of `docs/` to the repo root.
 2. Custom domain: `kcjunkhaulers.com` (this creates a `CNAME` file). Tick "Enforce HTTPS" once the certificate is issued.
 
 ## DNS at Squarespace (domain registered there)
@@ -87,4 +87,4 @@ DNS changes take minutes to a few hours. Verify the GitHub/Cloudflare HTTPS cert
 - Submit `https://kcjunkhaulers.com/sitemap.xml` in Google Search Console and Bing Webmaster Tools.
 - Add Google Analytics if wanted (one script tag in both pages' `<head>`).
 - Add the Google Business Profile link in the footer once the profile is live (currently Instagram only).
-- If WebP tools become available (`brew install webp`), convert `site/img/*.jpg` to WebP and update the `src`/`srcset` paths for a smaller download.
+- If WebP tools become available (`brew install webp`), convert `docs/img/*.jpg` to WebP and update the `src`/`srcset` paths for a smaller download.
