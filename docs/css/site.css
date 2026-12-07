@@ -12,8 +12,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 [hidden]{display:none !important}
 
 /* Header */
-.site-header{max-width:1180px;margin:0 auto;padding:20px 24px;display:flex;align-items:center;justify-content:center}
-.site-header img{height:64px;width:auto;display:block}
+.site-header{max-width:1180px;margin:0 auto;padding:18px 24px;display:flex;align-items:center;justify-content:center}
+.site-header img{height:80px;width:auto;display:block}
+@media (max-width:520px){.site-header img{height:64px}}
 .site-header a{display:block}
 
 /* Buttons */
