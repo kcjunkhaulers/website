@@ -301,3 +301,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .take-list li:last-child{border-bottom:0}
 .take-list li::before{content:"";flex:none;width:20px;height:20px;border-radius:50%;background:#1F3324 url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 20 20%27%3E%3Cpath d=%27M5.5 10.5l3 3 6-7%27 fill=%27none%27 stroke=%27%23F6F1E7%27 stroke-width=%272.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E") center/20px no-repeat}
 @media (min-width:560px){.take-list{grid-template-columns:1fr 1fr}.take-list li:nth-last-child(2):nth-child(odd){border-bottom:0}}
+
+/* FAQ accordion */
+details.faq-item{padding:0;overflow:hidden}
+details.faq-item summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;min-height:56px}
+details.faq-item summary::-webkit-details-marker{display:none}
+details.faq-item summary h3{margin:0}
+details.faq-item summary::after{content:"+";flex:none;width:28px;height:28px;border-radius:50%;background:#1F3324;color:#F6F1E7;display:inline-flex;align-items:center;justify-content:center;font:600 20px/1 Inter,sans-serif;transition:transform .2s}
+details.faq-item[open] summary::after{transform:rotate(45deg)}
+details.faq-item p{padding:0 20px 18px}
+details.faq-item summary:focus-visible{outline:3px solid #A04714;outline-offset:-3px}
