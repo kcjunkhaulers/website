@@ -448,7 +448,7 @@ function newCode_() {
   for (let i = 0; i < 8; i++) s += chars.charAt(Math.floor(Math.random() * chars.length));
   return s;
 }
-function firstName_(n) { return String(n || '').trim().split(/\s+/)[0] || 'there'; }
+function firstName_(n) { const f = String(n || '').trim().split(/\s+/)[0]; return f ? f.charAt(0).toUpperCase() + f.slice(1).toLowerCase() : 'there'; }
 function clean_(d) {
   const out = {};
   Object.keys(d).slice(0, 40).forEach(function (k) { const v = d[k]; out[String(k).slice(0, 40)] = typeof v === 'string' ? v.slice(0, 2000) : v; });

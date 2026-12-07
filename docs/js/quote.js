@@ -90,7 +90,7 @@
     identPending = true;
     K.lookup(hashCode).then(function (r) {
       identPending = false;
-      var first = r && r.ok && typeof r.first === 'string' ? r.first.trim().slice(0, 40) : '';
+      var first = r && r.ok && typeof r.first === 'string' ? K.firstName(r.first).slice(0, 40) : '';
       if (first) {
         var zip = typeof r.zip === 'string' && /^\d{5}$/.test(r.zip) ? r.zip : '';
         var who = { code: hashCode, first: first, zip: zip,

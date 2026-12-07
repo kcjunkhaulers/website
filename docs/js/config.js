@@ -62,7 +62,8 @@ var FORM_ENDPOINT = "https://script.google.com/macros/s/AKfycbyrVvJMt2_WgYAlTHsa
   }
 
   function firstName(name) {
-    return String(name || "").trim().split(/\s+/)[0] || "";
+    var f = String(name || "").trim().split(/\s+/)[0] || "";
+    return f ? f.charAt(0).toUpperCase() + f.slice(1).toLowerCase() : "";
   }
 
   // Inline field message: mark the input and show a short note under it.
