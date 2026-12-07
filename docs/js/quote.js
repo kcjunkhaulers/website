@@ -386,7 +386,7 @@
       var msg = $('sent-msg');
       msg.textContent = onsite
         ? "You're on the list" + hi + "! We'll call or text to set a time for your free estimate."
-        : 'Thanks' + hi + "! Your quote is on its way to your inbox. Open it to approve, and we'll call to schedule.";
+        : 'Thanks' + hi + "! Your quote is on its way to your inbox. Open it to request your pickup, and we'll call to schedule.";
       msg.hidden = false;
       submit.textContent = 'Sent';
       $('to-quote').hidden = true;

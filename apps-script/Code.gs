@@ -70,7 +70,6 @@ function handleLead_(d) {
       const clientId = createClient_(d);
       const requestId = createRequest_(clientId, 'Website lead' + (d.src ? ' (' + d.src + ')' : ''));
       rec.clientId = clientId; rec.requestId = requestId; jobber = 'Client + request created';
-      requestNote_(requestId, 'WEBSITE: new lead, quote link emailed\n' + d.name + ' · ' + d.email + ' · ' + d.zip);
     } catch (err) { jobber = 'FAILED: ' + err; }
   }
   logRow_(d, rec);
@@ -90,7 +89,8 @@ function handleQuote_(d) {
       const q = createQuote_(clientId, propertyId, lead && lead.requestId, d, who);
       const reqId = (lead && lead.requestId) || '';
       requestRetitle_(reqId, 'Website quote ' + (d.total || '') + ': ' + ((d.lines || [])[0] ? d.lines[0].label : 'junk removal'), propertyId);
-      requestNote_(reqId, summary_('quote requested (Quote #' + (q.quoteNumber || '?') + ')', who, d));
+      requestLines_(reqId, d);
+      requestNote_(reqId, brief_('Quote #' + (q.quoteNumber || '?') + ' emailed · ' + (d.total || ''), d));
       jobber = 'Quote #' + (q.quoteNumber || '?') + ' created (' + (q.status || 'draft') + ')';
       updateLead_(d.code, { status: 'quote', quoteId: q.id, propertyId: propertyId, quoteJson: JSON.stringify({ lines: d.lines || [], total: d.total || '' }), quotedAt: new Date() });
       if (d.code) approveUrl = SITE + '/accept.html#r=' + d.code;
@@ -115,7 +115,7 @@ function handleOnsite_(d) {
         '\nTheir estimate: ' + (d.total || '—') + '\n' + (d.lines || []).map(function (l) { return '• ' + l.label + ' ' + (l.amt || ''); }).join('\n') +
         (d.notes ? '\nNotes: ' + d.notes : '');
       const reqId = createRequest_(clientId, 'On-site estimate (website)', propertyId, instr);
-      requestNote_(reqId, summary_('on-site estimate requested', who, d));
+      requestNote_(reqId, brief_('On-site estimate requested', d));
       jobber = 'Assessment request created';
       updateLead_(d.code, { status: 'onsite', requestId2: reqId });
     } catch (err) { jobber = 'FAILED: ' + err; }
@@ -228,6 +228,11 @@ function summary_(label, w, d) {
     (d.total ? '\nEstimated total: ' + d.total : '') + (d.military ? '\nMilitary/first responder 10% off' : '') +
     (d.days ? '\nBest days/times: ' + d.days : '') + (d.notes ? '\nCustomer notes: ' + d.notes : '') +
     '';
+}
+
+function brief_(head, d) {
+  return head + (d.phone ? '\nPhone: ' + d.phone : '') + (d.military ? '\nMilitary/first responder 10% off' : '') +
+    (d.days ? '\nBest times: ' + d.days : '') + (d.notes ? '\nCustomer notes: ' + d.notes : '');
 }
 
 function createProperty_(clientId, a, zip) {
