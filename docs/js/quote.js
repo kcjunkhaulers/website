@@ -194,6 +194,11 @@
       if (n) { total += n * a.price; if (a.ask) asked = true; lines.push({ label: a.name + ' × ' + n, amt: a.ask ? 'We quote' : (a.price ? money(n * a.price) : 'Included') }); }
     });
     if (state.mil && !beyond && total > 0) { var disc = Math.round(total * 0.1); lines.push({ label: 'Military & first responder (10% off)', amt: '−' + money(disc) }); total -= disc; }
+    var trip = window.KCJH_TRIP ? window.KCJH_TRIP(fZip.value) : null;
+    if (trip && trip.tier && !beyond) {
+      if (trip.ask) { asked = true; lines.push({ label: trip.label, amt: 'We confirm' }); }
+      else { total += trip.fee; lines.push({ label: trip.label, amt: money(trip.fee) }); }
+    }
     return {
       chosen: chosen, big: big, beyond: beyond, capped: capped, rTxt: rTxt, tTxt: tTxt, bigMoney: bigMoney, trailers: trailers,
       lines: lines, total: total, asked: asked,
@@ -296,6 +301,7 @@
   // Clear a field's message as soon as it is edited.
   [fName, fEmail, fZip, fStreet, fCity, fPhone].forEach(function (f) {
     f.addEventListener('input', function () { if (f.getAttribute('aria-invalid') === 'true') K.markField(f, ''); });
+    if (f === fZip) f.addEventListener('input', function () { render(); });
   });
 
   function phoneDigits(v) {
