@@ -222,9 +222,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 @media (min-width:900px){
   .site-header.on-hero{padding:22px 24px}.site-header.on-hero img{height:72px}
   .home-hero{min-height:680px;align-items:center;padding:120px 24px 64px}
-  .home-hero::before{background:linear-gradient(90deg,rgba(16,30,21,.94) 0%,rgba(16,30,21,.82) 38%,rgba(16,30,21,.25) 70%,rgba(16,30,21,.05) 100%)}
-  .home-hero .hero-media img{object-position:80% 35%}
-  .home-hero .hero-copy{max-width:1180px;padding-right:calc(100% - 500px)}
+  .home-hero{background:#14231A}
+  .home-hero .hero-media{left:34%}
+  .home-hero::before{background:linear-gradient(90deg,#14231A 0%,#14231A 34%,rgba(20,35,26,.55) 42%,rgba(20,35,26,0) 56%)}
+  .home-hero .hero-media img{object-position:50% 35%}
+  .home-hero .hero-copy{max-width:1180px}
+  .home-hero .hero-copy>*{max-width:470px}
   .home-hero .hero-lede{display:block;color:#E4E9DF;font-size:18px}
   .hero-sub{display:none}
 }
