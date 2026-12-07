@@ -63,7 +63,8 @@
     ident = who;
     var first = who.first;
     $('greet').textContent = 'Hi ' + first + ", let's price your junk removal";
-    $('as-name').textContent = first;
+    $('as-name').textContent = who.name || first;
+    if (who.email) { $('as-email').textContent = who.email; $('as-email').hidden = false; }
     $('as-zip').textContent = who.zip ? 'ZIP ' + who.zip : '';
     $('as-zip').hidden = !who.zip;
     $('sending-as').hidden = false;
@@ -81,8 +82,8 @@
 
   (function initIdent() {
     var saved = K.loadLead();
-    if (saved && (!hashCode || saved.code === hashCode)) {
-      showIdent({ code: saved.code || '', first: saved.first, zip: saved.zip || '' });
+    if (saved && saved.email && (!hashCode || saved.code === hashCode)) {
+      showIdent({ code: saved.code || '', first: saved.first, name: saved.name || '', email: saved.email || '', zip: saved.zip || '' });
       return;
     }
     if (!hashCode) { showGeneric(); return; }
@@ -92,7 +93,8 @@
       var first = r && r.ok && typeof r.first === 'string' ? r.first.trim().slice(0, 40) : '';
       if (first) {
         var zip = typeof r.zip === 'string' && /^\d{5}$/.test(r.zip) ? r.zip : '';
-        var who = { code: hashCode, first: first, zip: zip };
+        var who = { code: hashCode, first: first, zip: zip,
+          name: typeof r.name === 'string' ? r.name.slice(0, 80) : '', email: typeof r.email === 'string' ? r.email.slice(0, 120) : '' };
         K.saveLead(who);
         showIdent(who);
       } else {

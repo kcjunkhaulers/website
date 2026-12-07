@@ -30,9 +30,9 @@ function doGet(e) {
       '&redirect_uri=' + encodeURIComponent(ScriptApp.getService().getUrl()) + '&state=' + Utilities.getUuid();
     return HtmlService.createHtmlOutput('<p style="font:16px Arial">Opening Jobber… <a target="_top" href="' + url + '">Click here if nothing happens</a>.</p><script>window.top.location.href=' + JSON.stringify(url) + '</script>');
   }
-  if (p.r) { // quote page looks up first name by code (no email/address returned)
+  if (p.r) { // private quote link: prefill name, email, ZIP from the random code
     const lead = findLead_(String(p.r).slice(0, 16));
-    return json_(lead ? { ok: true, first: firstName_(lead.name), zip: lead.zip } : { ok: false });
+    return json_(lead ? { ok: true, first: firstName_(lead.name), name: lead.name, email: lead.email, zip: lead.zip } : { ok: false });
   }
   return ContentService.createTextOutput('KC Junk Haulers form endpoint is running. Jobber connected: ' + (prop_('JOBBER_REFRESH_TOKEN') ? 'yes' : 'no'));
 }

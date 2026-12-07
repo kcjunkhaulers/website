@@ -66,7 +66,7 @@
         return;
       }
       var code = typeof res.code === "string" && /^[A-Za-z0-9_-]{4,32}$/.test(res.code) ? res.code : "";
-      K.saveLead({ code: code, first: K.firstName(name), zip: zip });
+      K.saveLead({ code: code, first: K.firstName(name), name: name, email: email, zip: zip });
       btn.hidden = true;
       thanks.hidden = false;
       thanks.focus();
