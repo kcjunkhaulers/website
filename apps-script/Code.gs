@@ -521,7 +521,7 @@ function testAcceptFlow() {
  * Customer names and addresses are NEVER stored here: crew only get the meet point.
  */
 const CREW_COLS = ['Email', 'Name', 'Phone', 'Status', 'Applied', 'Screening', 'Login token', 'Login expires', 'Session token', 'Session expires', 'KCJH ID', 'Welcomed'];
-const JOB_COLS = ['Job ID', 'Date', 'Start', 'Area', 'Pay', 'Meet point', 'Notes for crew', 'Crew needed', 'Status', 'Claimed by', 'Claimed at', 'Alerted at', 'Calendar event'];
+const JOB_COLS = ['Job ID', 'Date', 'Start', 'Area', 'Pay', 'Meet point', 'Notes for crew', 'Crew needed', 'Status', 'Claimed by', 'Claimed at', 'Alerted at', 'Calendar event', 'Jobber visit'];
 
 function crewSheets_() {
   const ss = sheet_().ss;
@@ -655,6 +655,7 @@ function crewCalendar_() {
 }
 
 function crewTick() {
+  try { syncScheduledJobs_(); } catch (err) { Logger.log('sync ' + err); }
   const s = crewSheets_();
   rows_(s.crew).forEach(function (r) {
     if (/^approved$/i.test(String(r[3]).trim()) && !r[11]) {
@@ -678,3 +679,34 @@ function installCrewTrigger() {
   ScriptApp.newTrigger('crewTick').timeBased().everyMinutes(10).create();
   crewSheets_(); crewCalendar_();
 }
+
+/* Auto-post: every Jobber visit that gets SCHEDULED (has a start time, in the future) becomes an open crew job.
+ * Crew see date, start time, area (city only) and pay; the meet point shows only after they claim it.
+ * Defaults (Script Properties): CREW_PAY (default "$20/hr"), CREW_MEET (default meet point), CREW_NEEDED (default 1). */
+function syncScheduledJobs_() {
+  if (!jobberReady_()) return;
+  const sh = crewSheets_().jobs;
+  if (sh.getLastColumn() < 14) sh.getRange(1, 14).setValue('Jobber visit');
+  const have = {}; rows_(sh).forEach(function (r) { if (r[13]) have[String(r[13])] = r; });
+  const r = gql_('query{ jobs(first:40, sort:[{key:UPDATED_AT, direction:DESCENDING}]){ nodes{ id jobNumber jobStatus property{ address{ city } } visits(first:10){ nodes{ id startAt isComplete } } } } }', {});
+  const now = new Date();
+  (r.jobs.nodes || []).forEach(function (job) {
+    if (/archived|cancel/i.test(String(job.jobStatus || ''))) return;
+    ((job.visits && job.visits.nodes) || []).forEach(function (v) {
+      if (!v.startAt || v.isComplete) return;
+      const start = new Date(v.startAt); if (!(start > now)) return;
+      const day = new Date(start); day.setHours(0, 0, 0, 0);
+      const hhmm = Utilities.formatDate(start, 'America/Chicago', 'HHmm');
+      const ex = have[String(v.id)];
+      if (ex) { // rescheduled? keep the crew post in step
+        if (fmtTime_(ex[2]) !== hhmm || fmtDate_(ex[1]) !== fmtDate_(day)) { sh.getRange(ex.row, 2, 1, 2).setValues([[day, hhmm]]); }
+        return;
+      }
+      sh.appendRow(['J' + job.jobNumber + '-' + Utilities.formatDate(start, 'America/Chicago', 'MMdd'), day, hhmm,
+        (job.property && job.property.address && job.property.address.city) || 'Kansas City area',
+        prop_('CREW_PAY') || '$20/hr', prop_('CREW_MEET') || '', '', Number(prop_('CREW_NEEDED') || 1), 'post', '', '', '', '', String(v.id)]);
+      sh.getRange(sh.getLastRow(), 3).setNumberFormat('@').setValue(hhmm);
+    });
+  });
+}
+function debugSync() { try { syncScheduledJobs_(); Logger.log('ok'); } catch (e) { Logger.log('ERR ' + e.message); } }
