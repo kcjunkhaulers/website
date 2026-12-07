@@ -281,3 +281,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .site-header.dark-header img{height:56px}
 @media (min-width:900px){.site-header.dark-header img{height:68px}}
 .site-footer .col a[href^="mailto"]{word-break:break-all}
+
+/* frosted hero form */
+.home-hero .card-form{background:rgba(246,241,231,.72);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid rgba(255,255,255,.5)}
+.home-hero .field input{background:rgba(255,255,255,.94)}
+.home-hero .form-note{color:#2B3A2F}
+.home-hero .card-form{background:rgba(246,241,231,.12);border:1px solid rgba(246,241,231,.28);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.home-hero .card-form .field{color:#F6F1E7}
+.home-hero .card-form .form-note{color:#E4E9DF}
+.home-hero .card-form .form-error{color:#FFC9A6}
+
+/* readable light text over photos */
+.home-hero h1,.photo-hero h1{text-shadow:0 2px 4px rgba(0,0,0,.45),0 6px 24px rgba(0,0,0,.45)}
+.home-hero .hero-eyebrow,.home-hero .hero-sub,.home-hero .hero-lede,.home-hero .trust,.home-hero .card-form .field,.home-hero .card-form .form-note,.photo-hero .kc-hero-copy p,.hero-chip{text-shadow:0 1px 2px rgba(0,0,0,.55),0 2px 12px rgba(0,0,0,.4)}
