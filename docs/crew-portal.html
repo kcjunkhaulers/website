@@ -2,171 +2,34 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Crew Page | KC Junk Haulers</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crew App | KC Junk Haulers</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#1F3324">
+<meta name="theme-color" content="#0E1912">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="KCJH Crew">
+<link rel="manifest" href="crew.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
-<link rel="stylesheet" href="css/site.css?v=23">
-<link rel="stylesheet" href="css/crew.css?v=2">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="css/crew-app.css?v=3">
 </head>
 <body>
-<header class="site-header dark-header">
-  <a href="index.html"><img src="img/logo-kc-junk-haulers-wide-cream.png" alt="KC Junk Haulers logo" width="161" height="80"></a>
-  <span class="hero-chip">Veteran owned · Kansas City</span>
-</header>
-
-<main class="portal">
-  <!-- Signed out -->
-  <section id="out" hidden>
-    <h1>Crew sign in</h1>
-    <form class="crew-card" id="login" novalidate>
-      <label class="field">Your email<input id="lemail" type="email" autocomplete="email" required maxlength="120"></label>
-      <button class="btn btn-block" id="lgo" type="submit">Email Me a Sign-In Link</button>
-      <div class="done" id="lsent" role="status" hidden><strong>Check your email.</strong><span>If you're on the crew, a sign-in link is on its way. It works once and expires in 15 minutes.</span></div>
-      <p class="form-note">Not on the crew yet? <a href="crew.html">Join the crew</a></p>
-    </form>
-  </section>
-
-  <p id="loading">Loading…</p>
-
-  <!-- Signed in -->
-  <section id="in" class="panel" hidden>
-    <h1 id="hi">Hi there</h1>
-    <p class="crew-id" id="crewid" hidden></p>
-    <div class="tabs" role="tablist">
-      <button role="tab" data-tab="open" aria-selected="true">Open Jobs</button>
-      <button role="tab" data-tab="mine" aria-selected="false">My Jobs</button>
-      <button role="tab" data-tab="onboard" aria-selected="false">Onboarding &amp; Pay</button>
-      <button role="tab" data-tab="rules" aria-selected="false">Crew Rules</button>
-    </div>
-
-    <div class="panel" data-panel="open"></div>
-    <div class="panel" data-panel="mine" hidden></div>
-
-    <div class="panel" data-panel="onboard" hidden>
-      <div class="tile"><h3>1. Onboarding</h3><p>Crew Agreement + W-9 + direct deposit, about 5 min on a phone. It signs a PDF into our locked folder and adds you to the crew roster.</p><p><a class="btn" target="_blank" rel="noopener" href="https://forms.gle/EgjDFbqAAE3eBahYA">Open Onboarding Form</a></p></div>
-      <div class="tile"><h3>2. Log your hours</h3><p>Fill out one or more days, tap Submit, see your pay and get an email receipt.</p><p id="timeBtn"></p></div>
-      <div class="tile"><h3>3. Pay</h3><p>$20/hr. Crew: from job start on site. Crew lead: from trailer check. Ends when the crew lead releases you. Own-car driving unpaid. 30-min lunch unpaid. Paid by direct deposit within 3 business days after the job.</p></div>
-    </div>
-
-    <div class="panel" data-panel="rules" hidden>
-      <div class="tile"><h3>On the job</h3><ul>
-        <li>Arrive in our gear, phone away in front of customers.</li>
-        <li>Customer comes first: be polite, careful with walls and floors, sweep up at the end.</li>
-        <li>Lift with a partner on anything over about 50 lb. Dolly for appliances.</li>
-        <li>Mold, biohazard or hoarding: N95 minimum, stop and call Matthew if unsure.</li>
-        <li>Never take items home without asking. Once we haul it, it's the company's.</li>
-      </ul></div>
-      <div class="tile"><h3>Safety rules (Agreement, Section 4)</h3><ul>
-        <li>Wear the gear provided or required: gloves, closed-toe work boots, safety glasses, and an N95 mask for dust or mold.</li>
-        <li>Team-lift anything over about 50 lb. Use the dolly and straps for appliances.</li>
-        <li>No alcohol, drugs or impairment on the job or while driving for a job.</li>
-        <li>Do not handle hazardous materials (paint, chemicals, propane, asbestos, needles, biohazards). Stop and call the crew lead.</li>
-        <li>Follow traffic laws and load trailers safely and strapped.</li>
-        <li>Report any injury, near miss or property damage to the crew lead right away.</li>
-      </ul></div>
-    </div>
-
-    <button class="signout" id="signout" type="button">Sign out</button>
-  </section>
-</main>
-
-<footer class="site-footer">
-  <div class="inner footer-3">
-    <div class="f-left">
-      <span>Junk removal for the greater Kansas City metro</span>
-      <span>7 days a week, 7 AM to 7 PM</span>
-    </div>
-    <a href="index.html" class="footer-logo"><img src="img/logo-kc-junk-haulers-wide-cream.png" alt="KC Junk Haulers" width="161" height="80" loading="lazy"></a>
-    <div class="f-right">
-      <a href="mailto:hello@kcjunkhaulers.com">hello@kcjunkhaulers.com</a>
-      <span class="f-links"><a href="news.html">News</a><a href="crew.html">Join the Crew</a><a href="https://www.instagram.com/kcjunkhaulers/" rel="noopener" target="_blank">Instagram</a></span>
-    </div>
-  </div>
-</footer>
-
+<div class="app" id="app"><p class="boot">Loading…</p></div>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<nav class="tabs" id="tabbar" hidden>
+  <button data-tab="jobs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18v12H3z"/><path d="M8 7V5h8v2"/></svg>Jobs</button>
+  <button data-tab="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="10" r="3"/><path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/></svg>My Jobs</button>
+  <button data-tab="hours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hours</button>
+  <button data-tab="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Me</button>
+</nav>
 <script src="js/config.js?v=7"></script>
-<script>
-(function () {
-  var $ = function (id) { return document.getElementById(id); };
-  var KEY = 'kcjh_crew';
-  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  function post(d) {
-    return fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(d) })
-      .then(function (r) { return r.json(); }).catch(function () { return { ok: false }; });
-  }
-  function show(id) { ['out', 'in', 'loading'].forEach(function (x) { $(x).hidden = x !== id; }); }
-  function signedOut() { localStorage.removeItem(KEY); show('out'); }
-
-  function calLink(j) {
-    if (!j.iso) return '';
-    var hm = String(j.start || '').replace(/\D/g, ''); if (hm.length === 3) hm = '0' + hm;
-    var t = hm.length === 4 ? 'T' + hm + '00' : '';
-    var dates = t ? j.iso + t + '/' + j.iso + t : j.iso + '/' + j.iso;
-    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('KCJH job: ' + j.area) +
-      '&dates=' + dates + '&ctz=America/Chicago&details=' + encodeURIComponent('Meet point: ' + (j.meet || 'we will text you') + (j.notes ? '\n' + j.notes : ''));
-  }
-  function render(d) {
-    $('hi').textContent = 'Hi ' + (d.first || 'there');
-    $('crewid').textContent = d.kcjhId ? 'Crew member: ' + d.kcjhId : '';
-    $('crewid').hidden = !d.kcjhId;
-    var open = document.querySelector('[data-panel="open"]');
-    open.innerHTML = d.open.length ? d.open.map(function (j) {
-      return '<div class="job" data-id="' + esc(j.id) + '"><div><div class="when">' + esc(j.date) + ' · ' + esc(j.start) + '</div><div class="meta">' + esc(j.area) + ' · ' + esc(j.pay) + '</div></div><button class="btn claim" type="button">Claim This Job</button></div>';
-    }).join('') : '<div class="empty">No open jobs right now. We email the crew the moment one opens.</div>';
-    var mine = document.querySelector('[data-panel="mine"]');
-    mine.innerHTML = d.mine.length ? d.mine.map(function (j) {
-      return '<div class="job"><div><div class="when">' + esc(j.date) + ' · ' + esc(j.start) + '</div><div class="meta">Meet point: <strong>' + esc(j.meet || 'we\'ll text you') + '</strong><br>' + esc(j.area) + ' · ' + esc(j.pay) + (j.notes ? '<br>' + esc(j.notes) : '') + '</div></div>' +
-        (calLink(j) ? '<a class="btn btn-forest" target="_blank" rel="noopener" href="' + esc(calLink(j)) + '">Add to My Calendar</a>' : '') + '</div>';
-    }).join('') : '<div class="empty">You haven\'t claimed any upcoming jobs yet.</div>';
-        $('timeBtn').innerHTML = '<a class="btn btn-forest" target="_blank" rel="noopener" href="' + esc(d.timesheet) + '">Log My Hours</a>';
-    show('in');
-  }
-  function load() {
-    var s = localStorage.getItem(KEY); if (!s) return signedOut();
-    post({ type: 'crew_data', s: s }).then(function (d) { if (!d || !d.ok) return signedOut(); render(d); });
-  }
-
-  // tabs
-  [].slice.call(document.querySelectorAll('[role="tab"]')).forEach(function (b) {
-    b.addEventListener('click', function () {
-      document.querySelectorAll('[role="tab"]').forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
-      document.querySelectorAll('[data-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== b.getAttribute('data-tab'); });
-    });
-  });
-  // claim
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('.claim'); if (!b) return;
-    var card = b.closest('.job'); b.disabled = true; b.textContent = 'Claiming…';
-    post({ type: 'crew_claim', s: localStorage.getItem(KEY), id: card.getAttribute('data-id') }).then(function (r) {
-      if (r && r.ok) { b.textContent = 'You\'re on! Check My Jobs'; setTimeout(load, 1200); }
-      else if (r && r.auth === false) signedOut();
-      else { card.classList.add('taken'); b.textContent = 'Taken'; }
-    });
-  });
-  $('login').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var email = $('lemail').value.trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return;
-    $('lgo').disabled = true;
-    post({ type: 'crew_login', email: email }).then(function () { $('lgo').hidden = true; $('lsent').hidden = false; });
-  });
-  $('signout').addEventListener('click', signedOut);
-
-  // one-time sign-in link: #t=TOKEN
-  var m = /(?:^#|&)t=([A-Za-z0-9]{24,64})/.exec(location.hash || '');
-  if (m) {
-    history.replaceState(null, '', location.pathname);
-    post({ type: 'crew_session', t: m[1] }).then(function (r) {
-      if (r && r.ok && r.session) { localStorage.setItem(KEY, r.session); load(); }
-      else { signedOut(); $('lsent').hidden = false; $('lsent').innerHTML = '<strong>That link expired or was already used.</strong><span>Enter your email for a new one.</span>'; }
-    });
-  } else load();
-})();
-</script>
-<script src="js/fx.js?v=1" defer></script>
+<script src="js/crew-app.js?v=1"></script>
 </body>
 </html>

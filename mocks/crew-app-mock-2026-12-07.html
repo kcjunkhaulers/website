@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crew App (mock) | KC Junk Haulers</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#14231A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+:root{--forest:#14231A;--forest2:#1F3324;--cream:#F6F1E7;--sand:#E9E2D3;--rust:#A04714;--tan:#E8A06E;--ink:#1F3324;--mute:#6B7568;--ok:#3E7B4F}
+*{box-sizing:border-box}html,body{margin:0}
+body{font-family:Inter,system-ui,sans-serif;background:#0B140F;color:var(--ink);-webkit-font-smoothing:antialiased}
+.app{max-width:440px;margin:0 auto;min-height:100svh;background:var(--cream);position:relative;overflow:hidden}
+.screen{display:none;padding-bottom:96px}.screen.on{display:block}
+/* top bar */
+.top{position:relative;padding:18px 20px 26px;color:var(--cream);background:radial-gradient(120% 140% at 100% 0%,#2A4A35 0%,var(--forest) 62%);overflow:hidden}
+.top::after{content:"";position:absolute;width:260px;height:260px;right:-90px;top:-120px;border-radius:50%;background:radial-gradient(circle,rgba(232,160,110,.22),transparent 65%)}
+.bar{display:flex;align-items:center;justify-content:space-between}
+.bar img{height:44px}
+.chip{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;border:1px solid rgba(246,241,231,.35);border-radius:999px;padding:6px 10px;background:rgba(255,255,255,.06)}
+.hello{margin:22px 0 2px;font-family:Fraunces,Georgia,serif;font-size:34px;line-height:1.05}
+.cid{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--tan)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:18px}
+.stat{background:rgba(246,241,231,.07);border:1px solid rgba(246,241,231,.14);border-radius:14px;padding:10px 12px}
+.stat b{display:block;font-family:Fraunces,serif;font-size:22px}
+.stat span{font-size:11px;color:#C9D3C3;text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.wrap{padding:18px 16px 0}
+h2{font-family:Fraunces,Georgia,serif;font-size:22px;margin:18px 4px 10px}
+.kick{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--rust);margin:0 4px}
+/* cards */
+.card{background:#fff;border:1px solid #ECE4D4;border-radius:18px;padding:16px;box-shadow:0 8px 22px rgba(31,51,36,.07);margin-bottom:12px}
+.job{display:grid;grid-template-columns:62px 1fr;gap:14px;align-items:center}
+.date{background:var(--forest2);color:var(--cream);border-radius:14px;text-align:center;padding:8px 0}
+.date small{display:block;font-size:10px;font-weight:800;letter-spacing:.12em;color:var(--tan)}
+.date b{font-family:Fraunces,serif;font-size:24px;line-height:1.05}
+.jt{font-weight:700;font-size:16px}.jm{font-size:13.5px;color:var(--mute);margin-top:3px;line-height:1.4}
+.pay{display:inline-block;margin-top:6px;font-size:12px;font-weight:800;color:var(--ok);background:#E6F0E6;border-radius:999px;padding:3px 9px}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border:0;border-radius:14px;background:var(--rust);color:#fff;font:700 16px Inter,sans-serif;text-decoration:none;cursor:pointer;box-shadow:0 8px 18px rgba(160,71,20,.28);margin-top:12px}
+.btn.dark{background:var(--forest2);box-shadow:0 8px 18px rgba(20,35,26,.25)}
+.btn.ghost{background:#fff;color:var(--ink);border:1.5px solid #D9CFBC;box-shadow:none}
+.row{display:flex;gap:8px}.row .btn{margin-top:10px}
+.meet{margin-top:12px;background:#F3EEE3;border-radius:12px;padding:10px 12px;font-size:14px}
+.meet b{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--rust);margin-bottom:2px}
+.locked{position:relative;opacity:.55;filter:grayscale(.3)}
+.lockmsg{display:flex;gap:10px;align-items:center;background:#FCE3C7;color:#7A3A10;border-radius:14px;padding:12px 14px;font-size:14px;font-weight:600;margin-bottom:12px}
+/* onboarding */
+.ring{display:flex;align-items:center;gap:14px;margin-top:16px}
+.ring svg{flex:none}
+.ring p{margin:0;color:#C9D3C3;font-size:14px;line-height:1.4}
+.steps{list-style:none;margin:0;padding:0}
+.step{display:flex;gap:14px;align-items:flex-start;padding:14px 4px;border-bottom:1px solid #EDE5D5}
+.step:last-child{border-bottom:0}
+.dot{flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;border:2px solid #D9CFBC;color:var(--mute);background:#fff}
+.step.done .dot{background:var(--ok);border-color:var(--ok);color:#fff}
+.step.now .dot{background:var(--rust);border-color:var(--rust);color:#fff;box-shadow:0 0 0 6px rgba(160,71,20,.14)}
+.st{font-weight:700}.sd{font-size:13.5px;color:var(--mute);margin-top:2px;line-height:1.45}
+.tag{font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;border-radius:999px;padding:3px 8px;margin-left:6px;vertical-align:2px}
+.tag.ok{background:#E6F0E6;color:var(--ok)}.tag.now{background:#FCE3C7;color:#7A3A10}.tag.wait{background:#EFEAE0;color:var(--mute)}
+.secure{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;color:var(--mute);margin-top:8px;line-height:1.45}
+/* sign in */
+.signin{min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;padding:0 18px 34px;color:var(--cream);position:relative;isolation:isolate}
+.signin .bg{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:45% 15%}
+.signin::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(16,30,21,.55) 0%,rgba(16,30,21,.25) 25%,rgba(16,30,21,.88) 55%,#14231A 100%)}
+.signin .logo{position:absolute;top:22px;left:20px;height:52px}
+.signin h1{font-family:Fraunces,serif;font-size:40px;line-height:1.02;margin:0 0 6px;text-shadow:0 2px 14px rgba(0,0,0,.4)}
+.signin p.sub{margin:0 0 18px;color:#D9E1D4;font-size:15px}
+.glass{background:rgba(246,241,231,.1);border:1px solid rgba(246,241,231,.22);border-radius:20px;padding:16px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.glass label{display:block;font-size:12.5px;font-weight:700;margin:0 0 6px}
+.glass input[type=email],.glass input[type=password]{width:100%;font:16px Inter;padding:14px;border-radius:12px;border:0;margin-bottom:12px;background:rgba(255,255,255,.95);color:var(--ink)}
+.toggle{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600;margin:2px 0 4px}
+.sw{width:46px;height:28px;border-radius:999px;background:var(--ok);position:relative}.sw::after{content:"";position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;top:3px;right:3px}
+.links{display:flex;justify-content:space-between;margin-top:14px;font-size:13.5px}.links a{color:var(--tan);font-weight:700;text-decoration:none}
+/* tab bar */
+.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:440px;display:grid;grid-template-columns:repeat(4,1fr);background:rgba(20,35,26,.96);backdrop-filter:blur(12px);padding:8px 8px calc(10px + env(safe-area-inset-bottom));border-top:1px solid rgba(246,241,231,.08);z-index:5}
+.tabs button{background:none;border:0;color:#9FB09F;font:700 11px Inter;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;cursor:pointer;border-radius:12px}
+.tabs button.on{color:var(--cream);background:rgba(246,241,231,.08)}
+.tabs svg{width:22px;height:22px}
+.tabs[hidden]{display:none}
+.mocknav{position:fixed;top:8px;right:8px;z-index:9;display:flex;gap:4px;flex-wrap:wrap;max-width:200px;justify-content:flex-end}
+.mocknav button{font:700 10px Inter;border:0;border-radius:999px;padding:5px 8px;background:#E8A06E;color:#14231A;cursor:pointer}
+
+.bar{display:grid;grid-template-columns:44px 1fr 44px;align-items:center}
+.bar>img{justify-self:center;height:46px}
+.avatar{width:42px;height:42px;border-radius:50%;padding:0;border:2px solid rgba(246,241,231,.7);overflow:hidden;cursor:pointer;background:#2A4A35;justify-self:end;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.avatar img{width:100%;height:100%;object-fit:cover;object-position:72% 8%;transform:scale(2.4);transform-origin:72% 12%}
+.hello,.cid{text-align:center}.stats{text-align:center}
+.pf{display:flex;flex-direction:column;align-items:center;margin-top:16px}
+.pf .big{width:104px;height:104px;border-radius:50%;overflow:hidden;border:3px solid #E8A06E;position:relative;box-shadow:0 10px 26px rgba(0,0,0,.35)}
+.pf .big img{width:100%;height:100%;object-fit:cover;object-position:72% 8%;transform:scale(2.4);transform-origin:72% 12%}
+.pf .cam{position:absolute;right:-2px;bottom:-2px;width:34px;height:34px;border-radius:50%;background:#A04714;border:3px solid #14231A;display:flex;align-items:center;justify-content:center}
+.pf small{margin-top:8px;color:#C9D3C3;font-size:12.5px}
+.field{display:block;margin-bottom:12px}
+.field span{display:block;font-size:12.5px;font-weight:700;color:var(--mute);margin-bottom:5px}
+.field input{width:100%;font:16px Inter;padding:13px 14px;border-radius:12px;border:1.5px solid #DDD3C0;background:#FBF8F2;color:var(--ink)}
+
+/* ===== GOD MODE THEME ===== */
+body{background:#070D09}
+.app{background:radial-gradient(90% 50% at 100% 0%,rgba(232,160,110,.10),transparent 60%),radial-gradient(80% 50% at 0% 40%,rgba(62,123,79,.14),transparent 60%),#0E1912;color:#F6F1E7}
+.top{background:none;padding:16px 18px 30px;isolation:isolate}
+.top .bar{margin-bottom:70px}
+.top::before{content:"";position:absolute;inset:0;z-index:-2;background:url("img/home-hero-junk-removal-kansas-city-800.jpg") 58% 0%/cover}
+.top::after{z-index:-1;inset:0;width:auto;height:auto;right:0;top:0;border-radius:0;background:linear-gradient(180deg,rgba(14,25,18,.55) 0%,rgba(14,25,18,.72) 55%,#0E1912 100%)}
+.hello{font-size:38px;text-shadow:0 2px 4px rgba(0,0,0,.5),0 8px 30px rgba(0,0,0,.45);margin-top:26px}
+.cid{text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.stat{background:rgba(14,25,18,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-color:rgba(246,241,231,.16)}
+h2{color:#F6F1E7;font-size:26px}
+.kick{color:#E8A06E}
+.card{background:linear-gradient(180deg,rgba(246,241,231,.07),rgba(246,241,231,.035));border:1px solid rgba(246,241,231,.12);box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06);color:#F6F1E7;border-radius:22px}
+.jt{font-size:17px}.jm,.sd{color:#B9C6B6}
+.date{background:linear-gradient(160deg,#A04714,#7C3410);box-shadow:0 8px 20px rgba(160,71,20,.35)}
+.date small{color:#FFD9BC}
+.pay{background:rgba(62,123,79,.22);color:#9FDCAE}
+.btn{background:linear-gradient(180deg,#B9561D,#A04714);box-shadow:0 10px 26px rgba(160,71,20,.45),inset 0 1px 0 rgba(255,255,255,.2);border-radius:16px;letter-spacing:.01em}
+.btn.dark{background:linear-gradient(180deg,#2C4A35,#1F3324);box-shadow:0 10px 24px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.1)}
+.btn.ghost{background:rgba(246,241,231,.06);color:#F6F1E7;border:1px solid rgba(246,241,231,.18)}
+.meet{background:rgba(232,160,110,.1);border:1px solid rgba(232,160,110,.25);color:#F6F1E7}
+.meet b{color:#E8A06E}
+.step{border-bottom-color:rgba(246,241,231,.08)}
+.dot{background:rgba(246,241,231,.06);border-color:rgba(246,241,231,.2);color:#B9C6B6}
+.step.done .dot{background:#3E7B4F;border-color:#3E7B4F}
+.step.now .dot{box-shadow:0 0 0 6px rgba(160,71,20,.25),0 0 22px rgba(232,160,110,.45)}
+.tag.ok{background:rgba(62,123,79,.25);color:#9FDCAE}.tag.now{background:rgba(232,160,110,.2);color:#FFC9A0}.tag.wait{background:rgba(246,241,231,.08);color:#B9C6B6}
+.lockmsg{background:rgba(232,160,110,.12);border:1px solid rgba(232,160,110,.3);color:#FFC9A0}
+.secure{color:#9FB09F}
+.field span{color:#B9C6B6}
+.field input{background:rgba(246,241,231,.06);border:1px solid rgba(246,241,231,.16);color:#F6F1E7}
+.field input::placeholder{color:#7F8F7E}
+.tabs{background:rgba(10,18,13,.82);border-top:1px solid rgba(246,241,231,.1)}
+.tabs button.on{color:#E8A06E;background:rgba(232,160,110,.12)}
+.card,.stat,.btn{transition:transform .15s ease}
+.btn:active{transform:scale(.98)}
+.screen.on{animation:fade .35s ease both}@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.signin .logo{left:50%;transform:translateX(-50%);top:40px}
+.app{padding-top:22px}
+</style>
+
+<style>
+.sheet{position:fixed;left:50%;transform:translate(-50%,100%);bottom:0;width:100%;max-width:440px;max-height:92svh;overflow:auto;background:#13221A;border-radius:24px 24px 0 0;border-top:1px solid rgba(246,241,231,.15);padding:18px 18px calc(24px + env(safe-area-inset-bottom));z-index:20;transition:transform .35s cubic-bezier(.2,.8,.2,1);color:#F6F1E7;box-shadow:0 -20px 60px rgba(0,0,0,.5)}
+.sheet.open{transform:translate(-50%,0)}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:15;opacity:0;pointer-events:none;transition:opacity .3s}
+.scrim.on{opacity:1;pointer-events:auto}
+.grab{width:44px;height:5px;border-radius:3px;background:rgba(246,241,231,.25);margin:0 auto 14px}
+.sheet h3{font-family:Fraunces,serif;font-size:26px;margin:0 0 6px}
+.sheet p{color:#B9C6B6;font-size:14px;line-height:1.5;margin:0 0 12px}
+.doc{max-height:180px;overflow:auto;background:rgba(246,241,231,.05);border:1px solid rgba(246,241,231,.12);border-radius:14px;padding:12px;font-size:13px;color:#C9D3C3;line-height:1.55;margin-bottom:12px}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:14px;margin:8px 0 12px}.check input{width:22px;height:22px;accent-color:#A04714;flex:none;margin-top:1px}
+.toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-140%);background:#3E7B4F;color:#fff;font:700 14px Inter;padding:12px 18px;border-radius:999px;z-index:30;transition:transform .35s;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.toast.on{transform:translate(-50%,0)}
+.demo{position:fixed;left:50%;transform:translateX(-50%);top:0;max-width:440px;width:100%;text-align:center;font:800 10px Inter;letter-spacing:.12em;text-transform:uppercase;background:#E8A06E;color:#14231A;padding:4px;z-index:25}
+.demo button:disabled{opacity:.35;cursor:default}
+.demo button{font:800 10px Inter;margin-left:8px;border:0;background:#14231A;color:#E8A06E;border-radius:999px;padding:2px 8px;cursor:pointer}
+.sw{cursor:pointer;transition:background .2s}.sw.off{background:rgba(246,241,231,.25)}.sw.off::after{right:auto;left:3px}
+.err{color:#FFB08A;font-size:13px;font-weight:600;min-height:18px}
+.empty2{text-align:center;color:#9FB09F;font-size:14px;padding:18px}
+
+.doc{max-height:46vh}
+.readhint{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;font-weight:700;color:#E8A06E;margin:-4px 0 12px}
+.readbar{flex:1;height:4px;border-radius:2px;background:rgba(246,241,231,.12);overflow:hidden}.readbar i{display:block;height:100%;width:0;background:#E8A06E;transition:width .15s}
+form.gated{position:relative}
+form.gated .check,form.gated .field,form.gated .btn,form.gated p{opacity:.4}
+form.gated input,form.gated button{pointer-events:none}
+.readmsg{display:none;background:rgba(232,160,110,.15);border:1px solid rgba(232,160,110,.4);color:#FFC9A0;border-radius:12px;padding:10px 12px;font-size:13.5px;font-weight:700;margin-bottom:10px}
+.readmsg.on{display:block;animation:shake .4s}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.doc.nudge{animation:shake .4s;border-color:#E8A06E}
+</style>
+</head>
+<body>
+<div class="demo"><button id="back" aria-label="Back">&#9664; Back</button> Demo · nothing is sent <button id="fwd" aria-label="Forward">Forward &#9654;</button> <button id="reset">Reset</button></div>
+<div class="app" id="app"></div>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"></div>
+<nav class="tabs" id="tabbar" hidden>
+  <button data-tab="jobs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18v12H3z"/><path d="M8 7V5h8v2"/></svg>Jobs</button>
+  <button data-tab="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="10" r="3"/><path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/></svg>My Jobs</button>
+  <button data-tab="hours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hours</button>
+  <button data-tab="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Me</button>
+</nav>
+<script>
+(function () {
+  var LOGO = 'img/logo-kc-junk-haulers-wide-cream.png';
+  var KEY = 'kcjh_crew_demo';
+  var fresh = function () { return {
+    signedIn: false, stay: true, email: '', name: 'Tucker Eastwood', first: 'Tucker', id: 'KCJH-004', photo: '',
+    setup: { password: false, agreement: false, w9: false, ach: false },
+    profile: { birthday: '', phone: '', email: '', emergency: '' },
+    open: [ { id: 'j1', dow: 'SAT', day: 12, area: 'Overland Park', start: '0900' }, { id: 'j2', dow: 'SUN', day: 13, area: "Lee's Summit", start: '1300' }, { id: 'j3', dow: 'TUE', day: 15, area: 'Shawnee', start: '0800' } ],
+    mine: [], hours: [ { dow: 'WED', day: 9, hrs: 5, span: '0900–1430 · 30 min lunch', status: 'Approved' } ], tab: 'jobs'
+  }; };
+  var S; try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch (e) { S = fresh(); }
+  var H = [], HI = -1, nav = false;
+  var save = function () { localStorage.setItem(KEY, JSON.stringify(S)); if (!nav) { var j = JSON.stringify(S); if (H[HI] !== j) { H = H.slice(0, HI + 1); H.push(j); HI = H.length - 1; } } upd(); };
+  var upd = function () { var b = document.getElementById('back'), f = document.getElementById('fwd'); if (b) b.disabled = HI <= 0; if (f) f.disabled = HI >= H.length - 1; };
+  var go = function (d) { var n = HI + d; if (n < 0 || n >= H.length) return; HI = n; nav = true; S = JSON.parse(H[HI]); localStorage.setItem(KEY, H[HI]); document.getElementById('sheet').classList.remove('open'); document.getElementById('scrim').classList.remove('on'); render(); scrollTo(0, 0); nav = false; upd(); };
+  var $ = function (q) { return document.querySelector(q); };
+  var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var done = function () { var s = S.setup; return s.password && s.agreement && s.w9 && s.ach; };
+  var count = function () { var s = S.setup; return [s.password, s.agreement, s.w9, s.ach].filter(Boolean).length; };
+  var avatar = function (big) {
+    var img = S.photo ? '<img src="' + S.photo + '" alt="" style="transform:none;object-position:center">' : '<span style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;font:800 ' + (big ? 34 : 15) + 'px Inter;color:#F6F1E7">' + esc(S.first[0] + (S.name.split(' ')[1] || '')[0]) + '</span>';
+    return img;
+  };
+  function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove('on'); }, 2200); }
+  function top(title, sub, extra) {
+    return '<div class="top"><div class="bar"><span></span><img src="' + LOGO + '" alt="KC Junk Haulers"><button class="avatar" data-act="profile" aria-label="My profile">' + avatar() + '</button></div>' +
+      '<div class="hello">' + title + '</div><div class="cid">' + sub + '</div>' + (extra || '') + '</div>';
+  }
+  function jobCard(j, mine) {
+    return '<div class="card"><div class="job"><div class="date"><small>' + j.dow + '</small><b>' + j.day + '</b></div><div><div class="jt">' + esc(j.area) + '</div><div class="jm">' + j.start + ' start' + (mine ? '' : ' · meet point shared after you claim') + '</div><span class="pay">$20/hr</span></div></div>' +
+      (mine ? '<div class="meet"><b>Meet point</b>McCoy\'s house or a pickup spot on the way [exact spot + time: needs your input]</div><div class="row"><a class="btn dark" href="https://maps.google.com/?q=Kansas+City" target="_blank">Directions</a><button class="btn ghost" data-act="cal">Add to Calendar</button></div>'
+        : '<button class="btn" data-act="claim" data-id="' + j.id + '">Claim This Job</button>') + '</div>';
+  }
+  function render() {
+    var app = $('#app'), tabs = $('#tabbar');
+    if (!S.signedIn) { tabs.hidden = true; app.innerHTML = signin(); return; }
+    if (!done()) { tabs.hidden = true; app.innerHTML = onboard(); return; }
+    tabs.hidden = false;
+    document.querySelectorAll('.tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === S.tab); });
+    var hrs = S.hours.reduce(function (a, h) { return a + h.hrs; }, 0);
+    var html = '';
+    if (S.tab === 'jobs') html = top('Hi ' + esc(S.first), 'Crew member · ' + S.id, '<div class="stats"><div class="stat"><b>' + S.open.length + '</b><span>Open jobs</span></div><div class="stat"><b>' + S.mine.length + '</b><span>My jobs</span></div><div class="stat"><b>' + hrs + '</b><span>Hrs this wk</span></div></div>') +
+      '<div class="wrap"><p class="kick">Open jobs</p><h2>First to claim gets it</h2>' + (S.open.length ? S.open.map(function (j) { return jobCard(j, false); }).join('') : '<div class="card empty2">No open jobs right now. We email you the moment one opens.</div>') + '</div>';
+    if (S.tab === 'mine') html = top('My jobs', S.mine.length ? "You're confirmed" : 'Nothing claimed yet') + '<div class="wrap">' + (S.mine.length ? S.mine.map(function (j) { return jobCard(j, true); }).join('') : '<div class="card empty2">Claim a job on the Jobs tab and it shows up here with the meet point.</div>') +
+      '<p class="kick">On the job</p><div class="card"><ol class="steps"><li class="step"><span class="dot">1</span><div class="sd">Arrive in our gear, phone away in front of customers.</div></li><li class="step"><span class="dot">2</span><div class="sd">Customer comes first: be polite, careful with walls and floors, sweep up at the end.</div></li><li class="step"><span class="dot">3</span><div class="sd">Lift with a partner on anything over about 50 lb. Dolly for appliances.</div></li><li class="step"><span class="dot">4</span><div class="sd">Mold, biohazard or hoarding: N95 minimum, stop and call Matthew if unsure.</div></li><li class="step"><span class="dot">5</span><div class="sd">Never take items home without asking. Once we haul it, it&#39;s the company&#39;s.</div></li></ol></div></div>';
+    if (S.tab === 'hours') html = top('Hours &amp; pay', '$20 an hour · direct deposit within 3 business days', '<div class="stats"><div class="stat"><b>' + hrs + '</b><span>Hours logged</span></div><div class="stat"><b>$' + (hrs * 20) + '</b><span>At $20/hr</span></div><div class="stat"><b>3</b><span>Business days to pay</span></div></div>') +
+      '<div class="wrap"><button class="btn" data-act="log">Log My Hours</button><div class="card" style="margin-top:14px"><p class="kick" style="margin:0 0 6px">How pay works</p><div class="jm" style="margin:0">$20/hr. Crew: from job start on site. Crew lead: from trailer check. Ends when the crew lead releases you. Own-car driving unpaid. 30-min lunch unpaid. Paid by direct deposit (Relay ACH) within 3 business days after the job.</div></div><p class="kick" style="margin-top:20px">Recent</p>' + S.hours.slice().reverse().map(function (h) { return '<div class="card"><div class="job"><div class="date"><small>' + h.dow + '</small><b>' + h.day + '</b></div><div><div class="jt">' + h.hrs + ' hrs · $' + (h.hrs * 20) + '</div><div class="jm">' + esc(h.span) + '</div><span class="pay"' + (h.status === 'Pending' ? ' style="background:rgba(246,241,231,.1);color:#C9D3C3"' : '') + '>' + h.status + '</span></div></div></div>'; }).join('') + '</div>';
+    if (S.tab === 'profile') html = profile();
+    app.innerHTML = '<section class="screen on">' + html + '</section>';
+  }
+  function signin() {
+    return '<section class="screen on"><div class="signin"><img class="bg" src="img/prices-hero-garage-cleanout-kansas-city-800.jpg" alt=""><img class="logo" src="' + LOGO + '" alt="KC Junk Haulers"><h1>Crew sign in</h1><p class="sub">Jobs, hours and pay in one place.</p>' +
+      (S.linkSent
+        ? '<div class="glass"><h3 style="font-family:Fraunces,serif;font-size:24px;margin:0 0 6px">Check your email</h3><p style="color:#D9E1D4;margin:0 0 12px">We sent a sign-in link to <b>' + esc(S.email) + '</b>. It works for 15 minutes.</p><button class="btn" data-act="openlink">Open Link From Email (demo)</button><div class="links"><a href="#" data-act="back">Use a different email</a></div></div>'
+        : S.hasPw
+        ? '<form class="glass" id="signform"><label>Email</label><input type="email" id="em" name="username" autocomplete="username" value="' + esc(S.email) + '"><label>Password</label><input type="password" id="pw" name="password" autocomplete="current-password" placeholder="Your password"><div class="toggle"><span>Stay signed in</span><span class="sw' + (S.stay ? '' : ' off') + '" data-act="stay" role="switch" aria-checked="' + S.stay + '"></span></div><div class="err" id="err"></div><button class="btn" type="submit">Sign In</button><div class="links"><a href="#" data-act="forgot">Forgot password?</a><a href="#" data-act="emaillink">Email me a link instead</a></div></form>'
+        : '<form class="glass" id="emailform"><label>Your email</label><input type="email" id="em" name="username" autocomplete="username" placeholder="you@email.com" value="' + esc(S.email) + '"><div class="err" id="err"></div><button class="btn" type="submit">Email Me a Sign-In Link</button><div class="links"><a href="#" data-act="havepw">I have a password</a><a href="crew.html">Not on the crew? Apply</a></div></form>') +
+      '</div></section>';
+  }
+  function onboard() {
+    var s = S.setup, n = count(), off = 169.6 * (1 - n / 4);
+    var step = function (ok, now, num, title, desc, tag) { return '<li class="step' + (ok ? ' done' : now ? ' now' : '') + '"><span class="dot">' + (ok ? '✓' : num) + '</span><div><div class="st">' + title + '<span class="tag ' + (ok ? 'ok' : now ? 'now' : 'wait') + '">' + (ok ? 'Done' : now ? 'Next' : 'Locked') + '</span></div><div class="sd">' + desc + '</div></div></li>'; };
+    var next = !s.password ? 'password' : !s.agreement ? 'agreement' : !s.w9 ? 'w9' : 'ach';
+    var label = { password: 'Create Password', agreement: 'Read &amp; Sign Agreement', w9: 'Start W-9', ach: 'Set Up Direct Deposit' }[next];
+    return '<section class="screen on">' + top('Welcome, ' + esc(S.first), 'Crew member · ' + S.id, '<div class="ring"><svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="rgba(246,241,231,.15)" stroke-width="7"/><circle cx="32" cy="32" r="27" fill="none" stroke="#E8A06E" stroke-width="7" stroke-linecap="round" stroke-dasharray="169.6" stroke-dashoffset="' + off + '" transform="rotate(-90 32 32)" style="transition:stroke-dashoffset .6s"/><text x="32" y="37" text-anchor="middle" font-family="Fraunces" font-size="16" font-weight="700" fill="#F6F1E7">' + n + '/4</text></svg><p>Finish setup to unlock jobs. About 5 minutes.</p></div>') +
+      '<div class="wrap"><p class="kick">Get set up</p><div class="card"><ol class="steps">' +
+      step(s.password, next === 'password', 1, 'Create your password', 'So you can sign in anytime.') +
+      step(s.agreement, next === 'agreement', 2, 'Agreement + safety', 'Job description, contractor agreement and safety waiver.') +
+      step(s.w9, next === 'w9', 3, 'W-9', 'For your 1099 at tax time. Two minutes.') +
+      step(s.ach, next === 'ach', 4, 'Direct deposit', 'Where we send your pay.') +
+      '</ol><button class="btn" data-act="setup" data-step="' + next + '">' + label + '</button><div class="secure"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>Your SSN and bank details go straight to our locked, private folder. They are never stored on the website.</span></div></div>' +
+      '<div class="card" style="font-size:14px;color:#C9D3C3">Your first job is a ride-along with Matthew or Andrew.</div><div class="lockmsg"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Open jobs unlock when setup is complete.</div>' +
+      '<div class="card job locked"><div class="date"><small>SAT</small><b>12</b></div><div><div class="jt">Overland Park</div><div class="jm">0900 start</div><span class="pay">$20/hr</span></div></div></div></section>';
+  }
+  function profile() {
+    var p = S.profile;
+    return '<div class="top"><div class="bar"><button class="avatar" data-tab="jobs" aria-label="Back" style="justify-self:start;background:rgba(246,241,231,.1);display:flex;align-items:center;justify-content:center;color:#F6F1E7;font:700 20px Inter">&#8249;</button><img src="' + LOGO + '" alt="KC Junk Haulers"><span></span></div>' +
+      '<div class="pf"><label class="big" style="cursor:pointer;display:block">' + avatar(true) + '<span class="cam"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><input type="file" accept="image/*" id="photo" hidden></label><small>Tap to add your face photo</small></div>' +
+      '<div class="hello" style="margin-top:10px">' + esc(S.name) + '</div><div class="cid">Crew member · ' + S.id + '</div></div>' +
+      '<div class="wrap"><p class="kick">My info</p><form class="card" id="pform">' +
+      '<label class="field"><span>Birthday</span><input type="date" id="bd" value="' + esc(p.birthday) + '"></label>' +
+      '<label class="field"><span>Mobile phone</span><input type="tel" id="ph" value="' + esc(p.phone) + '" placeholder="(816) 555-0123"></label>' +
+      '<label class="field"><span>Email</span><input type="email" id="pe" value="' + esc(p.email || S.email) + '"></label>' +
+      '<label class="field"><span>Emergency contact</span><input type="text" id="ec" value="' + esc(p.emergency) + '" placeholder="Name and phone"></label>' +
+      '<button class="btn dark" type="submit">Save Changes</button></form>' +
+      '<p class="kick">Need something?</p><div class="card"><div class="jm" style="margin:0">Questions about a job, your pay or your paperwork? Message Matthew and Andrew directly.</div><a class="btn" href="mailto:hello@kcjunkhaulers.com?subject=Crew%20question%20from%20' + encodeURIComponent(S.name) + '">Email Matthew &amp; Andrew</a></div>' +
+      '<p class="kick">My paperwork</p><div class="card"><ol class="steps"><li class="step done"><span class="dot">✓</span><div style="flex:1"><div class="st">Agreement + safety<span class="tag ok">Signed</span></div>' + (S.sig ? '<div class="sd">Signed by ' + esc(S.sig.name) + ' · ' + esc(S.sig.at) + '</div><button class="btn ghost" data-act="dl" style="min-height:44px;font-size:14px">Download My Signed Agreement</button>' : '') + '</div></li><li class="step done"><span class="dot">✓</span><div><div class="st">W-9<span class="tag ok">On file</span></div></div></li><li class="step done"><span class="dot">✓</span><div><div class="st">Direct deposit<span class="tag ok">On file</span></div></div></li></ol></div>' +
+      '<button class="btn ghost" data-act="chpw">Change password</button><button class="btn ghost" data-act="signout">Sign out</button></div>';
+  }
+  var openKey = null;
+  function sheet(html, key) { openKey = key || null; sessionStorage.setItem('kcjh_sheet', openKey || ''); $('#sheet').innerHTML = '<div class="grab"></div>' + html; $('#sheet').classList.add('open'); $('#scrim').classList.add('on'); }
+  function close() { openKey = null; sessionStorage.removeItem('kcjh_sheet'); $('#sheet').classList.remove('open'); $('#scrim').classList.remove('on'); }
+  var SHEETS = {
+    password: '<h3>Create your password</h3><p>Tap the password box and your phone will suggest a strong password and save it with your email for kcjunkhaulers.com.</p><form id="f_password" autocomplete="on"><label class="field"><span>Email</span><input type="email" name="username" autocomplete="username" id="pwuser" readonly></label><label class="field"><span>New password</span><input type="password" name="new-password" id="np" autocomplete="new-password" passwordrules="minlength: 10; required: lower; required: upper; required: digit;" minlength="8" required></label><label class="check"><input type="checkbox" id="stay2" checked><span>Stay signed in on this phone</span></label><div class="err" id="ferr"></div><button class="btn">Save Password</button></form>',
+    agreement: "<h3>Independent Contractor Agreement</h3><p>Please read all sections, then initial and sign. (Source: KCJH Independent Contractor Agreement, template 11/2026.)</p><div class=\"readhint\"><span id=\"readtxt\">Read the document</span><span class=\"readbar\"><i id=\"readbar\"></i></span></div><div class=\"doc\" id=\"agrdoc\"><h4>1. The relationship</h4><p>You (&quot;Contractor&quot;) are an independent contractor, not an employee of KC Junk Haulers LLC (&quot;KCJH&quot;). You choose whether to accept each job. You are free to work for others. You are not eligible for employee benefits, unemployment or workers&#x27; compensation through KCJH. Nothing here creates a partnership or joint venture.</p><h4>2. The work and pay</h4><p>KCJH offers jobs one at a time. The job, location, time and pay are agreed before you start (a text is fine). You are paid at the rate on page 3 (hourly or per job), by direct deposit (ACH) within 3 business days after the job, unless agreed otherwise. You are responsible for your own taxes. KCJH will report your payments on IRS Form 1099-NEC when required. A completed W-9 is required before your first payment. Tips a customer gives for your work are yours unless agreed otherwise.</p><h4>3. Risks of this work (please read)</h4><p>Junk removal is physical work with real risks, including: Lifting and carrying heavy, awkward items: furniture, appliances, mattresses, debris. Risk of back, shoulder and knee strain or injury. Sharp and broken items: glass, nails, metal edges, broken furniture. Risk of cuts and punctures. Dust, mold, pests and unknown materials in garages, basements, attics and storage units. Stairs, ladders, uneven ground, ice and weather. Risk of slips, trips and falls. Vehicles, trailers, loading and dump sites, including tra\ufb03c and heavy equipment. You understand these risks, accept them for the work you choose to do, and agree to work carefully. If anything looks unsafe, you can and should stop and call the crew lead. You will never be penalized for stopping over safety.</p><h4>4. Safety rules you agree to follow</h4><p>Wear the gear provided or required: gloves, closed-toe work boots, safety glasses, and an N95 mask for dust or mold. Team-lift anything over about 50 lb. Use the dolly and straps for appliances. No alcohol, drugs or impairment on the job or while driving for a job. Do not handle hazardous materials (paint, chemicals, propane, asbestos, needles, biohazards). Stop and call the crew lead. Follow tra\ufb03c laws and load trailers safely and strapped. Report any injury, near miss or property damage to the crew lead right away.</p><h4>5. Insurance and injuries</h4><p>As an independent contractor, you are responsible for your own health insurance and any injury or disability coverage. KCJH does not provide workers&#x27; compensation for contractors. KCJH may help you find low-cost occupational accident insurance; ask the crew lead. If you are injured, get care first, then tell the crew lead the same day.</p><h4>6. Release and indemnity</h4><p>To the fullest extent allowed by law, you release KCJH, its owners and crew leads from claims for injury or loss that come from the ordinary risks of this work described in Section 3, and you agree to cover (indemnify) KCJH for claims caused by your own carelessness, misconduct or breaking these rules. This does not release KCJH from responsibility for its own gross negligence or intentional misconduct, or anything the law does not allow to be waived.</p><h4>7. Customers and their property</h4><p>Treat customers and their homes with respect: protect floors, walls and doorways, and clean up when done. Report any damage immediately. Do not try to hide or fix it yourself. Do not take, keep or sell any customer item unless the crew lead says it is OK. Once hauled, items belong to KCJH. Personal items found (photos, documents, jewelry, cash, keepsakes) go to the crew lead, never into the trailer or your pocket. Do not ask customers for payment, tips or side work. Do not post customer homes, faces or addresses online.</p><h4>8. Tools, vehicles and conduct</h4><p>KCJH equipment stays with KCJH and is returned in good shape. Report anything broken. If you drive your own vehicle for a job, you must have a valid license and insurance, and you are responsible for it. No harassment, threats or discrimination toward anyone. Phones away in front of customers. Arrive on time or let the crew lead know as early as you can.</p><h4>9. Confidentiality</h4><p>Customer names, addresses, phone numbers, prices and KCJH business information stay private, during and after your work with KCJH.</p><h4>10. Ending this agreement</h4><p>Either side can end this agreement at any time, for any reason, with notice by text or email. KCJH pays for all work you completed.</p><h4>11. Other terms</h4><p>You must be at least 18. This is the full agreement between you and KCJH about this work and replaces earlier understandings. Changes must be in writing (text or email is fine). Missouri law applies. If any part is not enforceable, the rest still applies. Electronic signatures count the same as handwritten ones.</p></div><div class=\"readmsg\" id=\"readmsg\">Read the document</div><form id=\"f_agreement\" class=\"gated\"><p style=\"margin:6px 0 4px;color:#E8A06E;font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase\">Initial each to show you read and understand</p><label class=\"check\"><input type=\"checkbox\" required><span>I understand the risks of this work (Section 3).</span></label><label class=\"check\"><input type=\"checkbox\" required><span>I will follow the safety rules (Section 4).</span></label><label class=\"check\"><input type=\"checkbox\" required><span>I am responsible for my own insurance and taxes (Sections 2 and 5).</span></label><label class=\"check\"><input type=\"checkbox\" required><span>I agree to the release and indemnity (Section 6).</span></label><label class=\"field\"><span>Contractor full legal name</span><input type=\"text\" required></label><label class=\"field\"><span>Start date</span><input type=\"date\" required></label><label class=\"field\"><span>Phone</span><input type=\"tel\" required></label><p style=\"font-size:13px;color:#C9D3C3\">By signing, you confirm you are 18 or older, you have read all 3 pages, and you agree to this Independent Contractor Agreement.</p><label class=\"field\"><span>Contractor signature (or type full name)</span><input type=\"text\" required></label><button class=\"btn\">Sign Agreement</button></form>",
+    w9: "<h3>W-9</h3><p>This step uses our existing onboarding form (W-9 section). It signs a PDF straight into the locked folder and adds you to the crew roster. Nothing is stored on the website.</p><a class=\"btn\" href=\"https://forms.gle/EgjDFbqAAE3eBahYA\" target=\"_blank\" rel=\"noopener\">Open Onboarding Form</a><form id=\"f_w9\"><button class=\"btn ghost\">I finished this step (demo)</button></form>",
+    ach: "<h3>Direct deposit</h3><p>This step uses our existing onboarding form (direct deposit section). It signs a PDF straight into the locked folder and adds you to the crew roster. Nothing is stored on the website.</p><a class=\"btn\" href=\"https://forms.gle/EgjDFbqAAE3eBahYA\" target=\"_blank\" rel=\"noopener\">Open Onboarding Form</a><form id=\"f_ach\"><button class=\"btn ghost\">I finished this step (demo)</button></form>",
+    log: '<h3>Log my hours</h3><p>In the real app this opens your personal timesheet link (our timesheet app): fill one or more days, tap Submit, see your pay and get an email receipt.</p><form id="f_log"><label class="field"><span>Start</span><input type="time" id="ls" value="09:00"></label><label class="field"><span>End</span><input type="time" id="le" value="13:30"></label><label class="field"><span>Break (minutes)</span><input type="number" id="lb" value="30" min="0"></label><button class="btn">Submit Hours</button></form>'
+  };
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-act],[data-tab]'); if (!t) { if (e.target.id === 'scrim') close(); return; }
+    if (t.hasAttribute('data-tab')) { S.tab = t.getAttribute('data-tab'); save(); render(); scrollTo(0, 0); return; }
+    var a = t.getAttribute('data-act'); e.preventDefault();
+    if (a === 'stay') { S.stay = !S.stay; save(); render(); }
+    if (a === 'openlink') { S.linkSent = false; S.signedIn = true; save(); render(); setTimeout(function () { sheet(SHEETS.password, 'password'); var u = document.getElementById('pwuser'); if (u) u.value = S.email; }, 300); }
+    if (a === 'back') { S.linkSent = false; save(); render(); }
+    if (a === 'havepw') { S.hasPw = true; save(); render(); }
+    if (a === 'emaillink') { S.hasPw = false; save(); render(); }
+    if (a === 'forgot') toast('Reset link sent to your email');
+    if (a === 'first') { S.email = ($('#em') || {}).value || ''; S.signedIn = true; save(); render(); toast('Welcome! Let\'s get you set up'); }
+    if (a === 'setup') { sheet(SHEETS[t.getAttribute('data-step')], t.getAttribute('data-step')); var u = document.getElementById('pwuser'); if (u) u.value = S.email; }
+    if (a === 'claim') { var id = t.getAttribute('data-id'); var j = S.open.filter(function (x) { return x.id === id; })[0]; S.open = S.open.filter(function (x) { return x.id !== id; }); S.mine.push(j); save(); render(); toast('You\'re on! Check My Jobs'); }
+    if (a === 'cal') toast('Added to your calendar');
+    if (a === 'dl') { var docEl = document.createElement('div'); docEl.innerHTML = SHEETS.agreement; var txt = docEl.querySelector('.doc').innerHTML;
+      var html = '<!doctype html><meta charset="utf-8"><title>Signed Agreement</title><body style="font-family:Georgia,serif;max-width:720px;margin:40px auto;line-height:1.55;color:#1F3324"><h1>KC Junk Haulers LLC · Independent Contractor Agreement</h1>' + txt +
+        '<h3>Initials</h3><p>✓ Risks (Section 3) · ✓ Safety rules (Section 4) · ✓ Insurance and taxes (Sections 2 and 5) · ✓ Release and indemnity (Section 6)</p><h3>Signature</h3><p>Electronically signed by <b>' + esc(S.sig.name) + '</b> (legal name: ' + esc(S.sig.legal) + ')<br>Crew member ' + S.id + '<br>Signed ' + esc(S.sig.at) + '</p></body>';
+      var a2 = document.createElement('a'); a2.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a2.download = 'KCJH Signed Agreement - ' + S.sig.name + '.html'; a2.click(); toast('Downloaded'); }
+    if (a === 'log') sheet(SHEETS.log, 'log');
+    if (a === 'profile') { S.tab = 'profile'; save(); render(); scrollTo(0, 0); }
+    if (a === 'chpw') sheet(SHEETS.password.replace('Create your password', 'Change password'));
+    if (a === 'signout') { S.signedIn = false; S.tab = 'jobs'; S.hasPw = !!S.setup.password; save(); render(); }
+  });
+  document.addEventListener('submit', function (e) {
+    e.preventDefault(); var f = e.target;
+    if (f.id === 'emailform') { var e1 = $('#em').value.trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e1)) { $('#err').textContent = 'Enter your email.'; return; } S.email = e1; S.linkSent = true; save(); render(); toast('Sign-in link sent'); }
+    if (f.id === 'signform') { var em = $('#em').value.trim(), pw = $('#pw').value; if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em) || pw.length < 1) { $('#err').textContent = 'Enter your email and password.'; return; } S.email = em; S.signedIn = true; save(); render(); toast('Signed in' + (S.stay ? ' · stays signed in' : '')); }
+    if (f.id === 'f_password') { if ($('#np').value.length < 8) { $('#ferr').textContent = 'Use at least 8 characters.'; return; } S.setup.password = true; S.hasPw = true; S.stay = $('#stay2') ? $('#stay2').checked : true; save(); close(); render(); toast('Password saved to your phone'); }
+    if (f.id === 'f_agreement') { var ins = f.querySelectorAll('input[type=text]'); S.sig = { name: ins[ins.length - 1].value, legal: ins[0].value, at: new Date().toLocaleString('en-US', { timeZone: 'America/Chicago', dateStyle: 'long', timeStyle: 'short' }) + ' CT' }; S.setup.agreement = true; save(); close(); render(); toast('Signed. Next: W-9'); }
+    if (f.id === 'f_w9') { S.setup.w9 = true; save(); close(); render(); toast('W-9 on file'); }
+    if (f.id === 'f_ach') { S.setup.ach = true; save(); close(); render(); toast("You're all set. Jobs unlocked!"); }
+    if (f.id === 'f_log') { var s = $('#ls').value.split(':'), en = $('#le').value.split(':'); var h = Math.max(0, ((+en[0] * 60 + +en[1]) - (+s[0] * 60 + +s[1]) - (+$('#lb').value || 0)) / 60); S.hours.push({ dow: 'TODAY', day: new Date().getDate(), hrs: Math.round(h * 4) / 4, span: $('#ls').value.replace(':', '') + '–' + $('#le').value.replace(':', '') + ' · ' + ($('#lb').value || 0) + ' min break', status: 'Pending' }); save(); close(); render(); toast('Hours sent for approval'); }
+    if (f.id === 'pform') { S.profile = { birthday: $('#bd').value, phone: $('#ph').value, email: $('#pe').value, emergency: $('#ec').value }; save(); toast('Saved'); }
+  });
+  document.addEventListener('change', function (e) { if (e.target.id === 'photo' && e.target.files[0]) { var r = new FileReader(); r.onload = function () { S.photo = r.result; save(); render(); toast('Photo updated'); }; r.readAsDataURL(e.target.files[0]); } });
+  $('#scrim').addEventListener('click', close);
+  document.addEventListener('scroll', function (e) {
+    var d = e.target; if (!d || d.id !== 'agrdoc') return;
+    var pct = Math.min(1, (d.scrollTop + d.clientHeight) / d.scrollHeight); var bar = $('#readbar'); if (bar) bar.style.width = Math.round(pct * 100) + '%';
+    if (d.scrollTop + d.clientHeight >= d.scrollHeight - 8) { var f = $('#f_agreement'); if (f && f.classList.contains('gated')) { f.classList.remove('gated'); $('#readtxt').textContent = '✓ You read the full agreement'; var m = $('#readmsg'); if (m) m.classList.remove('on'); } }
+  }, true);
+  document.addEventListener('pointerdown', function (e) {
+    var f = e.target.closest && e.target.closest('form.gated'); if (!f) return;
+    e.preventDefault(); var m = $('#readmsg'); m.classList.remove('on'); void m.offsetWidth; m.classList.add('on');
+    var d = $('#agrdoc'); d.classList.remove('nudge'); void d.offsetWidth; d.classList.add('nudge'); d.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, true);
+  $('#reset').addEventListener('click', function () { S = fresh(); save(); close(); render(); toast('Demo reset'); });
+  $('#back').addEventListener('click', function () { go(-1); });
+  $('#fwd').addEventListener('click', function () { go(1); });
+  H = [JSON.stringify(S)]; HI = 0; upd();
+  render();
+  // Auto-reload when the file changes (preview only)
+  var last = null; setInterval(function () { fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }).then(function (r) { var m = r.headers.get('Last-Modified'); if (last && m && m !== last) { var d = document.getElementById('agrdoc'); sessionStorage.setItem('kcjh_pos', JSON.stringify({ y: scrollY, sy: document.getElementById('sheet').scrollTop, dy: d ? d.scrollTop : 0 })); location.reload(); } last = m; }).catch(function () {}); }, 1500);
+  // restore place after an auto-refresh
+  var k = sessionStorage.getItem('kcjh_sheet'); if (k && SHEETS[k]) { sheet(SHEETS[k], k); var u = document.getElementById('pwuser'); if (u) u.value = S.email; }
+  try { var pos = JSON.parse(sessionStorage.getItem('kcjh_pos') || 'null'); if (pos) { scrollTo(0, pos.y); document.getElementById('sheet').scrollTop = pos.sy; var d2 = document.getElementById('agrdoc'); if (d2) { d2.scrollTop = pos.dy; d2.dispatchEvent(new Event('scroll', { bubbles: true })); } sessionStorage.removeItem('kcjh_pos'); } } catch (e) {}
+})();
+</script>
+</body>
+</html>
