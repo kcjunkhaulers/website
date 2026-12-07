@@ -27,7 +27,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
-<link rel="stylesheet" href="css/site.css?v=2">
+<link rel="stylesheet" href="css/site.css?v=3">
 </head>
 <body>
 <header class="site-header">
@@ -98,34 +98,63 @@
           <span class="kc-total" id="total">$0</span>
         </div>
         <p class="est-note" id="est-note">Final price is confirmed on site before we start.</p>
+        <button type="button" class="btn btn-block btn-ghost" id="to-onsite">Rather we take a look? Get a free on-site estimate</button>
       </div>
       <div>
         <form class="card-form" id="quote-form" novalidate>
+          <div class="mode-head" id="onsite-head" hidden>
+            <span class="label">Free on-site estimate</span>
+            <span class="meta">We'll come take a look and give you an exact price. No charge, no pressure.</span>
+          </div>
           <div class="sending-as" id="sending-as" hidden>
             <span class="label">Sending as</span>
             <span class="who" id="as-name"></span>
-            <span class="meta" id="as-email"></span>
             <span class="meta" id="as-zip"></span>
           </div>
           <div id="contact-fields" hidden>
-            <div style="display:flex;flex-direction:column;gap:14px">
+            <div class="field-stack">
               <label class="field">Name
                 <input type="text" name="name" autocomplete="name" placeholder="Your name" maxlength="80">
               </label>
               <label class="field">Email
                 <input type="email" name="email" autocomplete="email" placeholder="you@email.com" maxlength="120">
               </label>
-              <label class="field">ZIP code
-                <input type="text" name="zip" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" autocomplete="postal-code" placeholder="64111">
-              </label>
             </div>
+          </div>
+          <fieldset class="addr">
+            <legend>Where's the junk?</legend>
+            <div class="field-stack">
+              <label class="field">Street address
+                <input type="text" name="street" autocomplete="street-address" placeholder="123 Main St" maxlength="120" required>
+              </label>
+              <div class="field-row">
+                <label class="field">City
+                  <input type="text" name="city" autocomplete="address-level2" placeholder="Kansas City" maxlength="60" required>
+                </label>
+                <label class="field field-zip">ZIP code
+                  <input type="text" name="zip" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" autocomplete="postal-code" placeholder="64111" required>
+                </label>
+              </div>
+            </div>
+          </fieldset>
+          <div id="onsite-fields" class="field-stack" hidden>
+            <label class="field">Phone
+              <input type="tel" name="phone" autocomplete="tel" inputmode="tel" placeholder="(816) 555-0123" maxlength="20">
+            </label>
+            <label class="field">Best days/times (optional)
+              <input type="text" name="days" placeholder="Weekday mornings, Saturday afternoon..." maxlength="120">
+            </label>
           </div>
           <label class="field">Anything else we should know? (optional)
             <textarea name="notes" rows="3" maxlength="1000" placeholder="Gate code, basement, items in the backyard..."></textarea>
           </label>
+          <div class="hp" aria-hidden="true">
+            <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+          </div>
           <p class="form-error" id="quote-error" role="alert" hidden></p>
           <button type="submit" class="btn btn-block" id="quote-submit">Send My Quote</button>
           <p class="sent-msg" id="sent-msg" role="status" tabindex="-1" hidden></p>
+          <button type="button" class="link-btn" id="to-quote" hidden>Switch back to the instant quote</button>
           <p class="form-note" id="not-you" hidden></p>
         </form>
       </div>
@@ -161,7 +190,7 @@
   </div>
 </footer>
 
-<script src="js/config.js?v=2"></script>
-<script src="js/quote.js?v=2"></script>
+<script src="js/config.js?v=3"></script>
+<script src="js/quote.js?v=3"></script>
 </body>
 </html>

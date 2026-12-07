@@ -45,24 +45,61 @@
   }
 
   /* ---------- Greeting / contact ---------- */
-  var lead = window.KCJH.loadLead();
+  var K = window.KCJH;
   var form = $('quote-form');
-  var fName = form.elements.namedItem('name');
-  var fEmail = form.elements.namedItem('email');
-  var fZip = form.elements.namedItem('zip');
-  var fNotes = form.elements.namedItem('notes');
-  if (lead) {
-    var first = window.KCJH.firstName(lead.name);
+  var F = function (n) { return form.elements.namedItem(n); };
+  var fName = F('name'), fEmail = F('email'), fZip = F('zip'), fNotes = F('notes');
+  var fStreet = F('street'), fCity = F('city'), fPhone = F('phone'), fDays = F('days'), fHp = F('website');
+
+  // Who is this? {code, first, zip} from this tab's session, else looked up by the #r= code.
+  var ident = null;
+  var identPending = false;
+  var hashCode = (function () {
+    var m = /(?:^#|&)r=([A-Za-z0-9_-]{4,32})(?:&|$)/.exec(location.hash || '');
+    return m ? m[1] : '';
+  })();
+
+  function showIdent(who) {
+    ident = who;
+    var first = who.first;
     $('greet').textContent = 'Hi ' + first + ", let's price your junk removal";
     $('as-name').textContent = first;
-    $('as-email').textContent = lead.email;
-    $('as-zip').textContent = lead.zip || '';
+    $('as-zip').textContent = who.zip ? 'ZIP ' + who.zip : '';
+    $('as-zip').hidden = !who.zip;
     $('sending-as').hidden = false;
+    $('contact-fields').hidden = true;
     $('not-you').textContent = 'Not ' + first + '? Just reply to your quote email.';
     $('not-you').hidden = false;
-  } else {
+    if (who.zip && !fZip.value) fZip.value = who.zip;
+  }
+  function showGeneric() {
+    ident = null;
+    $('sending-as').hidden = true;
+    $('not-you').hidden = true;
     $('contact-fields').hidden = false;
   }
+
+  (function initIdent() {
+    var saved = K.loadLead();
+    if (saved && (!hashCode || saved.code === hashCode)) {
+      showIdent({ code: saved.code || '', first: saved.first, zip: saved.zip || '' });
+      return;
+    }
+    if (!hashCode) { showGeneric(); return; }
+    identPending = true;
+    K.lookup(hashCode).then(function (r) {
+      identPending = false;
+      var first = r && r.ok && typeof r.first === 'string' ? r.first.trim().slice(0, 40) : '';
+      if (first) {
+        var zip = typeof r.zip === 'string' && /^\d{5}$/.test(r.zip) ? r.zip : '';
+        var who = { code: hashCode, first: first, zip: zip };
+        K.saveLead(who);
+        showIdent(who);
+      } else {
+        showGeneric();
+      }
+    });
+  })();
 
   /* ---------- Build Step 1 load options ---------- */
   var loadsBox = $('loads');
@@ -216,12 +253,54 @@
 
     // Military toggle
     $('mil').setAttribute('aria-pressed', state.mil ? 'true' : 'false');
+
+    // Bigger than a 3-bedroom house: switch the send form to the on-site estimate.
+    if (beyond && !state.wasBeyond && !state.sent) setMode('onsite');
+    state.wasBeyond = beyond;
   }
 
-  /* ---------- Send ---------- */
+  /* ---------- Send: instant quote or free on-site estimate ---------- */
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   var err = $('quote-error');
   var submit = $('quote-submit');
+  var sending = false;
+  var mode = 'quote';
+  var LABEL = { quote: 'Send My Quote', onsite: 'Request My Free Estimate' };
+
+  function setMode(m) {
+    if (state.sent || sending || m === mode) return;
+    mode = m;
+    var on = m === 'onsite';
+    $('onsite-head').hidden = !on;
+    $('onsite-fields').hidden = !on;
+    $('to-quote').hidden = !on;
+    $('to-onsite').hidden = on;
+    fPhone.required = on;
+    if (!on) K.markField(fPhone, '');
+    submit.textContent = LABEL[m];
+    err.hidden = true;
+  }
+
+  $('to-onsite').addEventListener('click', function () {
+    setMode('onsite');
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(function () { (fStreet.value ? fPhone : fStreet).focus({ preventScroll: true }); }, 450);
+  });
+  $('to-quote').addEventListener('click', function () {
+    setMode('quote');
+    submit.focus();
+  });
+
+  // Clear a field's message as soon as it is edited.
+  [fName, fEmail, fZip, fStreet, fCity, fPhone].forEach(function (f) {
+    f.addEventListener('input', function () { if (f.getAttribute('aria-invalid') === 'true') K.markField(f, ''); });
+  });
+
+  function phoneDigits(v) {
+    var d = String(v || '').replace(/\D/g, '');
+    if (d.length === 11 && d.charAt(0) === '1') d = d.slice(1);
+    return d;
+  }
 
   function fail(msg, focusEl) {
     err.textContent = msg;
@@ -231,56 +310,85 @@
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
-    if (state.sent) return;
+    if (state.sent || sending) return;
+    if (identPending) return fail('One sec, still loading your details. Try again in a moment.', null);
     var c = current;
+    var onsite = mode === 'onsite';
     var hasExtras = EXTRAS.some(function (a) { return (state.qty[a.id] || 0) > 0; });
-    if (!c.big && !c.chosen && !hasExtras) {
+    if (!onsite && !c.big && !c.chosen && !hasExtras) {
       fail('Pick how much you have in Step 1 first.', null);
       $('step1').scrollIntoView({ behavior: 'smooth', block: 'start' });
       setTimeout(function () { loadBtns[0].focus({ preventScroll: true }); }, 500);
       return;
     }
 
-    var who = lead;
-    if (!who) {
-      var name = fName.value.trim(), email = fEmail.value.trim(), zip = fZip.value.replace(/\D/g, '').slice(0, 5);
-      fZip.value = zip;
-      fName.setAttribute('aria-invalid', name ? 'false' : 'true');
-      fEmail.setAttribute('aria-invalid', EMAIL_RE.test(email) ? 'false' : 'true');
-      fZip.setAttribute('aria-invalid', /^\d{5}$/.test(zip) ? 'false' : 'true');
-      if (!name) return fail('Please enter your name.', fName);
-      if (!EMAIL_RE.test(email)) return fail('Please enter a valid email.', fEmail);
-      if (!/^\d{5}$/.test(zip)) return fail('Please enter a 5-digit ZIP code.', fZip);
-      who = { name: name, email: email, zip: zip };
-      window.KCJH.saveLead(who);
+    // Validate every required field, then focus the first problem.
+    var bad = [];
+    var name = '', email = '';
+    if (!ident) {
+      name = fName.value.trim(); email = fEmail.value.trim();
+      if (!K.markField(fName, name ? '' : 'Please enter your name.')) bad.push(fName);
+      if (!K.markField(fEmail, !email ? 'Please enter your email.' : EMAIL_RE.test(email) ? '' : "That email doesn't look quite right.")) bad.push(fEmail);
+    }
+    var street = fStreet.value.trim(), city = fCity.value.trim();
+    var zip = fZip.value.replace(/\D/g, '').slice(0, 5);
+    fZip.value = zip;
+    if (!K.markField(fStreet, street ? '' : 'Please enter the street address.')) bad.push(fStreet);
+    if (!K.markField(fCity, city ? '' : 'Please enter the city.')) bad.push(fCity);
+    if (!K.markField(fZip, /^\d{5}$/.test(zip) ? '' : 'Please enter a 5-digit ZIP code.')) bad.push(fZip);
+    var phone = '';
+    if (onsite) {
+      phone = fPhone.value.trim();
+      var pd = phoneDigits(phone);
+      if (!K.markField(fPhone, !phone ? 'Please enter a phone number so we can set a time.' : pd.length === 10 ? '' : 'Please enter a 10-digit phone number.')) bad.push(fPhone);
+    }
+    if (bad.length) {
+      err.hidden = true;
+      bad[0].focus();
+      return;
     }
     err.hidden = true;
-    submit.disabled = true;
 
     var addons = {};
     EXTRAS.forEach(function (a) { addons[a.id] = state.qty[a.id] || 0; });
+    var code = ident ? ident.code : '';
+    var payload = { type: onsite ? 'onsite' : 'quote', code: code };
+    if (!code) { payload.name = name || ''; payload.email = email || ''; }
+    if (onsite) payload.phone = phone;
+    payload.address = { street: street, city: city, zip: zip };
+    if (onsite) payload.days = fDays.value.trim();
+    payload.load = c.big ? null : state.load;
+    payload.bigTier = c.big;
+    payload.addons = addons;
+    if (!onsite) payload.military = state.mil;
+    payload.notes = fNotes.value.trim();
+    payload.lines = c.lines.map(function (ln) { return { label: ln.label, amt: ln.amt }; });
+    payload.total = c.totalText;
+    payload.website = fHp ? fHp.value : '';
 
-    window.KCJH.send({
-      type: 'quote',
-      name: who.name,
-      email: who.email,
-      zip: who.zip,
-      load: c.big ? null : state.load,
-      bigTier: c.big,
-      addons: addons,
-      military: state.mil,
-      notes: fNotes.value.trim(),
-      estimateLines: c.lines,
-      total: c.totalText,
-      totalAmount: c.beyond ? null : c.total,
-      ts: new Date().toISOString()
-    }).then(function () {
+    sending = true;
+    submit.disabled = true;
+    submit.textContent = 'Sending…';
+
+    K.send(payload).then(function (res) {
+      sending = false;
+      if (!res || !res.ok) {
+        submit.disabled = false;
+        submit.textContent = LABEL[mode];
+        fail(K.SUPPORT, null);
+        return;
+      }
       state.sent = true;
-      var first = window.KCJH.firstName(who.name);
+      var first = ident ? ident.first : K.firstName(name);
+      var hi = first ? ', ' + first : '';
       var msg = $('sent-msg');
-      msg.textContent = 'Thanks' + (first ? ', ' + first : '') + "! A link to your quote is on its way to your inbox. Open it to approve, and we'll call to schedule.";
+      msg.textContent = onsite
+        ? "You're on the list" + hi + "! We'll call or text to set a time for your free estimate."
+        : 'Thanks' + hi + "! Your quote is on its way to your inbox. Open it to approve, and we'll call to schedule.";
       msg.hidden = false;
       submit.textContent = 'Sent';
+      $('to-quote').hidden = true;
+      $('to-onsite').hidden = true;
       msg.focus();
     });
   });
