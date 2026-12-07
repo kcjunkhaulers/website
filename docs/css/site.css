@@ -311,3 +311,47 @@ details.faq-item summary::after{content:"+";flex:none;width:28px;height:28px;bor
 details.faq-item[open] summary::after{transform:rotate(45deg)}
 details.faq-item p{padding:0 20px 18px}
 details.faq-item summary:focus-visible{outline:3px solid #A04714;outline-offset:-3px}
+
+/* ---------- v2 lower-page upgrades (12/7) ---------- */
+.rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.2,1)}
+.rv.in{opacity:1;transform:none}
+.btn{box-shadow:0 8px 20px rgba(160,71,20,.28),inset 0 1px 0 rgba(255,255,255,.18);transition:transform .15s ease,box-shadow .15s ease,background .15s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(160,71,20,.34),inset 0 1px 0 rgba(255,255,255,.18)}
+/* How it works */
+.band-white{position:relative;overflow:hidden}
+.band-white::after{content:"";position:absolute;width:520px;height:520px;right:-180px;bottom:-260px;border-radius:50%;background:radial-gradient(circle,rgba(232,160,110,.16),transparent 65%);pointer-events:none}
+.band-white .steps{position:relative;gap:18px}
+.band-white .step{position:relative;overflow:hidden;padding:30px 26px 28px;transition:transform .2s ease,border-color .2s ease}
+.band-white .step:hover{transform:translateY(-4px);border-color:rgba(232,160,110,.45)}
+.band-white .step-num{position:absolute;right:14px;top:-6px;font-size:120px;line-height:1;color:transparent;-webkit-text-stroke:1.5px rgba(232,160,110,.35);pointer-events:none}
+.band-white .step h3{position:relative;padding-top:6px;font-size:21px}
+.band-white .step h3::before{content:"";display:block;width:34px;height:3px;border-radius:2px;background:#E8A06E;margin-bottom:14px}
+@media (min-width:900px){.band-white .steps::before{content:"";position:absolute;left:8%;right:8%;top:50%;height:1px;background:linear-gradient(90deg,transparent,rgba(232,160,110,.5),transparent);z-index:0}.band-white .step{z-index:1;background:rgba(20,35,26,.72);backdrop-filter:blur(6px)}}
+/* What we take */
+@media (min-width:900px){
+  .take{gap:56px;align-items:center}
+  .take picture,.take > img{position:relative}
+  .take picture img,.take > img{aspect-ratio:4/5;object-position:center 30%;box-shadow:18px 18px 0 #1F3324,0 24px 50px rgba(31,51,36,.25)}
+}
+/* Areas band with photo */
+.band-forest.photo-band{position:relative;overflow:hidden;isolation:isolate;background:#14231A}
+.band-forest.photo-band .band-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;opacity:.9}
+.band-forest.photo-band::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(16,30,21,.92) 0%,rgba(16,30,21,.86) 100%)}
+@media (min-width:900px){.band-forest.photo-band::before{background:linear-gradient(90deg,rgba(16,30,21,.95) 0%,rgba(16,30,21,.88) 55%,rgba(16,30,21,.7) 100%)}}
+.photo-band .two-col>div:last-child{background:rgba(246,241,231,.07);border:1px solid rgba(246,241,231,.18);border-radius:18px;padding:26px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);align-self:start}
+.photo-band h2,.photo-band p{text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.area-chips li{transition:background .15s,border-color .15s}
+.area-chips li:hover{background:rgba(232,160,110,.16);border-color:rgba(232,160,110,.5)}
+/* FAQ: two columns on desktop */
+@media (min-width:960px){
+  .faq{max-width:1180px;display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);column-gap:56px;row-gap:14px;align-items:start}
+  .faq > .h2{grid-column:1;grid-row:1 / span 20;position:sticky;top:32px;text-align:left;font-size:44px}
+  .faq > .faq-item,.faq > .btn{grid-column:2}
+  .faq > .btn{justify-self:start}
+}
+details.faq-item{transition:box-shadow .2s,border-color .2s}
+details.faq-item[open]{border-color:#D9CBB0;box-shadow:0 10px 26px rgba(31,51,36,.1)}
+
+@media (max-width:559px){.take-list{background:none;border:0;box-shadow:none;border-radius:0;padding:0}.take-list li{padding:13px 2px;border-bottom:1px solid #E4DCCB}.take-list li:last-child{border-bottom:0}}
+.band-white .step-num{top:auto;bottom:-22px;right:10px;font-size:110px;-webkit-text-stroke:1.2px rgba(232,160,110,.22)}
+.band-white .step p,.band-white .step h3{position:relative;z-index:1}
