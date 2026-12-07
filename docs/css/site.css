@@ -205,7 +205,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .hero-chip{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#F6F1E7;border:1px solid rgba(246,241,231,.45);border-radius:999px;padding:7px 11px;background:rgba(20,35,26,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);white-space:nowrap}
 .home-hero{position:relative;max-width:none;margin:0;padding:92px 18px 22px;min-height:100svh;display:flex;align-items:flex-end;justify-content:center;gap:0;color:#F6F1E7;overflow:hidden;isolation:isolate}
 .home-hero .hero-media{position:absolute;inset:0;z-index:-2;flex:none}
-.home-hero .hero-media img{width:100%;height:100%;aspect-ratio:auto;object-fit:cover;object-position:60% 30%;border-radius:0}
+.home-hero .hero-media picture{display:block;width:100%;height:100%}
+.home-hero .hero-media img{width:100%;height:100%;aspect-ratio:auto;object-fit:cover;object-position:22% 18%;border-radius:0}
 .home-hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(16,30,21,.62) 0%,rgba(16,30,21,.28) 22%,rgba(16,30,21,.78) 48%,rgba(16,30,21,.96) 100%)}
 .home-hero .hero-copy{flex:none;width:100%;max-width:480px;gap:12px}
 .hero-eyebrow{margin:0;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#E8A06E}
