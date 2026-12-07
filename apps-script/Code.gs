@@ -175,8 +175,19 @@ function installReminderTrigger() {
 
 function jobberReady_() { return !!prop_('JOBBER_REFRESH_TOKEN'); }
 
+function titleCase_(n) { return String(n || '').trim().split(/\s+/).map(function (x) { return x ? x.charAt(0).toUpperCase() + x.slice(1).toLowerCase() : x; }).join(' '); }
+function findClient_(email) {
+  if (!email) return '';
+  try {
+    const r = gql_('query($q: String){ clients(searchTerm:$q, first:10){ nodes{ id emails{ address } } } }', { q: email });
+    const hit = (r.clients.nodes || []).find(function (c) { return (c.emails || []).some(function (e) { return String(e.address).toLowerCase() === String(email).toLowerCase(); }); });
+    return hit ? hit.id : '';
+  } catch (err) { return ''; }
+}
 function createClient_(w, phone) {
-  const parts = (w.name || '').trim().split(/\s+/);
+  const existing = findClient_(w.email);
+  if (existing) { if (phone) addPhone_(existing, phone); return existing; }
+  const parts = titleCase_(w.name).split(/\s+/);
   const input = { firstName: parts[0] || 'Website', lastName: parts.slice(1).join(' ') || 'Customer',
     emails: w.email ? [{ description: 'MAIN', primary: true, address: w.email }] : [],
     billingAddress: { postalCode: w.zip || '' } };
@@ -236,6 +247,12 @@ function brief_(head, d) {
 }
 
 function createProperty_(clientId, a, zip) {
+  try {
+    const r0 = gql_('query($id: EncodedId!){ client(id:$id){ clientProperties(first:20){ nodes{ id address{ street1 postalCode } } } } }', { id: clientId });
+    const norm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
+    const same = (r0.client.clientProperties.nodes || []).find(function (p) { return norm(p.address.street1) === norm(a.street) && norm(p.address.postalCode) === norm(a.zip || zip); });
+    if (same) return same.id;
+  } catch (err) {}
   const address = { street1: a.street || '', city: a.city || '', province: 'MO', postalCode: a.zip || zip || '', country: 'US' };
   if (/^66/.test(address.postalCode)) address.province = 'KS';
   const r = gql_('mutation($cid: EncodedId!, $input: PropertyCreateInput!){ propertyCreate(clientId:$cid, input:$input){ properties{ id } userErrors{ message path } } }',
