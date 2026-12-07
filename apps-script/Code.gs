@@ -88,7 +88,7 @@ function handleQuote_(d) {
       const propertyId = createProperty_(clientId, d.address || {}, who.zip);
       const q = createQuote_(clientId, propertyId, lead && lead.requestId, d, who);
       jobber = 'Quote #' + (q.quoteNumber || '?') + ' created (' + (q.status || 'draft') + ')' + (approveUrl ? '' : ' — no approve link, send it from Jobber');
-      updateLead_(d.code, { status: 'quote', quoteId: q.id, quoteJson: JSON.stringify({ lines: d.lines || [], total: d.total || '' }), quotedAt: new Date() });
+      updateLead_(d.code, { status: 'quote', quoteId: q.id, propertyId: propertyId, quoteJson: JSON.stringify({ lines: d.lines || [], total: d.total || '' }), quotedAt: new Date() });
       if (d.code) approveUrl = SITE + '/accept.html#r=' + d.code;
     } catch (err) { jobber = 'FAILED: ' + err; }
   }
@@ -130,18 +130,19 @@ function handleAccept_(d) {
     const instr = 'Accepted online ' + new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' }) +
       (d.window ? '\nPreferred time: ' + d.window : '') + (d.notes ? '\nNotes: ' + d.notes : '');
     const r = gql_('mutation($i: JobCreateAttributes!){ jobCreate(input:$i){ job{ id jobNumber } userErrors{ message path } } }',
-      { i: { quoteId: lead.quoteId, title: 'Junk removal', instructions: instr } });
+      { i: { quoteId: lead.quoteId, propertyId: lead.propertyId, title: 'Junk removal', instructions: instr,
+        invoicing: { invoicingType: 'FIXED_PRICE', invoicingSchedule: 'ON_COMPLETION' } } });
     errs_('jobCreate', r.jobCreate.userErrors);
     jobNum = r.jobCreate.job.jobNumber; jobber = 'Job #' + jobNum + ' created from the quote (unscheduled)';
     updateLead_(d.code, { status: 'accepted', jobId: r.jobCreate.job.id });
   } catch (err) { jobber = 'FAILED: ' + err; updateLead_(d.code, { status: 'accepted' }); }
   const qd = lead.quoteJson ? JSON.parse(lead.quoteJson) : {};
   notifyTeam_({ name: lead.name, email: lead.email, zip: lead.zip, total: qd.total, lines: qd.lines, notes: (d.window ? 'Preferred time: ' + d.window + '. ' : '') + (d.notes || ''), code: d.code },
-    'QUOTE ACCEPTED: schedule it', jobber);
+    'QUOTE ACCEPTED: call to schedule', jobber);
   if (lead.email) {
-    const body = '<p>You\'re booked in! We\'ll reach out shortly to lock in your pickup time' + (d.window ? ' (you said <strong>' + esc_(d.window) + '</strong> works best)' : '') + '.</p>' +
+    const body = '<p>Your quote is accepted. Next, we\'ll text or call you to pick your pickup day and time' + (d.window ? ' (you said <strong>' + esc_(d.window) + '</strong> works best)' : '') + '.</p>' +
       linesTable_(qd) + '<p>Questions? Just reply to this email.</p><p>Thank you,<br>Matthew & Andrew<br>KC Junk Haulers</p>';
-    MailApp.sendEmail({ to: lead.email, subject: 'You\'re booked with KC Junk Haulers', htmlBody: shell_('Thanks, ' + esc_(firstName_(lead.name)) + '!', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
+    MailApp.sendEmail({ to: lead.email, subject: 'Quote accepted: let\'s set your pickup time', htmlBody: shell_('Thanks, ' + esc_(firstName_(lead.name)) + '!', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
   }
   return { ok: true };
 }
@@ -155,7 +156,7 @@ function sendQuoteReminders() {
     if (now - new Date(quotedAt).getTime() < 24 * 3600 * 1000) continue;
     const qd = quoteJson ? JSON.parse(quoteJson) : {};
     const body = '<p>Just checking in on your junk removal quote. It\'s still good, and we have openings this week.</p>' + linesTable_(qd) +
-      button_(SITE + '/accept.html#r=' + code, 'Accept & book my pickup') + '<p>Questions or changes? Just reply to this email.</p><p>Thank you,<br>Matthew & Andrew<br>KC Junk Haulers</p>';
+      button_(SITE + '/accept.html#r=' + code, 'Accept My Quote') + '<p>Questions or changes? Just reply to this email.</p><p>Thank you,<br>Matthew & Andrew<br>KC Junk Haulers</p>';
     MailApp.sendEmail({ to: email, subject: 'Your KC Junk Haulers quote is ready when you are', htmlBody: shell_('Hi ' + esc_(firstName_(name)) + ', still need a hand?', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
     sh.getRange(i + 1, 13).setValue(new Date());
   }
@@ -340,7 +341,7 @@ function emailCustomerQuote_(w, d, approveUrl) {
   const first = firstName_(w.name);
   const body = '<p>Here\'s your junk removal quote. Loading, hauling and disposal are included, and the final price is confirmed on site before we start.</p>' +
     linesTable_(d) +
-    (approveUrl ? button_(approveUrl, 'Accept & book my pickup') + '<p style="font-size:14px;color:#5B6157">One tap to accept. Then we\'ll reach out to lock in your pickup time.</p>'
+    (approveUrl ? button_(approveUrl, 'Accept My Quote') + '<p style="font-size:14px;color:#5B6157">Accept it in one tap, then we\'ll text or call you to pick your pickup day and time.</p>'
                 : '<p>We\'ll reach out shortly to confirm and schedule your pickup.</p>') +
     '<p>Questions? Just reply to this email.</p><p>Thank you,<br>Matthew & Andrew<br>KC Junk Haulers</p>';
   MailApp.sendEmail({ to: w.email, subject: 'Your KC Junk Haulers quote' + (d.total ? ': ' + d.total : ''), htmlBody: shell_('Thanks, ' + esc_(first) + '!', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
@@ -379,7 +380,7 @@ function sheet_() {
   if (id) ss = SpreadsheetApp.openById(id);
   else { ss = SpreadsheetApp.create(SHEET_NAME); PropertiesService.getScriptProperties().setProperty('SHEET_ID', ss.getId()); }
   let sh = ss.getSheetByName('Leads');
-  if (!sh) { sh = ss.insertSheet('Leads'); sh.appendRow(['Code', 'Created', 'Name', 'Email', 'ZIP', 'Source', 'Jobber client', 'Jobber request', 'Status', 'Quote id', 'Quote JSON', 'Quoted at', 'Reminded', 'Job id']); }
+  if (!sh) { sh = ss.insertSheet('Leads'); sh.appendRow(['Code', 'Created', 'Name', 'Email', 'ZIP', 'Source', 'Jobber client', 'Jobber request', 'Status', 'Quote id', 'Quote JSON', 'Quoted at', 'Reminded', 'Job id', 'Property id']); }
   return { ss: ss, leads: sh, log: ss.getSheets()[0] };
 }
 function logRow_(d, rec) {
@@ -390,7 +391,7 @@ function logRow_(d, rec) {
 function findLead_(code) {
   if (!code) return null;
   const vals = sheet_().leads.getDataRange().getValues();
-  for (let i = vals.length - 1; i >= 1; i--) if (vals[i][0] === code) return { row: i + 1, code: code, name: vals[i][2], email: vals[i][3], zip: String(vals[i][4] || ''), clientId: vals[i][6], requestId: vals[i][7], status: vals[i][8], quoteId: vals[i][9], quoteJson: vals[i][10], quotedAt: vals[i][11], reminded: vals[i][12], jobId: vals[i][13] };
+  for (let i = vals.length - 1; i >= 1; i--) if (vals[i][0] === code) return { row: i + 1, code: code, name: vals[i][2], email: vals[i][3], zip: String(vals[i][4] || ''), clientId: vals[i][6], requestId: vals[i][7], status: vals[i][8], quoteId: vals[i][9], quoteJson: vals[i][10], quotedAt: vals[i][11], reminded: vals[i][12], jobId: vals[i][13], propertyId: vals[i][14] };
   return null;
 }
 function updateLead_(code, patch) {
@@ -402,6 +403,7 @@ function updateLead_(code, patch) {
   if (patch.quotedAt) sh.getRange(lead.row, 12).setValue(patch.quotedAt);
   if (patch.reminded) sh.getRange(lead.row, 13).setValue(patch.reminded);
   if (patch.jobId) sh.getRange(lead.row, 14).setValue(patch.jobId);
+  if (patch.propertyId) sh.getRange(lead.row, 15).setValue(patch.propertyId);
 }
 
 /* ================= helpers ================= */
