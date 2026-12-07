@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
-<link rel="stylesheet" href="css/site.css?v=22">
-<link rel="stylesheet" href="css/crew.css?v=1">
+<link rel="stylesheet" href="css/site.css?v=23">
+<link rel="stylesheet" href="css/crew.css?v=2">
 </head>
 <body>
 <header class="site-header dark-header">
@@ -36,6 +36,7 @@
   <!-- Signed in -->
   <section id="in" class="panel" hidden>
     <h1 id="hi">Hi there</h1>
+    <p class="crew-id" id="crewid" hidden></p>
     <div class="tabs" role="tablist">
       <button role="tab" data-tab="open" aria-selected="true">Open Jobs</button>
       <button role="tab" data-tab="mine" aria-selected="false">My Jobs</button>
@@ -111,7 +112,9 @@
       '&dates=' + dates + '&ctz=America/Chicago&details=' + encodeURIComponent('Meet point: ' + (j.meet || 'we will text you') + (j.notes ? '\n' + j.notes : ''));
   }
   function render(d) {
-    $('hi').textContent = 'Hi ' + (d.first || 'there') + (d.kcjhId ? ' · ' + d.kcjhId : '');
+    $('hi').textContent = 'Hi ' + (d.first || 'there');
+    $('crewid').textContent = d.kcjhId ? 'Crew member: ' + d.kcjhId : '';
+    $('crewid').hidden = !d.kcjhId;
     var open = document.querySelector('[data-panel="open"]');
     open.innerHTML = d.open.length ? d.open.map(function (j) {
       return '<div class="job" data-id="' + esc(j.id) + '"><div><div class="when">' + esc(j.date) + ' · ' + esc(j.start) + '</div><div class="meta">' + esc(j.area) + ' · ' + esc(j.pay) + '</div></div><button class="btn claim" type="button">Claim This Job</button></div>';

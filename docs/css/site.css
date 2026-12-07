@@ -378,3 +378,17 @@ details.faq-item[open]{border-color:#D9CBB0;box-shadow:0 10px 26px rgba(31,51,36
 }
 
 @media (min-width:960px){.faq{row-gap:0}.faq>.faq-item{margin-bottom:14px}.faq>.btn{margin-top:6px}}
+
+/* hero photo framing: garage photo on phones (both owners) */
+@media (max-width:899px){.home-hero .hero-media img{object-position:45% 12%}}
+.photo-hero>img{object-position:30% 20%}
+/* every photo gets an overlay */
+.take picture{position:relative;display:block;border-radius:20px;overflow:visible}
+.take picture::after,.kc-fig::after,.news-img::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(16,30,21,0) 45%,rgba(16,30,21,.38) 100%),rgba(16,30,21,.10);pointer-events:none}
+.kc-fig{position:relative;border-radius:16px}
+.kc-fig img{border-radius:16px}
+/* keep images from ever getting oversized */
+img{height:auto}
+.take picture img,.take > img{max-height:640px}
+.kc-fig img{max-height:520px;width:100%;object-fit:cover}
+.kc-cap{z-index:2}
