@@ -82,7 +82,7 @@ function handleLead_(d) {
 function handleQuote_(d) {
   const lead = d.code ? findLead_(d.code) : null;
   const who = mergeWho_(d, lead);
-  let jobber = null, approveUrl = '';
+  let jobber = null, approveUrl = '', quoteUrl = '';
   if (jobberReady_()) {
     try {
       const clientId = (lead && lead.clientId) || createClient_(who);
@@ -92,15 +92,16 @@ function handleQuote_(d) {
       requestRetitle_(reqId, 'Website quote ' + (d.total || '') + ': ' + ((d.lines || [])[0] ? d.lines[0].label : 'junk removal'), propertyId);
       requestLines_(reqId, d);
       requestNote_(reqId, brief_('Quote #' + (q.quoteNumber || '?') + ' emailed · ' + (d.total || ''), d));
-      jobber = 'Quote #' + (q.quoteNumber || '?') + ' created (' + (q.status || 'draft') + ')';
-      updateLead_(d.code, { status: 'quote', quoteId: q.id, propertyId: propertyId, quoteJson: JSON.stringify({ lines: d.lines || [], total: d.total || '' }), quotedAt: new Date() });
+      jobber = 'Quote #' + (q.quoteNumber || '?') + ' created and emailed to the customer';
+      quoteUrl = jobberUrl_(q.id, 'quotes');
+      updateLead_(d.code, { status: 'quote', quoteId: q.id, propertyId: propertyId, quoteJson: JSON.stringify({ lines: d.lines || [], total: d.total || '', address: d.address || null }), quotedAt: new Date() });
       if (d.code) approveUrl = SITE + '/accept.html#r=' + d.code;
     } catch (err) { jobber = 'FAILED: ' + err; }
   }
   logRow_(d, who);
   emailCustomerQuote_(who, d, approveUrl);
   const tf = tripFee_((d.address && d.address.zip) || who.zip);
-  notifyTeam_(Object.assign({}, d, who), (tf && tf.tier === 3 ? 'OVER 40 MILES (decide if worth it): ' : '') + 'New website quote', jobber);
+  notifyTeam_(Object.assign({}, d, who), (tf && tf.tier === 3 ? 'OVER 40 MILES (decide if worth it): ' : '') + 'New website quote', jobber, { quote: quoteUrl });
   return { ok: true };
 }
 
@@ -132,7 +133,7 @@ function handleAccept_(d) {
   const lead = findLead_(d.code);
   if (!lead || !lead.quoteId) return { ok: false, error: 'not found' };
   if (lead.status === 'accepted') return { ok: true, already: true };
-  let jobber = null, jobNum = '';
+  let jobber = null, jobNum = '', jobUrl = '';
   try {
     const instr = 'Accepted online ' + new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' }) +
       (d.window ? '\nPreferred time: ' + d.window : '') + (d.notes ? '\nNotes: ' + d.notes : '');
@@ -140,12 +141,12 @@ function handleAccept_(d) {
       { i: { quoteId: lead.quoteId, propertyId: lead.propertyId, title: 'Junk removal', instructions: instr,
         invoicing: { invoicingType: 'FIXED_PRICE', invoicingSchedule: 'ON_COMPLETION' } } });
     errs_('jobCreate', r.jobCreate.userErrors);
-    jobNum = r.jobCreate.job.jobNumber; jobber = 'Job #' + jobNum + ' created from the quote (unscheduled)';
+    jobNum = r.jobCreate.job.jobNumber; jobber = 'Job #' + jobNum + ' created · call to set the date'; jobUrl = jobberUrl_(r.jobCreate.job.id, 'work_orders');
     updateLead_(d.code, { status: 'accepted', jobId: r.jobCreate.job.id });
   } catch (err) { jobber = 'FAILED: ' + err; updateLead_(d.code, { status: 'accepted' }); }
   const qd = lead.quoteJson ? JSON.parse(lead.quoteJson) : {};
-  notifyTeam_({ name: lead.name, email: lead.email, zip: lead.zip, total: qd.total, lines: qd.lines, notes: (d.window ? 'Preferred time: ' + d.window + '. ' : '') + (d.notes || ''), code: d.code },
-    'PICKUP REQUESTED: call to schedule', jobber);
+  notifyTeam_({ name: lead.name, email: lead.email, zip: lead.zip, address: qd.address || null, total: qd.total, lines: qd.lines, window: d.window || '', notes: d.notes || '', code: d.code },
+    'PICKUP REQUESTED: call to schedule', jobber, { job: jobUrl, quote: jobberUrl_(lead.quoteId, 'quotes') });
   if (lead.email) {
     const body = '<p>Your pickup request is in. Next, we\'ll text or call you to pick your pickup day and time' + (d.window ? ' (you said <strong>' + esc_(d.window) + '</strong> works best)' : '') + '.</p>' +
       linesTable_(qd) + '<p>Questions? Just reply to this email.</p><p>Thank you,<br>Matthew & Andrew<br>KC Junk Haulers</p>';
@@ -433,18 +434,50 @@ function emailCustomerOnsite_(w, d) {
   MailApp.sendEmail({ to: w.email, subject: 'Your free on-site estimate: we\'ll be in touch', htmlBody: shell_('You\'re on the list, ' + esc_(first) + '!', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
 }
 
-function notifyTeam_(d, label, jobber) {
-  const keys = ['name', 'email', 'phone', 'zip', 'address', 'days', 'total', 'lines', 'addons', 'load', 'bigTier', 'military', 'notes', 'src', 'code'];
-  const rows = keys.filter(function (k) { return d[k] !== undefined && d[k] !== '' && d[k] !== null; }).map(function (k) {
-    let v = d[k];
-    if (k === 'lines') v = (v || []).map(function (l) { return l.label + ' ' + (l.amt || ''); }).join(' | ');
-    else if (typeof v === 'object') v = JSON.stringify(v);
-    return '<tr><td style="padding:6px 10px;color:#5B6157;font:14px Arial">' + esc_(k) + '</td><td style="padding:6px 10px;font:14px Arial;color:#1F3324">' + esc_(v) + '</td></tr>';
+function jobberUrl_(encodedId, kind) {
+  try {
+    const raw = Utilities.newBlob(Utilities.base64Decode(String(encodedId))).getDataAsString();
+    const n = (raw.match(/(\d+)\s*$/) || [])[1];
+    return n ? 'https://secure.getjobber.com/' + kind + '/' + n : '';
+  } catch (err) { return ''; }
+}
+/* Team alert: a clean job card (status, customer, total, items, address, notes, action buttons). */
+function notifyTeam_(d, label, jobber, links) {
+  links = links || {};
+  const failed = jobber && /FAILED/.test(jobber);
+  const far = /OVER 40/.test(label);
+  const a = d.address || {};
+  const addr = [a.street, a.city, a.zip || d.zip].filter(Boolean).join(', ');
+  const mapUrl = addr ? 'https://maps.google.com/?q=' + encodeURIComponent(addr) : '';
+  const trip = tripFee_(a.zip || d.zip);
+  const tripTxt = !trip ? '' : trip.tier === 0 ? 'Within 20 mi · no trip fee' : trip.tier === 1 ? '20–30 mi · $25 trip fee' : trip.tier === 2 ? '30–40 mi · $50 trip fee' : 'Over 40 mi · decide if it\'s worth it';
+  const tone = failed ? ['#FDE2E2', '#8A1C1C'] : far ? ['#FCE3C7', '#7A3A10'] : ['#E3ECDD', '#1F3324'];
+  const status = failed ? 'Not in Jobber: add by hand · ' + jobber.replace(/^FAILED:\s*/, '').slice(0, 140) : (jobber || 'Received');
+  const lines = (d.lines || []).map(function (l) {
+    return '<tr><td style="padding:9px 0;border-bottom:1px solid #EEE7DA;font:15px Arial;color:#1F3324">' + esc_(l.label) + '</td><td style="padding:9px 0;border-bottom:1px solid #EEE7DA;font:600 15px Arial;color:#1F3324;text-align:right;white-space:nowrap">' + esc_(l.amt || '') + '</td></tr>';
   }).join('');
-  const html = '<div style="font-family:Arial;max-width:620px"><div style="background:#1F3324;color:#F6F1E7;padding:14px 18px;font:700 18px Georgia">KC Junk Haulers · ' + esc_(label) + '</div>' +
-    (jobber ? '<div style="padding:10px 14px;background:' + (/FAILED/.test(jobber) ? '#FDE2E2' : '#EEF1E8') + ';font:14px Arial">Jobber: ' + esc_(jobber) + '</div>' : '') +
-    '<table style="border-collapse:collapse;width:100%;background:#fff">' + rows + '</table><p style="font:13px Arial;color:#5B6157">Reply to this email to answer the customer directly.</p></div>';
-  MailApp.sendEmail({ to: NOTIFY_TO, subject: label + ': ' + (d.name || 'no name') + (d.total ? ' · ' + d.total : '') + (jobber && /FAILED/.test(jobber) ? ' · ADD TO JOBBER BY HAND' : ''),
+  const row = function (k, v) { return v ? '<tr><td style="padding:5px 12px 5px 0;font:13px Arial;color:#6B6B63;vertical-align:top;white-space:nowrap">' + k + '</td><td style="padding:5px 0;font:15px Arial;color:#1F3324">' + v + '</td></tr>' : ''; };
+  const btn = function (href, txt, dark) { return href ? '<a href="' + href + '" style="display:inline-block;margin:0 8px 8px 0;padding:11px 16px;border-radius:9px;background:' + (dark ? '#A04714' : '#1F3324') + ';color:#fff;text-decoration:none;font:700 14px Arial">' + txt + '</a>' : ''; };
+  const html =
+    '<div style="background:#E9E2D3;padding:18px 8px;font-family:Arial,Helvetica,sans-serif">' +
+    '<table role="presentation" width="600" style="width:600px;max-width:100%;margin:0 auto;background:#FFFFFF;border-radius:14px;overflow:hidden;border-collapse:collapse">' +
+    '<tr><td style="background:#1F3324;padding:14px 20px"><img src="' + LOGO + '" width="40" height="40" alt="" style="vertical-align:middle;border-radius:20px;background:#F6F1E7"><span style="vertical-align:middle;margin-left:10px;font:700 17px Georgia,serif;color:#F6F1E7">' + esc_(label) + '</span></td></tr>' +
+    '<tr><td style="background:' + tone[0] + ';color:' + tone[1] + ';padding:10px 20px;font:600 14px Arial">' + esc_(status) + '</td></tr>' +
+    '<tr><td style="padding:20px 20px 6px"><div style="font:700 24px Georgia,serif;color:#1F3324">' + esc_(d.name || 'No name') + '</div>' +
+    (d.total ? '<div style="margin-top:4px;font:700 30px Georgia,serif;color:#A04714">' + esc_(d.total) + '</div>' : '') + '</td></tr>' +
+    (lines ? '<tr><td style="padding:6px 20px 4px"><table role="presentation" width="100%" style="border-collapse:collapse">' + lines + '</table></td></tr>' : '') +
+    '<tr><td style="padding:12px 20px 4px"><table role="presentation" style="border-collapse:collapse">' +
+      row('Address', addr ? esc_(addr) : '') + row('Distance', esc_(tripTxt)) +
+      row('Email', d.email ? '<a href="mailto:' + esc_(d.email) + '" style="color:#1F3324">' + esc_(d.email) + '</a>' : '') +
+      row('Phone', d.phone ? '<a href="tel:' + esc_(d.phone) + '" style="color:#1F3324">' + esc_(d.phone) + '</a>' : '') +
+      row('Best times', esc_(d.days || d.window || '')) + row('Military', d.military ? '10% off applied' : '') +
+      row('Notes', esc_(d.notes || '')) +
+    '</table></td></tr>' +
+    '<tr><td style="padding:14px 20px 18px">' + btn(links.job || links.quote || links.request, links.job ? 'Open Job in Jobber' : links.quote ? 'Open Quote in Jobber' : 'Open in Jobber', true) +
+      btn(d.email ? 'mailto:' + d.email : '', 'Email customer') + btn(mapUrl, 'Map') + '</td></tr>' +
+    '<tr><td style="padding:0 20px 16px;font:12px Arial;color:#8A8A80">Reply to this email to answer the customer directly.</td></tr>' +
+    '</table></div>';
+  MailApp.sendEmail({ to: NOTIFY_TO, subject: label + ': ' + (d.name || 'no name') + (d.total ? ' · ' + d.total : '') + (failed ? ' · ADD TO JOBBER BY HAND' : ''),
     htmlBody: html, replyTo: d.email || NOTIFY_TO, name: 'KC Junk Haulers Website' });
 }
 
