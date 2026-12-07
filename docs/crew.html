@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join the Crew | KC Junk Haulers</title>
+<meta name="description" content="Join the KC Junk Haulers crew in Kansas City. Flexible junk removal jobs, $20 an hour, pick the jobs that fit your schedule.">
+<meta name="theme-color" content="#1F3324">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="css/site.css?v=4">
+<link rel="stylesheet" href="css/crew.css?v=1">
+</head>
+<body>
+<header class="site-header">
+  <a href="index.html"><img src="img/logo-kc-junk-haulers.png" alt="KC Junk Haulers logo" width="64" height="64"></a>
+</header>
+
+<main class="crew-wrap">
+  <section class="crew-hero">
+    <h1>Join the KC Junk Haulers crew</h1>
+    <p class="lede">Haul junk with a small, hard-working team. You pick the jobs that fit your schedule.</p>
+    <ul class="perks">
+      <li><strong>$20 an hour</strong>, paid by direct deposit</li>
+      <li><strong>Pick your jobs.</strong> We email the crew when a job opens. First to claim it gets it.</li>
+      <li><strong>Meet up and roll out.</strong> We meet at a set spot and ride to the job together.</li>
+    </ul>
+    <p class="signin-line">Already on the crew? <a href="crew-portal.html">Sign in to the Crew Page</a></p>
+  </section>
+
+  <form class="crew-card" id="apply" novalidate>
+    <h2>Quick screening</h2>
+    <p class="hint">About 2 minutes. We read every one.</p>
+
+    <label class="field">Full name<input id="name" name="name" autocomplete="name" required maxlength="80"></label>
+    <label class="field">Email<input id="email" name="email" type="email" autocomplete="email" required maxlength="120"></label>
+    <label class="field">Mobile phone<input id="phone" name="phone" type="tel" autocomplete="tel" required maxlength="20"></label>
+
+    <fieldset class="yn"><legend>Are you 18 or older?</legend>
+      <label><input type="radio" name="adult" value="yes" required> Yes</label><label><input type="radio" name="adult" value="no"> No</label></fieldset>
+    <fieldset class="yn"><legend>Do you have a valid driver's license?</legend>
+      <label><input type="radio" name="license" value="yes" required> Yes</label><label><input type="radio" name="license" value="no"> No</label></fieldset>
+    <fieldset class="yn"><legend>Can you safely lift 50+ pounds again and again?</legend>
+      <label><input type="radio" name="lift" value="yes" required> Yes</label><label><input type="radio" name="lift" value="no"> No</label></fieldset>
+    <fieldset class="yn"><legend>Can you get yourself to our meet-up spot?</legend>
+      <label><input type="radio" name="ride" value="yes" required> Yes</label><label><input type="radio" name="ride" value="no"> No</label></fieldset>
+
+    <fieldset class="chips"><legend>Which days usually work?</legend>
+      <label><input type="checkbox" name="days" value="Mon"> Mon</label><label><input type="checkbox" name="days" value="Tue"> Tue</label><label><input type="checkbox" name="days" value="Wed"> Wed</label><label><input type="checkbox" name="days" value="Thu"> Thu</label><label><input type="checkbox" name="days" value="Fri"> Fri</label><label><input type="checkbox" name="days" value="Sat"> Sat</label><label><input type="checkbox" name="days" value="Sun"> Sun</label>
+    </fieldset>
+    <fieldset class="chips"><legend>What times?</legend>
+      <label><input type="checkbox" name="times" value="Mornings"> Mornings</label><label><input type="checkbox" name="times" value="Afternoons"> Afternoons</label><label><input type="checkbox" name="times" value="Evenings"> Evenings</label>
+    </fieldset>
+
+    <label class="field">Any moving, hauling, labor or construction experience? (optional)<textarea id="experience" rows="3" maxlength="600"></textarea></label>
+    <label class="field">One reference: name and phone (optional)<input id="reference" maxlength="120"></label>
+    <label class="field">How did you hear about us? (optional)<input id="heard" maxlength="120"></label>
+    <input class="hp" id="website" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+    <button class="btn btn-block" id="go" type="submit">Send My Application</button>
+    <p class="form-error" id="err" role="alert" hidden></p>
+    <div class="done" id="done" role="status" hidden></div>
+    <p class="form-note">We only use this to review your application. No SSN or bank info here. That comes later, privately, once you're approved.</p>
+  </form>
+</main>
+
+<footer class="site-footer"><div class="inner"><div class="col"><strong>KC Junk Haulers</strong><span>Junk removal for the greater Kansas City metro</span></div><div class="col"><a href="mailto:hello@kcjunkhaulers.com">hello@kcjunkhaulers.com</a></div><div class="social"><a href="index.html">Home</a><a href="crew-portal.html">Crew sign in</a></div></div></footer>
+
+<script src="js/config.js?v=7"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $('apply');
+  function vals(name) { return [].slice.call(form.querySelectorAll('input[name="' + name + '"]:checked')).map(function (i) { return i.value; }); }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('err'); err.hidden = true;
+    var d = { type: 'crew_apply', name: $('name').value.trim(), email: $('email').value.trim(), phone: $('phone').value.trim(),
+      adult: vals('adult')[0] || '', license: vals('license')[0] || '', lift: vals('lift')[0] || '', ride: vals('ride')[0] || '',
+      days: vals('days').join(', '), times: vals('times').join(', '), experience: $('experience').value.trim(),
+      reference: $('reference').value.trim(), heard: $('heard').value.trim(), website: $('website').value };
+    if (!d.name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email) || d.phone.replace(/\D/g, '').length < 10) { err.textContent = 'Please add your name, a valid email and a 10-digit phone number.'; err.hidden = false; return; }
+    if (!d.adult || !d.license || !d.lift || !d.ride) { err.textContent = 'Please answer the four yes/no questions.'; err.hidden = false; return; }
+    var btn = $('go'); btn.disabled = true; btn.textContent = 'Sending…';
+    fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(d) })
+      .then(function (r) { return r.json(); }).then(function (r) {
+        if (!r || !r.ok) throw new Error('x');
+        [].slice.call(form.children).forEach(function (c) { if (c.id !== 'done' && c.tagName !== 'H2') c.hidden = true; });
+        $('done').innerHTML = '<strong>Application sent!</strong><span>Thanks, ' + d.name.split(/\s+/)[0].replace(/[<>&]/g, '') + '. We\'ll review it and reach out. If you\'re approved, you\'ll get an email with your sign-in link to the Crew Page.</span>';
+        $('done').hidden = false;
+      }).catch(function () {
+        btn.disabled = false; btn.textContent = 'Send My Application';
+        err.textContent = 'Something went wrong. Please try again or email hello@kcjunkhaulers.com.'; err.hidden = false;
+      });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+/* Crew pages (Join the Crew + Crew Page) */
+.crew-wrap{max-width:1100px;margin:0 auto;padding:8px 20px 64px;display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start}
+.crew-hero{flex:1 1 380px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.crew-hero h1{margin:0;font-family:Fraunces,Georgia,serif;font-size:clamp(36px,8vw,52px);line-height:1.05}
+.crew-hero .lede{margin:0;font-size:19px;line-height:1.5;color:#3B4A3E}
+.perks{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px}
+.perks li{background:#FFFFFF;border-radius:12px;padding:14px 16px;font-size:16px;line-height:1.45}
+.signin-line{margin:4px 0 0;font-size:16px}
+.signin-line a{font-weight:700}
+.crew-card{flex:1 1 420px;min-width:0;background:#FFFFFF;border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:14px;box-shadow:0 10px 30px rgba(31,51,36,.10)}
+.crew-card h2{margin:0;font-family:Fraunces,Georgia,serif;font-size:28px}
+.crew-card .hint{margin:-6px 0 4px;color:#5B6157;font-size:14px}
+.crew-card fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.crew-card legend{font-size:15px;font-weight:600;margin-bottom:8px;width:100%}
+.crew-card fieldset label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid #B9B4A8;border-radius:10px;font-size:16px;cursor:pointer;background:#FFFFFF}
+.crew-card fieldset label:has(input:checked){border-color:#1F3324;background:#EEF1E8;font-weight:600}
+.crew-card fieldset input{width:18px;height:18px;accent-color:#1F3324}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.done{background:#EEF1E8;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px;font-size:16px;line-height:1.5}
+
+/* Crew Page */
+.portal{max-width:760px;margin:0 auto;padding:8px 20px 64px;display:flex;flex-direction:column;gap:20px}
+.portal h1{margin:0;font-family:Fraunces,Georgia,serif;font-size:clamp(32px,7vw,44px);line-height:1.08}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.tabs button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:10px 16px;border-radius:999px;border:1px solid #B9B4A8;background:#FFFFFF;color:#1F3324;cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected="true"]{background:#1F3324;color:#FFFFFF;border-color:#1F3324}
+.panel{display:flex;flex-direction:column;gap:12px}
+.job{background:#FFFFFF;border-radius:14px;padding:18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 4px 14px rgba(31,51,36,.06)}
+.job .when{font-family:Fraunces,Georgia,serif;font-size:22px;font-weight:700}
+.job .meta{font-size:15px;color:#3B4A3E;line-height:1.5}
+.job .btn{min-height:48px;padding:12px 22px;font-size:17px}
+.job.taken{opacity:.6}
+.empty{background:#FFFFFF;border-radius:14px;padding:20px;color:#3B4A3E;line-height:1.5}
+.tile{background:#FFFFFF;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px;line-height:1.5}
+.tile h3{margin:0;font-size:18px}
+.tile p{margin:0;color:#3B4A3E}
+.tile ol,.tile ul{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px}
+.signout{background:none;border:0;font:inherit;color:#5B6157;text-decoration:underline;cursor:pointer;align-self:flex-start;min-height:44px}

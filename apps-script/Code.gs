@@ -54,6 +54,7 @@ function doPost(e) {
     if (d.type === 'quote') return json_(handleQuote_(d));
     if (d.type === 'onsite') return json_(handleOnsite_(d));
     if (d.type === 'accept') return json_(handleAccept_(d));
+    if (String(d.type || '').indexOf('crew_') === 0) return json_(crew_(d));
     logRow_(d, {}); notifyTeam_(d, 'Website submission', null);
     return json_({ ok: true });
   } finally { lock.releaseLock(); }
@@ -510,3 +511,170 @@ function testAcceptFlow() {
   Logger.log('code ' + lead.code + ' accept ' + JSON.stringify(a) + ' lead ' + JSON.stringify(findLead_(lead.code)));
 }
 
+
+
+/* ================= CREW PORTAL =================
+ * Sheet tabs (same spreadsheet): "Crew" (roster for the portal; never SSN or bank info) and "Jobs".
+ * Matthew's steps: approve an applicant = set Crew Status to "approved".
+ * Post a job = add a Jobs row (Date, Start, Area, Pay, Meet point, Notes, Crew needed) and set Status "post".
+ * crewTick (every 10 min) emails approved applicants their sign-in link and emails the roster about posted jobs.
+ * Customer names and addresses are NEVER stored here: crew only get the meet point.
+ */
+const CREW_COLS = ['Email', 'Name', 'Phone', 'Status', 'Applied', 'Screening', 'Login token', 'Login expires', 'Session token', 'Session expires', 'KCJH ID', 'Welcomed'];
+const JOB_COLS = ['Job ID', 'Date', 'Start', 'Area', 'Pay', 'Meet point', 'Notes for crew', 'Crew needed', 'Status', 'Claimed by', 'Claimed at', 'Alerted at', 'Calendar event'];
+
+function crewSheets_() {
+  const ss = sheet_().ss;
+  let c = ss.getSheetByName('Crew'); if (!c) { c = ss.insertSheet('Crew'); c.appendRow(CREW_COLS); c.setFrozenRows(1); }
+  let j = ss.getSheetByName('Jobs'); if (!j) { j = ss.insertSheet('Jobs'); j.appendRow(JOB_COLS); j.setFrozenRows(1); }
+  return { crew: c, jobs: j };
+}
+function rows_(sh) { const v = sh.getDataRange().getValues(); return v.slice(1).map(function (r, i) { r.row = i + 2; return r; }); }
+function rand_(n) { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < n; i++) s += c.charAt(Math.floor(Math.random() * c.length)); return s; }
+function findCrew_(email) { email = String(email || '').toLowerCase().trim(); if (!email) return null; return rows_(crewSheets_().crew).filter(function (r) { return String(r[0]).toLowerCase().trim() === email; }).pop() || null; }
+function crewBySession_(t) {
+  if (!t || String(t).length < 24) return null;
+  const r = rows_(crewSheets_().crew).filter(function (x) { return x[8] && x[8] === t; }).pop();
+  if (!r || !(new Date(r[9]) > new Date()) || !/approved|active/i.test(r[3])) return null;
+  return r;
+}
+function portal_() { return SITE + '/crew-portal.html'; }
+function fmtDate_(d) { return d instanceof Date ? Utilities.formatDate(d, 'America/Chicago', 'EEE M/d') : String(d || ''); }
+function fmtTime_(t) { return t instanceof Date ? Utilities.formatDate(t, 'America/Chicago', 'HHmm') : String(t || ''); }
+
+function crew_(d) {
+  if (d.type === 'crew_apply') return crewApply_(d);
+  if (d.type === 'crew_login') return crewLogin_(d);
+  if (d.type === 'crew_session') return crewSession_(d);
+  if (d.type === 'crew_data') return crewData_(d);
+  if (d.type === 'crew_claim') return crewClaim_(d);
+  return { ok: false };
+}
+
+function crewApply_(d) {
+  if (!d.email || !d.name || !d.phone) return { ok: false, error: 'missing' };
+  const sh = crewSheets_().crew;
+  const answers = {
+    adult: d.adult, license: d.license, lift: d.lift, ride: d.ride, days: d.days, times: d.times,
+    experience: d.experience, reference: d.reference, heard: d.heard, why: d.why
+  };
+  const existing = findCrew_(d.email);
+  if (existing) {
+    sh.getRange(existing.row, 6).setValue(JSON.stringify(answers));
+  } else {
+    sh.appendRow([String(d.email).toLowerCase().trim(), titleCase_(d.name), d.phone, 'applied', new Date(), JSON.stringify(answers), '', '', '', '', '', '']);
+  }
+  const yes = function (v) { return v === 'yes' ? 'Yes' : (v === 'no' ? 'NO' : '-'); };
+  const body = '<p><strong>' + esc_(titleCase_(d.name)) + '</strong><br>' + esc_(d.email) + ' · ' + esc_(d.phone) + '</p>' +
+    '<p>18 or older: ' + yes(d.adult) + '<br>Valid driver\'s license: ' + yes(d.license) + '<br>Can lift 50+ lb: ' + yes(d.lift) +
+    '<br>Own ride to the meet point: ' + yes(d.ride) + '<br>Days: ' + esc_(d.days || '-') + '<br>Times: ' + esc_(d.times || '-') + '</p>' +
+    '<p>Experience: ' + esc_(d.experience || '-') + '<br>Reference: ' + esc_(d.reference || '-') + '<br>Heard about us: ' + esc_(d.heard || '-') + '<br>Why: ' + esc_(d.why || '-') + '</p>' +
+    '<p><strong>To approve:</strong> open the "KCJH Website leads" sheet → Crew tab → set their Status to <strong>approved</strong>. They get their sign-in link within 10 minutes.</p>';
+  MailApp.sendEmail({ to: NOTIFY_TO, subject: 'CREW APPLICATION: ' + titleCase_(d.name), htmlBody: shell_('New crew application', body), name: 'KCJH Website' });
+  MailApp.sendEmail({ to: d.email, subject: 'Thanks for applying to KC Junk Haulers', name: 'KC Junk Haulers', replyTo: NOTIFY_TO,
+    htmlBody: shell_('Thanks, ' + esc_(firstName_(d.name)) + '!', '<p>We got your application to join the crew. We\'ll review it and reach out soon.</p><p>If you\'re approved, you\'ll get an email with your sign-in link to the crew page, where you finish onboarding and see open jobs.</p><p>Matthew &amp; Andrew<br>KC Junk Haulers</p>') });
+  return { ok: true };
+}
+
+function sendLoginLink_(r, welcome) {
+  const t = rand_(32);
+  const sh = crewSheets_().crew;
+  sh.getRange(r.row, 7, 1, 2).setValues([[t, new Date(Date.now() + (welcome ? 72 : 0.25) * 3600 * 1000)]]);
+  const url = portal_() + '#t=' + t;
+  const title = welcome ? 'Welcome to the crew, ' + esc_(firstName_(r[1])) + '!' : 'Your crew sign-in link';
+  const body = (welcome ? '<p>You\'re approved. Tap below to sign in to the crew page, finish onboarding and see open jobs.</p>' : '<p>Tap below to sign in to the crew page.</p>') +
+    button_(url, 'Open the Crew Page') + '<p style="font-size:14px;color:#5B6157">This link works once and expires in ' + (welcome ? '3 days' : '15 minutes') + '. You can always get a new one from the crew page.</p>';
+  MailApp.sendEmail({ to: r[0], subject: welcome ? 'You\'re on the KC Junk Haulers crew' : 'Your KCJH crew sign-in link', htmlBody: shell_(title, body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
+}
+function crewLogin_(d) {
+  const r = findCrew_(d.email);
+  if (r && /approved|active/i.test(r[3])) sendLoginLink_(r, false);
+  return { ok: true }; // same answer either way, so the roster can't be guessed
+}
+function crewSession_(d) {
+  const t = String(d.t || '');
+  if (t.length < 24) return { ok: false };
+  const r = rows_(crewSheets_().crew).filter(function (x) { return x[6] && x[6] === t; }).pop();
+  if (!r || !(new Date(r[7]) > new Date()) || !/approved|active/i.test(r[3])) return { ok: false };
+  const s = rand_(40);
+  crewSheets_().crew.getRange(r.row, 7, 1, 4).setValues([['', '', s, new Date(Date.now() + 30 * 24 * 3600 * 1000)]]);
+  return { ok: true, session: s, first: firstName_(r[1]) };
+}
+function jobView_(j, mine) {
+  const o = { id: String(j[0]), date: fmtDate_(j[1]), start: fmtTime_(j[2]), area: String(j[3] || ''), pay: String(j[4] || '') };
+  if (mine) { o.meet = String(j[5] || ''); o.notes = String(j[6] || ''); o.iso = j[1] instanceof Date ? Utilities.formatDate(j[1], 'America/Chicago', 'yyyyMMdd') : ''; }
+  return o;
+}
+function crewData_(d) {
+  const me = crewBySession_(d.s); if (!me) return { ok: false, auth: false };
+  const email = String(me[0]).toLowerCase();
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const jobs = rows_(crewSheets_().jobs).filter(function (j) { return j[0] && !(j[1] instanceof Date && j[1] < today); });
+  const claimed = function (j) { return String(j[9] || '').toLowerCase().split(',').map(function (x) { return x.trim(); }).filter(String); };
+  return {
+    ok: true, first: firstName_(me[1]), kcjhId: String(me[10] || ''),
+    onboarding: prop_('CREW_ONBOARD_URL'), timesheet: prop_('CREW_TIMESHEET_URL') || 'https://forms.gle/aKjSNpgK8Lwry1sq6',
+    open: jobs.filter(function (j) { return /open/i.test(j[8]) && claimed(j).indexOf(email) < 0; }).map(function (j) { return jobView_(j, false); }),
+    mine: jobs.filter(function (j) { return claimed(j).indexOf(email) >= 0 && !/cancel/i.test(j[8]); }).map(function (j) { return jobView_(j, true); })
+  };
+}
+function crewClaim_(d) {
+  const me = crewBySession_(d.s); if (!me) return { ok: false, auth: false };
+  const email = String(me[0]).toLowerCase();
+  const sh = crewSheets_().jobs;
+  const j = rows_(sh).filter(function (x) { return String(x[0]) === String(d.id); }).pop();
+  if (!j || !/open/i.test(j[8])) return { ok: false, taken: true };
+  const list = String(j[9] || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(String);
+  if (list.indexOf(email) < 0) list.push(email);
+  const need = Number(j[7]) || 1;
+  sh.getRange(j.row, 9, 1, 3).setValues([[list.length >= need ? 'filled' : 'open', list.join(', '), new Date()]]);
+  const v = jobView_(j, true);
+  try { // private schedule calendar for Matthew + McCoy
+    const cal = crewCalendar_();
+    if (cal && j[1] instanceof Date) {
+      const start = new Date(j[1]); const hm = String(fmtTime_(j[2])).replace(/\D/g, '');
+      if (hm.length >= 3) start.setHours(Number(hm.slice(0, hm.length - 2)), Number(hm.slice(-2)));
+      const ev = j[12] ? cal.getEventById(j[12]) : null;
+      const title = 'KCJH job ' + v.area + ': ' + list.length + '/' + need + ' crew';
+      if (ev) { ev.setTitle(title); ev.setDescription('Crew: ' + list.join(', ') + '\nMeet: ' + v.meet); }
+      else { const e2 = cal.createEvent(title, start, new Date(start.getTime() + 3 * 3600 * 1000), { description: 'Crew: ' + list.join(', ') + '\nMeet: ' + v.meet }); sh.getRange(j.row, 13).setValue(e2.getId()); }
+    }
+  } catch (err) {}
+  MailApp.sendEmail({ to: NOTIFY_TO, subject: 'JOB CLAIMED: ' + v.date + ' ' + v.start + ' ' + v.area + ' by ' + titleCase_(me[1]), name: 'KCJH Crew',
+    htmlBody: shell_('Job claimed', '<p><strong>' + esc_(titleCase_(me[1])) + '</strong> (' + esc_(me[2] || '') + ') is on ' + esc_(v.date + ' ' + v.start + ', ' + v.area) + '.</p><p>Crew so far: ' + esc_(list.join(', ')) + ' (' + list.length + ' of ' + need + ')</p>') });
+  MailApp.sendEmail({ to: email, subject: 'You\'re on: ' + v.date + ' ' + v.start + ', ' + v.area, name: 'KC Junk Haulers', replyTo: NOTIFY_TO,
+    htmlBody: shell_('You\'re on, ' + esc_(firstName_(me[1])) + '!', '<p><strong>' + esc_(v.date + ' at ' + v.start) + '</strong><br>Meet point: <strong>' + esc_(v.meet || 'we\'ll text you') + '</strong></p>' + (v.notes ? '<p>' + esc_(v.notes) + '</p>' : '') + '<p>Pay: ' + esc_(v.pay) + '. Log your hours on the crew page after the job.</p>' + button_(portal_(), 'Open the Crew Page')) });
+  return { ok: true, job: v };
+}
+function crewCalendar_() {
+  const id = prop_('CREW_CAL_ID');
+  if (id) return CalendarApp.getCalendarById(id);
+  const cal = CalendarApp.createCalendar('KCJH Crew Schedule', { color: CalendarApp.Color.GREEN });
+  PropertiesService.getScriptProperties().setProperty('CREW_CAL_ID', cal.getId());
+  return cal;
+}
+
+function crewTick() {
+  const s = crewSheets_();
+  rows_(s.crew).forEach(function (r) {
+    if (/^approved$/i.test(String(r[3]).trim()) && !r[11]) {
+      sendLoginLink_(r, true);
+      s.crew.getRange(r.row, 4).setValue('active'); s.crew.getRange(r.row, 12).setValue(new Date());
+    }
+  });
+  const roster = rows_(s.crew).filter(function (r) { return /^active$/i.test(String(r[3]).trim()) && r[0]; }).map(function (r) { return String(r[0]); });
+  rows_(s.jobs).forEach(function (j) {
+    if (!/^post$/i.test(String(j[8]).trim())) return;
+    if (!j[0]) { j[0] = 'J' + Utilities.formatDate(new Date(), 'America/Chicago', 'MMdd') + rand_(3).toUpperCase(); s.jobs.getRange(j.row, 1).setValue(j[0]); }
+    const v = jobView_(j, false);
+    const line = v.date + ' ' + v.start + ', ' + v.area + ', ' + v.pay;
+    if (roster.length) MailApp.sendEmail({ to: NOTIFY_TO, bcc: roster.join(','), subject: 'New junk job: ' + line + '. Claim it', name: 'KC Junk Haulers',
+      htmlBody: shell_('New job open', '<p><strong>' + esc_(line) + '</strong></p><p>First to claim it gets it. You\'ll see the meet point once you\'re confirmed.</p>' + button_(portal_(), 'Claim This Job')) });
+    s.jobs.getRange(j.row, 9).setValue('open'); s.jobs.getRange(j.row, 12).setValue(new Date());
+  });
+}
+function installCrewTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'crewTick') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('crewTick').timeBased().everyMinutes(10).create();
+  crewSheets_(); crewCalendar_();
+}
