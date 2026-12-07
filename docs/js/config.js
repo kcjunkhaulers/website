@@ -7,7 +7,7 @@
  * Requests are sent as JSON text with mode "no-cors" (Content-Type text/plain),
  * so the endpoint must accept a plain-text body and parse it as JSON.
  */
-var FORM_ENDPOINT = "";
+var FORM_ENDPOINT = "https://script.google.com/macros/s/AKfycbyrVvJMt2_WgYAlTHsaNCGtLsZzQJcnHky3smyFKl_tfxBTIIYPbAX_KMb7aAwmsPKJfA/exec";
 
 (function () {
   "use strict";
