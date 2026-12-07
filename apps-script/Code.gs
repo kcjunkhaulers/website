@@ -70,6 +70,7 @@ function handleLead_(d) {
       const clientId = createClient_(d);
       const requestId = createRequest_(clientId, 'Website lead' + (d.src ? ' (' + d.src + ')' : ''));
       rec.clientId = clientId; rec.requestId = requestId; jobber = 'Client + request created';
+      requestNote_(requestId, 'FROM KCJUNKHAULERS.COM: new lead (no price yet)\nName: ' + d.name + '\nEmail: ' + d.email + '\nZIP: ' + d.zip + '\nThey got their personal quote link by email.');
     } catch (err) { jobber = 'FAILED: ' + err; }
   }
   logRow_(d, rec);
@@ -87,7 +88,11 @@ function handleQuote_(d) {
       const clientId = (lead && lead.clientId) || createClient_(who);
       const propertyId = createProperty_(clientId, d.address || {}, who.zip);
       const q = createQuote_(clientId, propertyId, lead && lead.requestId, d, who);
-      jobber = 'Quote #' + (q.quoteNumber || '?') + ' created (' + (q.status || 'draft') + ')' + (approveUrl ? '' : ' — no approve link, send it from Jobber');
+      const reqId = (lead && lead.requestId) || '';
+      requestRetitle_(reqId, 'Website quote ' + (d.total || '') + ': ' + ((d.lines || [])[0] ? d.lines[0].label : 'junk removal'), propertyId);
+      requestLines_(reqId, d);
+      requestNote_(reqId, summary_('quote requested (Quote #' + (q.quoteNumber || '?') + ')', who, d));
+      jobber = 'Quote #' + (q.quoteNumber || '?') + ' created (' + (q.status || 'draft') + ')';
       updateLead_(d.code, { status: 'quote', quoteId: q.id, propertyId: propertyId, quoteJson: JSON.stringify({ lines: d.lines || [], total: d.total || '' }), quotedAt: new Date() });
       if (d.code) approveUrl = SITE + '/accept.html#r=' + d.code;
     } catch (err) { jobber = 'FAILED: ' + err; }
@@ -111,6 +116,7 @@ function handleOnsite_(d) {
         '\nTheir estimate: ' + (d.total || '—') + '\n' + (d.lines || []).map(function (l) { return '• ' + l.label + ' ' + (l.amt || ''); }).join('\n') +
         (d.notes ? '\nNotes: ' + d.notes : '');
       const reqId = createRequest_(clientId, 'On-site estimate (website)', propertyId, instr);
+      requestNote_(reqId, summary_('on-site estimate requested', who, d));
       jobber = 'Assessment request created';
       updateLead_(d.code, { status: 'onsite', requestId2: reqId });
     } catch (err) { jobber = 'FAILED: ' + err; }
@@ -138,11 +144,11 @@ function handleAccept_(d) {
   } catch (err) { jobber = 'FAILED: ' + err; updateLead_(d.code, { status: 'accepted' }); }
   const qd = lead.quoteJson ? JSON.parse(lead.quoteJson) : {};
   notifyTeam_({ name: lead.name, email: lead.email, zip: lead.zip, total: qd.total, lines: qd.lines, notes: (d.window ? 'Preferred time: ' + d.window + '. ' : '') + (d.notes || ''), code: d.code },
-    'QUOTE ACCEPTED: call to schedule', jobber);
+    'PICKUP REQUESTED: call to schedule', jobber);
   if (lead.email) {
-    const body = '<p>Your quote is accepted. Next, we\'ll text or call you to pick your pickup day and time' + (d.window ? ' (you said <strong>' + esc_(d.window) + '</strong> works best)' : '') + '.</p>' +
+    const body = '<p>Your pickup request is in. Next, we\'ll text or call you to pick your pickup day and time' + (d.window ? ' (you said <strong>' + esc_(d.window) + '</strong> works best)' : '') + '.</p>' +
       linesTable_(qd) + '<p>Questions? Just reply to this email.</p><p>Thank you,<br>Matthew & Andrew<br>KC Junk Haulers</p>';
-    MailApp.sendEmail({ to: lead.email, subject: 'Quote accepted: let\'s set your pickup time', htmlBody: shell_('Thanks, ' + esc_(firstName_(lead.name)) + '!', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
+    MailApp.sendEmail({ to: lead.email, subject: 'Pickup requested: let\'s set your time', htmlBody: shell_('Thanks, ' + esc_(firstName_(lead.name)) + '!', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
   }
   return { ok: true };
 }
@@ -156,7 +162,7 @@ function sendQuoteReminders() {
     if (now - new Date(quotedAt).getTime() < 24 * 3600 * 1000) continue;
     const qd = quoteJson ? JSON.parse(quoteJson) : {};
     const body = '<p>Just checking in on your junk removal quote. It\'s still good, and we have openings this week.</p>' + linesTable_(qd) +
-      button_(SITE + '/accept.html#r=' + code, 'Accept My Quote') + '<p>Questions or changes? Just reply to this email.</p><p>Thank you,<br>Matthew & Andrew<br>KC Junk Haulers</p>';
+      button_(SITE + '/accept.html#r=' + code, 'Request This Pickup') + '<p>Questions or changes? Just reply to this email.</p><p>Thank you,<br>Matthew & Andrew<br>KC Junk Haulers</p>';
     MailApp.sendEmail({ to: email, subject: 'Your KC Junk Haulers quote is ready when you are', htmlBody: shell_('Hi ' + esc_(firstName_(name)) + ', still need a hand?', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
     sh.getRange(i + 1, 13).setValue(new Date());
   }
@@ -195,6 +201,34 @@ function createRequest_(clientId, title, propertyId, assessmentInstructions) {
   const r = gql_('mutation($input: RequestCreateInput!){ requestCreate(input:$input){ request{ id } userErrors{ message path } } }', { input: input });
   errs_('requestCreate', r.requestCreate.userErrors);
   return r.requestCreate.request.id;
+}
+
+function requestNote_(requestId, message) {
+  if (!requestId) return;
+  try {
+    gql_('mutation($id: EncodedId!, $i: RequestCreateNoteInput!){ requestCreateNote(requestId:$id, input:$i){ userErrors{ message } } }',
+      { id: requestId, i: { message: message, pinned: true } });
+  } catch (err) { /* details are also in the hello@ email */ }
+}
+function requestRetitle_(requestId, title, propertyId) {
+  if (!requestId) return;
+  const input = { title: title }; if (propertyId) input.propertyId = propertyId;
+  try { gql_('mutation($id: EncodedId!, $i: RequestEditInput!){ requestEdit(requestId:$id, input:$i){ userErrors{ message } } }', { id: requestId, i: input }); } catch (err) {}
+}
+function requestLines_(requestId, d) {
+  if (!requestId) return;
+  const items = quoteLines_(d).map(function (li) { return { name: li.name, description: li.description || '', quantity: li.qty, unitPrice: li.price, saveToProductsAndServices: false }; });
+  try { gql_('mutation($id: EncodedId!, $li: [RequestCreateLineItemAttributes!]!){ requestCreateLineItems(requestId:$id, lineItems:$li){ userErrors{ message } } }', { id: requestId, li: items }); } catch (err) {}
+}
+function summary_(label, w, d) {
+  const a = d.address || {};
+  return 'FROM KCJUNKHAULERS.COM: ' + label + '\n' +
+    'Name: ' + (w.name || '') + '\nEmail: ' + (w.email || '') + (d.phone ? '\nPhone: ' + d.phone : '') +
+    '\nAddress: ' + [a.street, a.city, a.zip || w.zip].filter(Boolean).join(', ') +
+    ((d.lines || []).length ? '\n\nCalculator:\n' + d.lines.map(function (l) { return '• ' + l.label + '  ' + (l.amt || ''); }).join('\n') : '') +
+    (d.total ? '\nEstimated total: ' + d.total : '') + (d.military ? '\nMilitary/first responder 10% off' : '') +
+    (d.days ? '\nBest days/times: ' + d.days : '') + (d.notes ? '\nCustomer notes: ' + d.notes : '') +
+    '\n\n(The blank "Service details" questions above are from Jobber\'s own request form. Website answers are in this note.)';
 }
 
 function createProperty_(clientId, a, zip) {
@@ -341,7 +375,7 @@ function emailCustomerQuote_(w, d, approveUrl) {
   const first = firstName_(w.name);
   const body = '<p>Here\'s your junk removal quote. Loading, hauling and disposal are included, and the final price is confirmed on site before we start.</p>' +
     linesTable_(d) +
-    (approveUrl ? button_(approveUrl, 'Accept My Quote') + '<p style="font-size:14px;color:#5B6157">Accept it in one tap, then we\'ll text or call you to pick your pickup day and time.</p>'
+    (approveUrl ? button_(approveUrl, 'Request This Pickup') + '<p style="font-size:14px;color:#5B6157">Tap to request your pickup, then we\'ll text or call you to pick a day and time.</p>'
                 : '<p>We\'ll reach out shortly to confirm and schedule your pickup.</p>') +
     '<p>Questions? Just reply to this email.</p><p>Thank you,<br>Matthew & Andrew<br>KC Junk Haulers</p>';
   MailApp.sendEmail({ to: w.email, subject: 'Your KC Junk Haulers quote' + (d.total ? ': ' + d.total : ''), htmlBody: shell_('Thanks, ' + esc_(first) + '!', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });

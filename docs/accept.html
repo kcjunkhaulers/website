@@ -49,7 +49,7 @@
         <label>Anything else we should know? (optional)
           <textarea id="notes" rows="2" maxlength="600" placeholder="Gate code, items in the backyard…"></textarea>
         </label>
-        <button class="acc-btn" id="btn" type="submit">Accept My Quote</button>
+        <button class="acc-btn" id="btn" type="submit">Request This Pickup</button>
       </form>
       <div class="acc-done" id="done" role="status" hidden></div>
       <p class="acc-err" id="err" role="alert" hidden></p>
@@ -80,21 +80,21 @@
     });
     $('total').textContent = d.total || '';
     if (d.status === 'accepted') {
-      show('form', false); $('done').textContent = 'You already accepted this quote. We’ll text or call you to pick your pickup day and time.'; show('done', true);
+      show('form', false); $('done').textContent = 'You’ve already requested this pickup. We’ll text or call you to pick a day and time.'; show('done', true);
     }
   }).catch(fail);
   $('form').addEventListener('submit', e => {
     e.preventDefault();
-    const btn = $('btn'); btn.disabled = true; btn.textContent = 'Accepting…'; show('err', false);
+    const btn = $('btn'); btn.disabled = true; btn.textContent = 'Sending…'; show('err', false);
     fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ type: 'accept', code: code, window: $('window').value.trim(), notes: $('notes').value.trim() }) })
       .then(r => r.json()).then(d => {
         if (!d || !d.ok) throw new Error('not ok');
         show('form', false);
-        $('done').textContent = 'Quote accepted! Next, we’ll text or call you to pick your pickup day and time. A confirmation is on its way to your inbox.';
+        $('done').textContent = 'Pickup requested! Next, we’ll text or call you to pick a day and time. A confirmation is on its way to your inbox.';
         show('done', true);
       }).catch(() => {
-        btn.disabled = false; btn.textContent = 'Accept My Quote';
+        btn.disabled = false; btn.textContent = 'Request This Pickup';
         $('err').textContent = 'Something went wrong. Please try again or email hello@kcjunkhaulers.com.'; show('err', true);
       });
   });
