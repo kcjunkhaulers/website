@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accept Your Quote | KC Junk Haulers</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1F3324">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="css/site.css?v=4">
+<style>
+  .acc-wrap{max-width:640px;margin:0 auto;padding:16px 20px 56px}
+  .acc-card{background:#fff;border-radius:18px;padding:26px 24px;box-shadow:0 10px 30px rgba(31,51,36,.10)}
+  .acc-card h1{font-family:Fraunces,Georgia,serif;font-size:clamp(30px,6vw,42px);line-height:1.08;margin:0 0 12px;color:#1F3324}
+  .acc-lines{width:100%;border-collapse:collapse;font-size:16px;margin:14px 0 6px;color:#1F3324}
+  .acc-lines td{padding:9px 0;border-bottom:1px solid #EEE7DA}
+  .acc-lines td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .acc-total{display:flex;justify-content:space-between;align-items:baseline;margin:10px 0 4px}
+  .acc-total strong{font-family:Fraunces,Georgia,serif;font-size:40px}
+  .acc-note{font-size:14px;color:#5B6157;margin:0 0 18px}
+  .acc-card label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;margin:12px 0}
+  .acc-card input,.acc-card textarea{font:inherit;font-weight:400;font-size:16px;padding:14px;border:1px solid #B9B4A8;border-radius:10px}
+  .acc-btn{width:100%;font:inherit;font-size:19px;font-weight:700;color:#fff;background:#A04714;border:0;border-radius:10px;padding:17px;min-height:56px;cursor:pointer;margin-top:8px}
+  .acc-btn[disabled]{opacity:.6;cursor:default}
+  .acc-btn:focus-visible{outline:3px solid #1F3324;outline-offset:2px}
+  .acc-done{background:#EEF1E8;border-radius:12px;padding:18px;font-size:17px;font-weight:600;color:#1F3324;margin-top:14px}
+  .acc-err{color:#A04714;font-weight:600;margin-top:10px}
+</style>
+</head>
+<body>
+<header class="site-header">
+  <a href="index.html"><img src="img/logo-kc-junk-haulers.png" alt="KC Junk Haulers logo" width="64" height="64"></a>
+</header>
+<main class="acc-wrap">
+  <div class="acc-card" id="card">
+    <h1 id="title">Your junk removal quote</h1>
+    <p id="loading">Loading your quote…</p>
+    <div id="quote" hidden>
+      <table class="acc-lines"><tbody id="lines"></tbody></table>
+      <div class="acc-total"><span>Total</span><strong id="total"></strong></div>
+      <p class="acc-note"><strong>Price may change</strong> if the amount or type of items is different when we arrive. We always confirm the final price with you on site before we start. Loading, hauling and disposal are included.</p>
+      <form id="form" novalidate>
+        <label>When works best? (optional)
+          <input id="window" type="text" maxlength="120" placeholder="e.g. Saturday morning, weekdays after 3">
+        </label>
+        <label>Anything else we should know? (optional)
+          <textarea id="notes" rows="2" maxlength="600" placeholder="Gate code, items in the backyard…"></textarea>
+        </label>
+        <button class="acc-btn" id="btn" type="submit">Accept &amp; book my pickup</button>
+      </form>
+      <div class="acc-done" id="done" role="status" hidden></div>
+      <p class="acc-err" id="err" role="alert" hidden></p>
+    </div>
+    <p id="missing" hidden>We couldn't find this quote. Reply to your quote email or write us at hello@kcjunkhaulers.com and we'll take care of you.</p>
+  </div>
+</main>
+<footer class="site-footer"><div class="footer-inner"><strong>KC Junk Haulers</strong> · Junk removal for the greater Kansas City metro · <a href="mailto:hello@kcjunkhaulers.com">hello@kcjunkhaulers.com</a></div></footer>
+<script src="js/config.js?v=4"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const m = /(?:^#|&)r=([A-Za-z0-9]{4,32})/.exec(location.hash || '');
+  const code = m ? m[1] : '';
+  const show = (id, on) => { $(id).hidden = !on; };
+  function fail() { show('loading', false); show('missing', true); }
+  if (!code || !window.FORM_ENDPOINT) fail();
+  else fetch(FORM_ENDPOINT + '?accept=' + encodeURIComponent(code)).then(r => r.json()).then(d => {
+    if (!d || !d.ok) return fail();
+    show('loading', false); show('quote', true);
+    if (d.first) $('title').textContent = 'Hi ' + d.first + ', here’s your quote';
+    const body = $('lines');
+    (d.lines || []).forEach(l => {
+      const tr = document.createElement('tr');
+      const a = document.createElement('td'); a.textContent = l.label || '';
+      const b = document.createElement('td'); b.textContent = l.amt || '';
+      tr.append(a, b); body.append(tr);
+    });
+    $('total').textContent = d.total || '';
+    if (d.status === 'accepted') {
+      show('form', false); $('done').textContent = 'You already accepted this quote. We’ll reach out to lock in your pickup time.'; show('done', true);
+    }
+  }).catch(fail);
+  $('form').addEventListener('submit', e => {
+    e.preventDefault();
+    const btn = $('btn'); btn.disabled = true; btn.textContent = 'Booking…'; show('err', false);
+    fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ type: 'accept', code: code, window: $('window').value.trim(), notes: $('notes').value.trim() }) })
+      .then(r => r.json()).then(d => {
+        if (!d || !d.ok) throw new Error('not ok');
+        show('form', false);
+        $('done').textContent = 'You’re booked in! We’ll reach out shortly to lock in your pickup time. A confirmation is on its way to your inbox.';
+        show('done', true);
+      }).catch(() => {
+        btn.disabled = false; btn.textContent = 'Accept & book my pickup';
+        $('err').textContent = 'Something went wrong. Please try again or email hello@kcjunkhaulers.com.'; show('err', true);
+      });
+  });
+}
+</script>
+</body>
+</html>

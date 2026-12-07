@@ -30,6 +30,12 @@ function doGet(e) {
       '&redirect_uri=' + encodeURIComponent(ScriptApp.getService().getUrl()) + '&state=' + Utilities.getUuid();
     return HtmlService.createHtmlOutput('<p style="font:16px Arial">Opening Jobber… <a target="_top" href="' + url + '">Click here if nothing happens</a>.</p><script>window.top.location.href=' + JSON.stringify(url) + '</script>');
   }
+  if (p.accept) { // accept page: show the quote summary for this code
+    const lead = findLead_(String(p.accept).slice(0, 16));
+    if (!lead || !lead.quoteJson) return json_({ ok: false });
+    const qd = JSON.parse(lead.quoteJson);
+    return json_({ ok: true, first: firstName_(lead.name), lines: qd.lines || [], total: qd.total || '', status: lead.status });
+  }
   if (p.r) { // private quote link: prefill name, email, ZIP from the random code
     const lead = findLead_(String(p.r).slice(0, 16));
     return json_(lead ? { ok: true, first: firstName_(lead.name), name: lead.name, email: lead.email, zip: lead.zip } : { ok: false });
@@ -47,6 +53,7 @@ function doPost(e) {
     if (d.type === 'lead') return json_(handleLead_(d));
     if (d.type === 'quote') return json_(handleQuote_(d));
     if (d.type === 'onsite') return json_(handleOnsite_(d));
+    if (d.type === 'accept') return json_(handleAccept_(d));
     logRow_(d, {}); notifyTeam_(d, 'Website submission', null);
     return json_({ ok: true });
   } finally { lock.releaseLock(); }
@@ -80,9 +87,9 @@ function handleQuote_(d) {
       const clientId = (lead && lead.clientId) || createClient_(who);
       const propertyId = createProperty_(clientId, d.address || {}, who.zip);
       const q = createQuote_(clientId, propertyId, lead && lead.requestId, d, who);
-      approveUrl = q.clientHubUri || '';
       jobber = 'Quote #' + (q.quoteNumber || '?') + ' created (' + (q.status || 'draft') + ')' + (approveUrl ? '' : ' — no approve link, send it from Jobber');
-      updateLead_(d.code, { status: 'quote', quoteId: q.id });
+      updateLead_(d.code, { status: 'quote', quoteId: q.id, quoteJson: JSON.stringify({ lines: d.lines || [], total: d.total || '' }), quotedAt: new Date() });
+      if (d.code) approveUrl = SITE + '/accept.html#r=' + d.code;
     } catch (err) { jobber = 'FAILED: ' + err; }
   }
   logRow_(d, who);
@@ -112,6 +119,50 @@ function handleOnsite_(d) {
   emailCustomerOnsite_(who, d);
   notifyTeam_(Object.assign({}, d, who), 'On-site estimate request', jobber);
   return { ok: true };
+}
+
+function handleAccept_(d) {
+  const lead = findLead_(d.code);
+  if (!lead || !lead.quoteId) return { ok: false, error: 'not found' };
+  if (lead.status === 'accepted') return { ok: true, already: true };
+  let jobber = null, jobNum = '';
+  try {
+    const instr = 'Accepted online ' + new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' }) +
+      (d.window ? '\nPreferred time: ' + d.window : '') + (d.notes ? '\nNotes: ' + d.notes : '');
+    const r = gql_('mutation($i: JobCreateAttributes!){ jobCreate(input:$i){ job{ id jobNumber } userErrors{ message path } } }',
+      { i: { quoteId: lead.quoteId, title: 'Junk removal', instructions: instr } });
+    errs_('jobCreate', r.jobCreate.userErrors);
+    jobNum = r.jobCreate.job.jobNumber; jobber = 'Job #' + jobNum + ' created from the quote (unscheduled)';
+    updateLead_(d.code, { status: 'accepted', jobId: r.jobCreate.job.id });
+  } catch (err) { jobber = 'FAILED: ' + err; updateLead_(d.code, { status: 'accepted' }); }
+  const qd = lead.quoteJson ? JSON.parse(lead.quoteJson) : {};
+  notifyTeam_({ name: lead.name, email: lead.email, zip: lead.zip, total: qd.total, lines: qd.lines, notes: (d.window ? 'Preferred time: ' + d.window + '. ' : '') + (d.notes || ''), code: d.code },
+    'QUOTE ACCEPTED: schedule it', jobber);
+  if (lead.email) {
+    const body = '<p>You\'re booked in! We\'ll reach out shortly to lock in your pickup time' + (d.window ? ' (you said <strong>' + esc_(d.window) + '</strong> works best)' : '') + '.</p>' +
+      linesTable_(qd) + '<p>Questions? Just reply to this email.</p><p>Thank you,<br>Matthew & Andrew<br>KC Junk Haulers</p>';
+    MailApp.sendEmail({ to: lead.email, subject: 'You\'re booked with KC Junk Haulers', htmlBody: shell_('Thanks, ' + esc_(firstName_(lead.name)) + '!', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
+  }
+  return { ok: true };
+}
+
+/** Hourly: one friendly reminder 24h after a quote that hasn't been accepted. Install once with installReminderTrigger(). */
+function sendQuoteReminders() {
+  const sh = sheet_().leads, vals = sh.getDataRange().getValues(), now = Date.now();
+  for (let i = 1; i < vals.length; i++) {
+    const [code, , name, email, , , , , status, quoteId, quoteJson, quotedAt, reminded] = vals[i];
+    if (status !== 'quote' || reminded || !email || !quotedAt) continue;
+    if (now - new Date(quotedAt).getTime() < 24 * 3600 * 1000) continue;
+    const qd = quoteJson ? JSON.parse(quoteJson) : {};
+    const body = '<p>Just checking in on your junk removal quote. It\'s still good, and we have openings this week.</p>' + linesTable_(qd) +
+      button_(SITE + '/accept.html#r=' + code, 'Accept & book my pickup') + '<p>Questions or changes? Just reply to this email.</p><p>Thank you,<br>Matthew & Andrew<br>KC Junk Haulers</p>';
+    MailApp.sendEmail({ to: email, subject: 'Your KC Junk Haulers quote is ready when you are', htmlBody: shell_('Hi ' + esc_(firstName_(name)) + ', still need a hand?', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
+    sh.getRange(i + 1, 13).setValue(new Date());
+  }
+}
+function installReminderTrigger() {
+  ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'sendQuoteReminders'; }).forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('sendQuoteReminders').timeBased().everyHours(1).create();
 }
 
 /* ================= Jobber ================= */
@@ -160,6 +211,7 @@ function createQuote_(clientId, propertyId, requestId, d, who) {
   });
   const attrs = { clientId: clientId, propertyId: propertyId, title: 'Junk removal', lineItems: items,
     message: 'Thanks for choosing KC Junk Haulers! Your price includes loading, hauling and disposal. Final price is confirmed on site before we start.' };
+  attrs.mandatoryPaymentMethodOnFile = false;
   if (requestId) attrs.requestId = requestId;
   if (d.military) attrs.discount = { rate: 10, type: 'PERCENT' };
   const t = transitionValue_();
@@ -288,8 +340,8 @@ function emailCustomerQuote_(w, d, approveUrl) {
   const first = firstName_(w.name);
   const body = '<p>Here\'s your junk removal quote. Loading, hauling and disposal are included, and the final price is confirmed on site before we start.</p>' +
     linesTable_(d) +
-    (approveUrl ? button_(approveUrl, 'Review & approve my quote') + '<p style="font-size:14px;color:#5B6157">Approve it and we\'ll call to schedule.</p>'
-                : '<p><strong>Your official quote is on its way</strong> in a separate email shortly. Approve it there and we\'ll call to schedule.</p>') +
+    (approveUrl ? button_(approveUrl, 'Accept & book my pickup') + '<p style="font-size:14px;color:#5B6157">One tap to accept. Then we\'ll reach out to lock in your pickup time.</p>'
+                : '<p>We\'ll reach out shortly to confirm and schedule your pickup.</p>') +
     '<p>Questions? Just reply to this email.</p><p>Thank you,<br>Matthew & Andrew<br>KC Junk Haulers</p>';
   MailApp.sendEmail({ to: w.email, subject: 'Your KC Junk Haulers quote' + (d.total ? ': ' + d.total : ''), htmlBody: shell_('Thanks, ' + esc_(first) + '!', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
 }
@@ -327,7 +379,7 @@ function sheet_() {
   if (id) ss = SpreadsheetApp.openById(id);
   else { ss = SpreadsheetApp.create(SHEET_NAME); PropertiesService.getScriptProperties().setProperty('SHEET_ID', ss.getId()); }
   let sh = ss.getSheetByName('Leads');
-  if (!sh) { sh = ss.insertSheet('Leads'); sh.appendRow(['Code', 'Created', 'Name', 'Email', 'ZIP', 'Source', 'Jobber client', 'Jobber request', 'Status', 'Quote id']); }
+  if (!sh) { sh = ss.insertSheet('Leads'); sh.appendRow(['Code', 'Created', 'Name', 'Email', 'ZIP', 'Source', 'Jobber client', 'Jobber request', 'Status', 'Quote id', 'Quote JSON', 'Quoted at', 'Reminded', 'Job id']); }
   return { ss: ss, leads: sh, log: ss.getSheets()[0] };
 }
 function logRow_(d, rec) {
@@ -338,7 +390,7 @@ function logRow_(d, rec) {
 function findLead_(code) {
   if (!code) return null;
   const vals = sheet_().leads.getDataRange().getValues();
-  for (let i = vals.length - 1; i >= 1; i--) if (vals[i][0] === code) return { row: i + 1, code: code, name: vals[i][2], email: vals[i][3], zip: String(vals[i][4] || ''), clientId: vals[i][6], requestId: vals[i][7] };
+  for (let i = vals.length - 1; i >= 1; i--) if (vals[i][0] === code) return { row: i + 1, code: code, name: vals[i][2], email: vals[i][3], zip: String(vals[i][4] || ''), clientId: vals[i][6], requestId: vals[i][7], status: vals[i][8], quoteId: vals[i][9], quoteJson: vals[i][10], quotedAt: vals[i][11], reminded: vals[i][12], jobId: vals[i][13] };
   return null;
 }
 function updateLead_(code, patch) {
@@ -346,6 +398,10 @@ function updateLead_(code, patch) {
   const sh = sheet_().leads;
   if (patch.status) sh.getRange(lead.row, 9).setValue(patch.status);
   if (patch.quoteId) sh.getRange(lead.row, 10).setValue(patch.quoteId);
+  if (patch.quoteJson) sh.getRange(lead.row, 11).setValue(patch.quoteJson);
+  if (patch.quotedAt) sh.getRange(lead.row, 12).setValue(patch.quotedAt);
+  if (patch.reminded) sh.getRange(lead.row, 13).setValue(patch.reminded);
+  if (patch.jobId) sh.getRange(lead.row, 14).setValue(patch.jobId);
 }
 
 /* ================= helpers ================= */
@@ -383,4 +439,12 @@ function testOnsite() {
   const r = handleOnsite_({ type: 'onsite', name: 'TEST Onsite Matthew', email: 'hello@kcjunkhaulers.com', zip: '64112', phone: '8165550100',
     address: { street: '100 Test St', city: 'Kansas City', zip: '64112' }, days: 'Weekday mornings', notes: 'TEST - archive me', lines: [], total: '' });
   Logger.log('onsite ' + JSON.stringify(r));
+}
+
+function testAcceptFlow() {
+  const lead = handleLead_({ type: 'lead', name: 'TEST Accept Matthew', email: 'hello@kcjunkhaulers.com', zip: '64112', src: 'editor-test' });
+  handleQuote_({ type: 'quote', code: lead.code, address: { street: '100 Test St', city: 'Kansas City', zip: '64112' }, load: 'q', addons: {},
+    lines: [{ label: '1 pickup bed (¼ trailer)', amt: '$225' }], total: '$225' });
+  const a = handleAccept_({ type: 'accept', code: lead.code, window: 'Saturday morning', notes: 'TEST - archive me' });
+  Logger.log('code ' + lead.code + ' accept ' + JSON.stringify(a) + ' lead ' + JSON.stringify(findLead_(lead.code)));
 }
