@@ -176,16 +176,21 @@ function installReminderTrigger() {
 function jobberReady_() { return !!prop_('JOBBER_REFRESH_TOKEN'); }
 
 function titleCase_(n) { return String(n || '').trim().split(/\s+/).map(function (x) { return x ? x.charAt(0).toUpperCase() + x.slice(1).toLowerCase() : x; }).join(' '); }
-function findClient_(email) {
+function findClient_(email, name) {
   if (!email) return '';
-  try {
-    const r = gql_('query($q: String){ clients(searchTerm:$q, first:10){ nodes{ id emails{ address } } } }', { q: email });
-    const hit = (r.clients.nodes || []).find(function (c) { return (c.emails || []).some(function (e) { return String(e.address).toLowerCase() === String(email).toLowerCase(); }); });
-    return hit ? hit.id : '';
-  } catch (err) { return ''; }
+  const want = String(email).toLowerCase().trim();
+  const terms = [email, String(name || '').trim().split(/\s+/).pop(), want.split('@')[0]].filter(Boolean);
+  for (let i = 0; i < terms.length; i++) {
+    try {
+      const r = gql_('query($q: String){ clients(searchTerm:$q, first:25){ nodes{ id emails{ address } } } }', { q: terms[i] });
+      const hit = (r.clients.nodes || []).filter(function (c) { return (c.emails || []).some(function (e) { return String(e.address).toLowerCase().trim() === want; }); });
+      if (hit.length) return hit[hit.length - 1].id; // oldest match = the original client
+    } catch (err) {}
+  }
+  return '';
 }
 function createClient_(w, phone) {
-  const existing = findClient_(w.email);
+  const existing = findClient_(w.email, w.name);
   if (existing) { if (phone) addPhone_(existing, phone); return existing; }
   const parts = titleCase_(w.name).split(/\s+/);
   const input = { firstName: parts[0] || 'Website', lastName: parts.slice(1).join(' ') || 'Customer',
@@ -504,3 +509,4 @@ function testAcceptFlow() {
   const a = handleAccept_({ type: 'accept', code: lead.code, window: 'Saturday morning', notes: 'TEST - archive me' });
   Logger.log('code ' + lead.code + ' accept ' + JSON.stringify(a) + ' lead ' + JSON.stringify(findLead_(lead.code)));
 }
+
