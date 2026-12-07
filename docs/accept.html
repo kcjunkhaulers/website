@@ -38,7 +38,7 @@
   <div class="acc-card" id="card">
     <h1 id="title">Your junk removal quote</h1>
     <p id="loading">Loading your quote…</p>
-    <div id="quote" hidden>
+    <div id="qbox" hidden>
       <table class="acc-lines"><tbody id="lines"></tbody></table>
       <div class="acc-total"><span>Total</span><strong id="total"></strong></div>
       <p class="acc-note"><strong>Price may change</strong> if the amount or type of items is different when we arrive. We always confirm the final price with you on site before we start. Loading, hauling and disposal are included.</p>
@@ -69,7 +69,7 @@
   if (!code || !window.FORM_ENDPOINT) fail();
   else fetch(FORM_ENDPOINT + '?accept=' + encodeURIComponent(code)).then(r => r.json()).then(d => {
     if (!d || !d.ok) return fail();
-    show('loading', false); show('quote', true);
+    show('loading', false); show('qbox', true);
     if (d.first) $('title').textContent = 'Hi ' + d.first + ', here’s your quote';
     const body = $('lines');
     (d.lines || []).forEach(l => {

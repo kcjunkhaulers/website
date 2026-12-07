@@ -267,7 +267,7 @@
   var submit = $('quote-submit');
   var sending = false;
   var mode = 'quote';
-  var LABEL = { quote: 'Send My Quote', onsite: 'Request My Free Estimate' };
+  var LABEL = { quote: 'Request My Quote', onsite: 'Request My Free Estimate' };
 
   function setMode(m) {
     if (state.sent || sending || m === mode) return;
