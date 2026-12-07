@@ -158,7 +158,7 @@
 
   $('big-inc').addEventListener('click', function () { var b = state.beds; state.beds = b ? Math.min(14, b + 2) : 6; render(); });
   $('big-dec').addEventListener('click', function () { var b = state.beds; state.beds = b > 6 ? b - 2 : 0; render(); });
-  $('mil').addEventListener('click', function () { state.mil = !state.mil; render(); });
+  if ($('mil')) $('mil').addEventListener('click', function () { state.mil = !state.mil; render(); });
 
   function setImg(img, key, alt) {
     var m = IMG[key];
@@ -259,7 +259,7 @@
     $('est-note').textContent = beyond ? "We've gotta see it to price it. Free on-site estimate, and the snacks are optional (but appreciated)." : 'Final price is confirmed on site before we start.';
 
     // Military toggle
-    $('mil').setAttribute('aria-pressed', state.mil ? 'true' : 'false');
+    if ($('mil')) $('mil').setAttribute('aria-pressed', state.mil ? 'true' : 'false');
 
     // Bigger than a 3-bedroom house: switch the send form to the on-site estimate.
     if (beyond && !state.wasBeyond && !state.sent) setMode('onsite');
