@@ -48,28 +48,27 @@
     <div class="panel" data-panel="mine" hidden></div>
 
     <div class="panel" data-panel="onboard" hidden>
-      <div class="tile"><h3>1. Onboarding packet</h3><p>Job description and agreement with your signature, safety waiver, W-9, emergency contact, driver's license photo and direct deposit. It goes to a private, locked folder. Only Matthew can open it.</p><p id="onboardBtn"></p></div>
-      <div class="tile"><h3>2. Log your hours</h3><p>After every job, the same day. Start time, end time and any break.</p><p id="timeBtn"></p></div>
-      <div class="tile"><h3>3. Getting paid</h3><p>$20 an hour by direct deposit after your hours are approved.</p></div>
+      <div class="tile"><h3>1. Onboarding</h3><p>Crew Agreement + W-9 + direct deposit, about 5 min on a phone. It signs a PDF into our locked folder and adds you to the crew roster.</p><p><a class="btn" target="_blank" rel="noopener" href="https://forms.gle/EgjDFbqAAE3eBahYA">Open Onboarding Form</a></p></div>
+      <div class="tile"><h3>2. Log your hours</h3><p>Fill out one or more days, tap Submit, see your pay and get an email receipt.</p><p id="timeBtn"></p></div>
+      <div class="tile"><h3>3. Pay</h3><p>$20/hr. Crew: from job start on site. Crew lead: from trailer check. Ends when the crew lead releases you. Own-car driving unpaid. 30-min lunch unpaid. Paid by direct deposit within 3 business days after the job.</p></div>
     </div>
 
     <div class="panel" data-panel="rules" hidden>
-      <div class="tile"><h3>Crew rules</h3><ul>
-        <li>Be at the meet point on time. Running late? Text Matthew or Andrew right away.</li>
-        <li>Work clothes, closed-toe boots and gloves. No sandals.</li>
-        <li>The customer's home comes first: protect floors and walls, and tell the lead right away if anything gets damaged.</li>
-        <li>Lift with your legs, team-lift anything heavy, and never take a risk to save time.</li>
-        <li>No posting customer homes, faces or addresses anywhere.</li>
-        <li>Phones away while loading, except for before and after photos.</li>
-        <li>Log your hours the same day.</li>
+      <div class="tile"><h3>On the job</h3><ul>
+        <li>Arrive in our gear, phone away in front of customers.</li>
+        <li>Customer comes first: be polite, careful with walls and floors, sweep up at the end.</li>
+        <li>Lift with a partner on anything over about 50 lb. Dolly for appliances.</li>
+        <li>Mold, biohazard or hoarding: N95 minimum, stop and call Matthew if unsure.</li>
+        <li>Never take items home without asking. Once we haul it, it's the company's.</li>
       </ul></div>
-      <div class="tile"><h3>Job-day checklist</h3><ol>
-        <li><strong>Before:</strong> gloves, straps, dolly, tarp, water.</li>
-        <li><strong>Arrive:</strong> walk through with the lead and take before photos.</li>
-        <li><strong>Load:</strong> heavy items first, protect doorways and floors, keep the path clear.</li>
-        <li><strong>Finish:</strong> sweep up, take after photos, and the lead confirms with the customer.</li>
-        <li><strong>After:</strong> log your hours the same day.</li>
-      </ol></div>
+      <div class="tile"><h3>Safety rules (Agreement, Section 4)</h3><ul>
+        <li>Wear the gear provided or required: gloves, closed-toe work boots, safety glasses, and an N95 mask for dust or mold.</li>
+        <li>Team-lift anything over about 50 lb. Use the dolly and straps for appliances.</li>
+        <li>No alcohol, drugs or impairment on the job or while driving for a job.</li>
+        <li>Do not handle hazardous materials (paint, chemicals, propane, asbestos, needles, biohazards). Stop and call the crew lead.</li>
+        <li>Follow traffic laws and load trailers safely and strapped.</li>
+        <li>Report any injury, near miss or property damage to the crew lead right away.</li>
+      </ul></div>
     </div>
 
     <button class="signout" id="signout" type="button">Sign out</button>
@@ -124,8 +123,7 @@
       return '<div class="job"><div><div class="when">' + esc(j.date) + ' · ' + esc(j.start) + '</div><div class="meta">Meet point: <strong>' + esc(j.meet || 'we\'ll text you') + '</strong><br>' + esc(j.area) + ' · ' + esc(j.pay) + (j.notes ? '<br>' + esc(j.notes) : '') + '</div></div>' +
         (calLink(j) ? '<a class="btn btn-forest" target="_blank" rel="noopener" href="' + esc(calLink(j)) + '">Add to My Calendar</a>' : '') + '</div>';
     }).join('') : '<div class="empty">You haven\'t claimed any upcoming jobs yet.</div>';
-    $('onboardBtn').innerHTML = d.onboarding ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(d.onboarding) + '">Open My Onboarding Packet</a>' : '<em>We\'ll email you your onboarding link.</em>';
-    $('timeBtn').innerHTML = '<a class="btn btn-forest" target="_blank" rel="noopener" href="' + esc(d.timesheet) + '">Log My Hours</a>';
+        $('timeBtn').innerHTML = '<a class="btn btn-forest" target="_blank" rel="noopener" href="' + esc(d.timesheet) + '">Log My Hours</a>';
     show('in');
   }
   function load() {
