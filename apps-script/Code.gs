@@ -646,7 +646,8 @@ function crewSession_(d) {
   const r = rows_(crewSheets_().crew).filter(function (x) { return x[6] && x[6] === t; }).pop();
   if (!r || !(new Date(r[7]) > new Date()) || !/approved|active/i.test(r[3])) return { ok: false };
   const s = rand_(40);
-  crewSheets_().crew.getRange(r.row, 7, 1, 4).setValues([['', '', s, new Date(Date.now() + 30 * 24 * 3600 * 1000)]]);
+  // keep the link valid until it expires (pages can load twice), just refresh the session
+  crewSheets_().crew.getRange(r.row, 9, 1, 2).setValues([[s, new Date(Date.now() + 30 * 24 * 3600 * 1000)]]);
   return { ok: true, session: s, first: firstName_(r[1]) };
 }
 function jobView_(j, mine) {
@@ -704,6 +705,7 @@ function crewCalendar_() {
 }
 
 function crewTick() {
+  try { syncRoster_(); } catch (err) { Logger.log('roster ' + err); }
   try { syncScheduledJobs_(); } catch (err) { Logger.log('sync ' + err); }
   const s = crewSheets_();
   rows_(s.crew).forEach(function (r) {
@@ -759,3 +761,33 @@ function syncScheduledJobs_() {
   });
 }
 function debugSync() { try { syncScheduledJobs_(); Logger.log('ok'); } catch (e) { Logger.log('ERR ' + e.message); } }
+
+/* Roster bridge: the LOCKED crew roster (HR list from the onboarding packets) is the source of truth.
+ * Every ACTIVE roster person gets a Crew-tab row (email = business email, else personal), with their KCJH ID.
+ * New rows arrive as "active" + already welcomed, so no email goes out until we choose to send sign-in links.
+ * Missing KCJH IDs are filled as KCJH-00N from the numeric Crew ID. Never touches SSN/bank (the roster has none). */
+const ROSTER_ID = '1gYA_LblzA_M2nYXJATMjXif6g74A_qaO6UyYkx5_3jU';
+function syncRoster_() {
+  const rs = SpreadsheetApp.openById(ROSTER_ID).getSheets()[0];
+  const v = rs.getDataRange().getValues(); const h = v[0].map(String);
+  const col = function (re) { for (let i = 0; i < h.length; i++) if (re.test(h[i])) return i; return -1; };
+  const cName = col(/^name$/i), cEmail = col(/^email$/i), cPers = col(/personal email/i), cPhone = col(/phone/i), cActive = col(/^active$/i), cCrew = col(/^crew id$/i), cK = col(/kcjh id/i);
+  const crew = crewSheets_().crew; const have = rows_(crew);
+  for (let r = 1; r < v.length; r++) {
+    const name = String(v[r][cName] || '').trim(); if (!name) continue;
+    const num = Number(v[r][cCrew]); if (!num) continue;                      // skips duplicates / blanks
+    let kid = String(v[r][cK] || '').trim();
+    if (!kid && cK >= 0) { kid = 'KCJH-' + ('00' + num).slice(-3); rs.getRange(r + 1, cK + 1).setValue(kid); }
+    const active = String(v[r][cActive]).toUpperCase() === 'TRUE' || num === 1;
+    const email = String(v[r][cEmail] || v[r][cPers] || '').toLowerCase().trim(); if (!email) continue;
+    const ex = have.filter(function (x) { return String(x[10]) === kid || String(x[0]).toLowerCase() === email; }).pop();
+    if (ex) {
+      crew.getRange(ex.row, 1, 1, 3).setValues([[email, name, String(v[r][cPhone] || ex[2] || '')]]);
+      crew.getRange(ex.row, 11).setValue(kid);
+      if (!active && /active|approved/i.test(ex[3])) crew.getRange(ex.row, 4).setValue('inactive');
+    } else if (active) {
+      crew.appendRow([email, name, String(v[r][cPhone] || ''), 'active', new Date(), 'From roster (onboarded)', '', '', '', '', kid, new Date()]);
+    }
+  }
+}
+function runRosterSync() { syncRoster_(); Logger.log(JSON.stringify(rows_(crewSheets_().crew).map(function (r) { return [r[10], r[1], r[3]]; }))); }
