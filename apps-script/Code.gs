@@ -70,12 +70,12 @@ function handleLead_(d) {
       const clientId = createClient_(d);
       const requestId = createRequest_(clientId, 'Website lead' + (d.src ? ' (' + d.src + ')' : ''));
       rec.clientId = clientId; rec.requestId = requestId; jobber = 'Client + request created';
-      requestNote_(requestId, 'FROM KCJUNKHAULERS.COM: new lead (no price yet)\nName: ' + d.name + '\nEmail: ' + d.email + '\nZIP: ' + d.zip + '\nThey got their personal quote link by email.');
+      requestNote_(requestId, 'WEBSITE: new lead, quote link emailed\n' + d.name + ' · ' + d.email + ' · ' + d.zip);
     } catch (err) { jobber = 'FAILED: ' + err; }
   }
   logRow_(d, rec);
   emailCustomerLink_(d, code);
-  notifyTeam_(d, 'New website lead', jobber);
+  if (!jobber || /FAILED/.test(jobber)) notifyTeam_(d, 'New website lead', jobber); // Jobber already emails 'new request' when it works
   return { ok: true, code: code };
 }
 
@@ -90,7 +90,6 @@ function handleQuote_(d) {
       const q = createQuote_(clientId, propertyId, lead && lead.requestId, d, who);
       const reqId = (lead && lead.requestId) || '';
       requestRetitle_(reqId, 'Website quote ' + (d.total || '') + ': ' + ((d.lines || [])[0] ? d.lines[0].label : 'junk removal'), propertyId);
-      requestLines_(reqId, d);
       requestNote_(reqId, summary_('quote requested (Quote #' + (q.quoteNumber || '?') + ')', who, d));
       jobber = 'Quote #' + (q.quoteNumber || '?') + ' created (' + (q.status || 'draft') + ')';
       updateLead_(d.code, { status: 'quote', quoteId: q.id, propertyId: propertyId, quoteJson: JSON.stringify({ lines: d.lines || [], total: d.total || '' }), quotedAt: new Date() });
@@ -222,13 +221,13 @@ function requestLines_(requestId, d) {
 }
 function summary_(label, w, d) {
   const a = d.address || {};
-  return 'FROM KCJUNKHAULERS.COM: ' + label + '\n' +
+  return 'WEBSITE: ' + label + '\n' +
     'Name: ' + (w.name || '') + '\nEmail: ' + (w.email || '') + (d.phone ? '\nPhone: ' + d.phone : '') +
     '\nAddress: ' + [a.street, a.city, a.zip || w.zip].filter(Boolean).join(', ') +
     ((d.lines || []).length ? '\n\nCalculator:\n' + d.lines.map(function (l) { return '• ' + l.label + '  ' + (l.amt || ''); }).join('\n') : '') +
     (d.total ? '\nEstimated total: ' + d.total : '') + (d.military ? '\nMilitary/first responder 10% off' : '') +
     (d.days ? '\nBest days/times: ' + d.days : '') + (d.notes ? '\nCustomer notes: ' + d.notes : '') +
-    '\n\n(The blank "Service details" questions above are from Jobber\'s own request form. Website answers are in this note.)';
+    '';
 }
 
 function createProperty_(clientId, a, zip) {
@@ -245,7 +244,7 @@ function createQuote_(clientId, propertyId, requestId, d, who) {
     return { name: li.name, description: li.description || '', quantity: li.qty, unitPrice: li.price, saveToProductsAndServices: false };
   });
   const attrs = { clientId: clientId, propertyId: propertyId, title: 'Junk removal', lineItems: items,
-    message: 'Thanks for choosing KC Junk Haulers! Your price includes loading, hauling and disposal. Final price is confirmed on site before we start.' };
+    message: 'Includes loading, hauling and disposal. Final price confirmed on site.' };
   attrs.mandatoryPaymentMethodOnFile = false;
   if (requestId) attrs.requestId = requestId;
   if (d.military) attrs.discount = { rate: 10, type: 'PERCENT' };
@@ -265,23 +264,22 @@ function createQuote_(clientId, propertyId, requestId, d, who) {
 
 /** Our price book → Jobber line items (prices match the website). */
 function quoteLines_(d) {
-  const LOADS = { s: ['Single item pickup', 150], q: ['Quarter trailer (1 pickup bed, ~3 cu yd)', 225], h: ['Half trailer (2 pickup beds, ~6 cu yd)', 350],
-    t: ['Three-quarter trailer (3 pickup beds, ~9.5 cu yd)', 500], f: ['Full trailer (4 pickup beds, 12.5 cu yd)', 650] };
-  const ADD = { mat: ['Mattress, box spring or sleeper sofa', 50], fr: ['Fridge, freezer or AC (Freon removal)', 100], tv: ['Electronics or tires', 25], st: ['Flight of stairs', 25] };
+  const LOADS = { s: ['Single item', 150], q: ['1/4 trailer', 225], h: ['1/2 trailer', 350], t: ['3/4 trailer', 500], f: ['Full trailer', 650] };
+  const ADD = { mat: ['Mattress', 50], fr: ['Freon item', 100], tv: ['Electronics/tire', 25], st: ['Stairs (per flight)', 25] };
   const out = [];
   const tier = Number(d.bigTier || 0);
   if (tier > 0) {
     const TIER = [0, 225, 350, 500];
     const price = Math.floor(tier / 4) * 650 + TIER[tier % 4];
-    out.push({ name: 'Multi-trailer load (' + (tier / 4) + ' trailers)', qty: 1, price: price });
+    out.push({ name: (tier / 4) + ' trailers', qty: 1, price: price });
   } else if (LOADS[d.load]) {
     out.push({ name: LOADS[d.load][0], qty: 1, price: LOADS[d.load][1] });
   }
   const a = d.addons || {};
   Object.keys(ADD).forEach(function (k) { const n = Number(a[k] || 0); if (n > 0) out.push({ name: ADD[k][0], qty: n, price: ADD[k][1] }); });
-  if (Number(a.big || 0) > 0) out.push({ name: 'Large item (piano, shed, hot tub, playset)', description: 'Priced on site', qty: Number(a.big), price: 0 });
-  if (Number(a.dirt || 0) > 0) out.push({ name: 'Heavy material (dirt, concrete, brick, roofing)', description: 'Priced on site', qty: Number(a.dirt), price: 0 });
-  if (!out.length) out.push({ name: 'Junk removal', description: 'Size to be confirmed', qty: 1, price: 0 });
+  if (Number(a.big || 0) > 0) out.push({ name: 'Large item', description: 'Price on site', qty: Number(a.big), price: 0 });
+  if (Number(a.dirt || 0) > 0) out.push({ name: 'Heavy material', description: 'Price on site', qty: Number(a.dirt), price: 0 });
+  if (!out.length) out.push({ name: 'Junk removal', description: 'Size TBD', qty: 1, price: 0 });
   return out;
 }
 
