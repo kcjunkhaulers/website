@@ -294,3 +294,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 /* readable light text over photos */
 .home-hero h1,.photo-hero h1{text-shadow:0 2px 4px rgba(0,0,0,.45),0 6px 24px rgba(0,0,0,.45)}
 .home-hero .hero-eyebrow,.home-hero .hero-sub,.home-hero .hero-lede,.home-hero .trust,.home-hero .card-form .field,.home-hero .card-form .form-note,.photo-hero .kc-hero-copy p,.hero-chip{text-shadow:0 1px 2px rgba(0,0,0,.55),0 2px 12px rgba(0,0,0,.4)}
+
+/* What we take: tidy checklist (replaces chips) */
+.take-list{list-style:none;padding:6px 0;margin:0;display:grid;grid-template-columns:1fr;gap:0;background:#FFFFFF;border:1px solid #E9E2D3;border-radius:16px;box-shadow:0 6px 18px rgba(31,51,36,.06)}
+.take-list li{background:none;border:0;border-radius:0;display:flex;align-items:center;gap:12px;padding:12px 18px;font-size:16px;font-weight:600;color:#1F3324;border-bottom:1px solid #F0EADF}
+.take-list li:last-child{border-bottom:0}
+.take-list li::before{content:"";flex:none;width:20px;height:20px;border-radius:50%;background:#1F3324 url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 20 20%27%3E%3Cpath d=%27M5.5 10.5l3 3 6-7%27 fill=%27none%27 stroke=%27%23F6F1E7%27 stroke-width=%272.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E") center/20px no-repeat}
+@media (min-width:560px){.take-list{grid-template-columns:1fr 1fr}.take-list li:nth-last-child(2):nth-child(odd){border-bottom:0}}
