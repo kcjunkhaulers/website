@@ -292,15 +292,28 @@ function createQuote_(clientId, propertyId, requestId, d, who) {
   return { id: q.id, quoteNumber: q.quoteNumber, status: q.quoteStatus, clientHubUri: q.clientHubUri };
 }
 
-/** Our price book → Jobber line items (prices match the website). */
+/** MASTER price list = https://kcjunkhaulers.com/js/prices.js (cached 10 min). Fallback = last known prices. */
+function prices_() {
+  const c = CacheService.getScriptCache(), hit = c.get('KCJH_PRICES');
+  if (hit) return JSON.parse(hit);
+  try {
+    const t = UrlFetchApp.fetch('https://kcjunkhaulers.com/js/prices.js', { muteHttpExceptions: true }).getContentText();
+    const j = t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1); const P = JSON.parse(j);
+    if (P.loads && P.addons) { c.put('KCJH_PRICES', JSON.stringify(P), 600); return P; }
+  } catch (e) {}
+  return { loads: { s: 150, q: 225, h: 350, t: 500, f: 650 }, addons: { mat: 50, fr: 50, tv: 25, st: 25, carry: 40 } };
+}
+
+/** Our price book → Jobber line items (prices come from the master list). */
 function quoteLines_(d) {
-  const LOADS = { s: ['Single item', 150], q: ['1/4 trailer', 225], h: ['1/2 trailer', 350], t: ['3/4 trailer', 500], f: ['Full trailer', 650] };
-  const ADD = { mat: ['Mattress', 50], fr: ['Freon item', 100], tv: ['Electronics/tire', 25], st: ['Stairs (per flight)', 25] };
+  const P = prices_();
+  const LOADS = { s: ['Single item', P.loads.s], q: ['1/4 trailer', P.loads.q], h: ['1/2 trailer', P.loads.h], t: ['3/4 trailer', P.loads.t], f: ['Full trailer', P.loads.f] };
+  const ADD = { mat: ['Mattress', P.addons.mat], fr: ['Freon item', P.addons.fr], tv: ['Electronics/tire', P.addons.tv], st: ['Stairs (per flight)', P.addons.st] };
   const out = [];
   const tier = Number(d.bigTier || 0);
   if (tier > 0) {
-    const TIER = [0, 225, 350, 500];
-    const price = Math.floor(tier / 4) * 650 + TIER[tier % 4];
+    const TIER = [0, P.loads.q, P.loads.h, P.loads.t];
+    const price = Math.floor(tier / 4) * P.loads.f + TIER[tier % 4];
     out.push({ name: (tier / 4) + ' trailers', qty: 1, price: price });
   } else if (LOADS[d.load]) {
     out.push({ name: LOADS[d.load][0], qty: 1, price: LOADS[d.load][1] });
