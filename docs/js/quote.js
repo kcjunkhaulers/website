@@ -1,26 +1,27 @@
 /* Quote page: price calculator ported 1:1 from the approved mock (Prices.dc.html). */
 (function () {
   "use strict";
+  var P = window.KCJH_PRICES; // master price list: js/prices.js
 
   var LOADS = [
-    { id: 's', beds: '1 item', sub: 'Single item', ex: 'One couch, one appliance or a few bags', price: 150, fill: 0 },
-    { id: 'q', beds: '1 pickup bed', sub: '¼ trailer · about 3 cubic yards', ex: 'A few pieces of furniture', price: 225, fill: 1 },
-    { id: 'h', beds: '2 pickup beds', sub: '½ trailer · about 6 cubic yards', ex: 'About one room', price: 350, fill: 2 },
-    { id: 't', beds: '3 pickup beds', sub: '¾ trailer · about 9.5 cubic yards', ex: 'A one-car garage', price: 500, fill: 3 },
-    { id: 'f', beds: '4 pickup beds', sub: 'Full trailer · 12.5 cubic yards', ex: 'A two-car garage or studio apartment', price: 650, fill: 4 }
+    { id: 's', beds: '1 item', sub: 'Single item', ex: 'One couch, one appliance or a few bags', price: P.loads.s, fill: 0 },
+    { id: 'q', beds: '1 pickup bed', sub: '¼ trailer · about 3 cubic yards', ex: 'A few pieces of furniture', price: P.loads.q, fill: 1 },
+    { id: 'h', beds: '2 pickup beds', sub: '½ trailer · about 6 cubic yards', ex: 'About one room', price: P.loads.h, fill: 2 },
+    { id: 't', beds: '3 pickup beds', sub: '¾ trailer · about 9.5 cubic yards', ex: 'A one-car garage', price: P.loads.t, fill: 3 },
+    { id: 'f', beds: '4 pickup beds', sub: 'Full trailer · 12.5 cubic yards', ex: 'A two-car garage or studio apartment', price: P.loads.f, fill: 4 }
   ];
   var ADDONS = [
-    { id: 'mat', name: 'Mattress, box spring or sleeper sofa', note: '+$50 each', price: 50 },
-    { id: 'fr', name: 'Fridge, freezer or AC', note: '+$100 each (Freon removal)', price: 100 },
-    { id: 'tv', name: 'Electronics or tires', note: 'TVs, monitors, computers, tires · +$25 each', price: 25 },
-    { id: 'st', name: 'Flights of stairs', note: '+$25 per flight, up or down', price: 25 }
+    { id: 'mat', name: 'Mattress, box spring or sleeper sofa', note: '+$' + P.addons.mat + ' each', price: P.addons.mat },
+    { id: 'fr', name: 'Fridge, freezer or AC', note: '+$' + P.addons.fr + ' each (Freon removal)', price: P.addons.fr },
+    { id: 'tv', name: 'Electronics or tires', note: 'TVs, monitors, computers, tires · +$' + P.addons.tv + ' each', price: P.addons.tv },
+    { id: 'st', name: 'Flights of stairs', note: '+$' + P.addons.st + ' per flight, up or down', price: P.addons.st }
   ];
   var SPECIALS = [
     { id: 'big', name: 'Misc. large item', note: 'Ex. piano, shed, hot tub, playset · we quote it', price: 0, ask: true },
     { id: 'dirt', name: 'Heavy material', note: 'Ex. dirt, concrete, brick, roofing · we quote it', price: 0, ask: true }
   ];
   var EXTRAS = ADDONS.concat(SPECIALS);
-  var TIER = [0, 225, 350, 500];
+  var TIER = [0, P.loads.q, P.loads.h, P.loads.t];
 
   // Image files (img/<name>.jpg at full size, img/<name>-800.jpg for phones).
   var IMG = {
@@ -177,7 +178,7 @@
     var q = state.qty;
     var chosen = LOADS.filter(function (l) { return l.id === state.load; })[0];
     var big = state.beds;
-    var bigPrice = Math.floor(big / 4) * 650 + TIER[big % 4];
+    var bigPrice = Math.floor(big / 4) * P.loads.f + TIER[big % 4];
     var trailers = big / 4;
     var tTxt = (Number.isInteger(trailers) ? trailers : trailers.toFixed(1)) + ' trailers';
     var beyond = big >= 14;
