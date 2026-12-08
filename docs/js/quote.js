@@ -31,7 +31,8 @@
     t: { name: 'load-three-quarter-trailer', w: 1200, h: 675 },
     f: { name: 'load-full-trailer', w: 1200, h: 675 },
     empty: { name: 'load-empty-trailer-default', w: 1200, h: 675 },
-    big: { name: 'load-bigger-than-one-trailer', w: 1200, h: 799 }
+    big: { name: 'home-hero-junk-removal-kansas-city', w: 1536, h: 1024 },
+    flex: { name: 'load-bigger-than-one-trailer', w: 1200, h: 799 }
   };
 
   var state = { load: null, qty: {}, sent: false, beds: 0, mil: false };
@@ -221,9 +222,10 @@
     // Step 1 photo + caption
     var fig = $('fig');
     fig.classList.toggle('kc-fighide', !!big);
-    var key = big ? 'big' : chosen ? chosen.id : 'empty';
+    var key = beyond ? 'flex' : big ? 'big' : chosen ? chosen.id : 'empty';
     var alt = (!big && !chosen) ? 'Our empty KC Junk Haulers trailer' : 'Example load: our trailer with ' + (big ? c.tTxt : chosen.beds.toLowerCase());
     setImg($('sel-img'), key, alt);
+    setImg($('box-img'), beyond ? 'flex' : 'big', beyond ? 'Matthew and Andrew flexing in front of their loaded trailer' : 'Matthew and Andrew with their loaded trailer');
     $('sel-label').textContent = beyond ? 'We were born ready for this one.' : big ? c.rTxt : (chosen ? chosen.ex : 'Tap a size to see it loaded');
 
     // Bigger job box
@@ -389,6 +391,8 @@
       }
       state.sent = true;
       var first = ident ? ident.first : K.firstName(name);
+      location.href = 'thanks.html?t=' + (onsite ? 'onsite' : 'quote') + '&n=' + encodeURIComponent(first || '') + (onsite ? '' : '&total=' + encodeURIComponent(c.totalText || ''));
+      return;
       var hi = first ? ', ' + first : '';
       var msg = $('sent-msg');
       msg.textContent = onsite
@@ -408,7 +412,7 @@
   window.addEventListener('load', function () {
     var small = window.matchMedia('(max-width: 600px)').matches;
     setTimeout(function () {
-      ['s', 'q', 'h', 't', 'f', 'big'].forEach(function (k) {
+      ['s', 'q', 'h', 't', 'f', 'big', 'flex'].forEach(function (k) {
         var im = new Image();
         im.src = 'img/' + IMG[k].name + (small ? '-800' : '') + '.jpg';
       });

@@ -117,7 +117,9 @@ function handleOnsite_(d) {
       const instr = 'On-site estimate requested on website.\nBest days/times: ' + (d.days || '—') + '\nPhone: ' + (d.phone || '—') +
         '\nTheir estimate: ' + (d.total || '—') + '\n' + (d.lines || []).map(function (l) { return '• ' + l.label + ' ' + (l.amt || ''); }).join('\n') +
         (d.notes ? '\nNotes: ' + d.notes : '');
-      const reqId = createRequest_(clientId, 'On-site estimate (website)', propertyId, instr);
+      let reqId = lead && lead.requestId;
+      if (reqId) { requestRetitle_(reqId, 'On-site estimate (website)', propertyId); requestNote_(reqId, instr); }
+      else reqId = createRequest_(clientId, 'On-site estimate (website)', propertyId, instr);
       requestNote_(reqId, brief_('On-site estimate requested', d));
       jobber = 'Assessment request created';
       updateLead_(d.code, { status: 'onsite', requestId2: reqId });
