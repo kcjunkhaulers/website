@@ -1,4 +1,4 @@
-/* Home page: lead form (Name, Email, ZIP) */
+/* Home page: lead form (Name, Email, ZIP, optional phone + text/call/email choice) */
 (function () {
   "use strict";
   var K = window.KCJH;
@@ -9,6 +9,12 @@
   var nameInput = document.getElementById("lead-name");
   var fName = form.elements.namedItem("name"), fEmail = form.elements.namedItem("email"), fZip = form.elements.namedItem("zip");
   var fHp = form.elements.namedItem("website");
+  var fPhone = form.elements.namedItem("phone"), reachBox = document.getElementById("lead-reach");
+  // Phone is optional. Once they type a real number, ask how they want to hear from us (text is the default).
+  if (fPhone && reachBox) fPhone.addEventListener("input", function () {
+    reachBox.hidden = fPhone.value.replace(/\D/g, "").length < 10;
+    if (fPhone.getAttribute("aria-invalid") === "true") K.markField(fPhone, "");
+  });
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   var SRC = K.landingSrc();
   var sending = false;
@@ -38,9 +44,13 @@
     var okName = K.markField(fName, name ? "" : "Please enter your name.");
     var okEmail = K.markField(fEmail, !email ? "Please enter your email." : EMAIL_RE.test(email) ? "" : "That email doesn't look quite right.");
     var okZip = K.markField(fZip, /^\d{5}$/.test(zip) ? "" : "Please enter a 5-digit ZIP code.");
-    if (!(okName && okEmail && okZip)) {
+    var digits = fPhone ? fPhone.value.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "") : "";
+    var okPhone = K.markField(fPhone, !digits || digits.length === 10 ? "" : "Please enter a 10-digit phone number, or leave it blank.");
+    var reachEl = form.querySelector('input[name="reach"]:checked');
+    var reach = digits ? (reachEl ? reachEl.value : "text") : "email";
+    if (!(okName && okEmail && okZip && okPhone)) {
       err.hidden = true;
-      (!okName ? fName : !okEmail ? fEmail : fZip).focus();
+      (!okName ? fName : !okEmail ? fEmail : !okZip ? fZip : fPhone).focus();
       return;
     }
     err.hidden = true;
@@ -53,6 +63,8 @@
       name: name,
       email: email,
       zip: zip,
+      phone: digits,
+      reach: reach,
       src: SRC,
       page: "home",
       website: fHp ? fHp.value : ""

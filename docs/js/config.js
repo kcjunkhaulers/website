@@ -90,11 +90,13 @@ var FORM_ENDPOINT = "https://script.google.com/macros/s/AKfycbyrVvJMt2_WgYAlTHsa
     return true;
   }
 
-  // ?src= from the landing URL (trailer, doorhanger, yardsign...). Short, safe characters only.
+  // Lead source: ?src= from the landing URL (trailer, doorhanger, yardsign...). Short, safe characters only.
   function landingSrc() {
     try {
       var v = new URLSearchParams(location.search).get("src") || "";
-      return /^[A-Za-z0-9_-]{1,40}$/.test(v) ? v.toLowerCase() : "";
+      if (/^[A-Za-z0-9_-]{1,40}$/.test(v)) return v.toLowerCase();
+      // No tag: use the traffic counter's channel (visit.js), e.g. instagram, google, trailer-assumed.
+      return window.KCJH_TRAFFIC ? window.KCJH_TRAFFIC.channel() : "";
     } catch (e) { return ""; }
   }
 

@@ -406,3 +406,12 @@ img{height:auto}
 /* area chips that link to city pages (12/8) */
 .photo-band .area-chips li a,.area-chips li a{color:#F6F1E7;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(246,241,231,.45)}
 .area-chips a:hover{text-decoration-color:currentColor}
+
+/* lead form: optional phone + contact choice (12/9) */
+.field .opt{font-weight:400;opacity:.8}
+.reach{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.reach legend{font-size:13px;font-weight:600;margin-bottom:6px;padding:0;color:inherit}
+.home-hero .reach legend{color:#F6F1E7}
+.reach label{display:flex;align-items:center;gap:6px;padding:9px 14px;min-height:44px;border:1px solid #B9B4A8;border-radius:999px;background:#F6F1E7;color:#1F3324;font-size:14px;font-weight:600;cursor:pointer}
+.reach input{accent-color:#1F3324;width:18px;height:18px;margin:0}
+.reach label:has(input:checked){background:#1F3324;color:#F6F1E7;border-color:#1F3324}

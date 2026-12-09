@@ -49,6 +49,7 @@ function doPost(e) {
   const photos = photos_(d.photos); delete d.photos; // big data: never logged or stored, only attached to the team email
   d = clean_(d);
   if (d.website) return json_({ ok: true }); // honeypot: bots only
+  if (d.type === 'visit') { logVisit_(d); return json_({ ok: true }); } // traffic counter (visit.js), no lock needed
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     if (d.type === 'lead') return json_(handleLead_(d));
@@ -69,14 +70,15 @@ function handleLead_(d) {
   let jobber = null;
   if (jobberReady_()) {
     try {
-      const clientId = createClient_(d);
-      const requestId = createRequest_(clientId, 'Website lead' + (d.src ? ' (' + d.src + ')' : ''));
+      const clientId = createClient_(d, d.phone);
+      const requestId = createRequest_(clientId, 'Website lead' + (d.src ? ' (' + srcLabel_(d.src) + ')' : '') + (d.reach === 'call' ? ' · CALL ME' : d.reach === 'text' ? ' · text me' : ''));
       rec.clientId = clientId; rec.requestId = requestId; jobber = 'Client + request created';
     } catch (err) { jobber = 'FAILED: ' + err; }
   }
   logRow_(d, rec, jobber);
   emailCustomerLink_(d, code);
   if (!jobber || /FAILED/.test(jobber)) notifyTeam_(d, 'New website lead', jobber); // Jobber already emails 'new request' when it works
+  else if (d.phone && (d.reach === 'call' || d.reach === 'text')) notifyTeam_(d, d.reach === 'call' ? 'CALL REQUESTED' : 'TEXT REQUESTED', jobber); // they asked for a call/text: make sure we see it
   return { ok: true, code: code };
 }
 
@@ -93,7 +95,7 @@ function handleQuote_(d, photos) {
       const propertyId = createProperty_(clientId, d.address || {}, who.zip);
       const q = createQuote_(clientId, propertyId, lead && lead.requestId, d, who);
       const reqId = (lead && lead.requestId) || '';
-      requestRetitle_(reqId, 'Website quote ' + (d.total || '') + ': ' + ((d.lines || [])[0] ? d.lines[0].label : 'junk removal'), propertyId);
+      requestRetitle_(reqId, 'Website quote ' + (d.total || '') + ': ' + ((d.lines || [])[0] ? d.lines[0].label : 'junk removal') + (d.src ? ' (' + srcLabel_(d.src) + ')' : ''), propertyId);
       requestLines_(reqId, d);
       requestNote_(reqId, brief_('Quote #' + (q.quoteNumber || '?') + ' emailed · ' + (d.total || ''), d));
       jobber = 'Quote #' + (q.quoteNumber || '?') + ' created and emailed to the customer';
@@ -494,7 +496,7 @@ function notifyTeam_(d, label, jobber, links, photos) {
       row('Phone', d.phone ? '<a href="tel:' + esc_(d.phone) + '" style="color:#1F3324">' + esc_(d.phone) + '</a>' : '') +
       row('Best times', esc_(d.days || d.window || '')) + row('Military', d.military ? '10% off applied' : '') +
       row('Notes', esc_(d.notes || '')) +
-      row('Photos', photos.length ? photos.length + ' attached' : '') + row('Source', esc_(d.src || '')) +
+      row('Photos', photos.length ? photos.length + ' attached' : '') + row('Contact by', esc_(d.reach && d.reach !== 'email' ? d.reach : '')) + row('Came from', esc_(srcLabel_(d.src || ''))) +
     '</table></td></tr>' +
     '<tr><td style="padding:14px 20px 18px">' + btn(links.job || links.quote || links.request, links.job ? 'Open Job in Jobber' : links.quote ? 'Open Quote in Jobber' : 'Open in Jobber', true) +
       btn(d.email ? 'mailto:' + d.email : '', 'Email customer') + btn(mapUrl, 'Map') + '</td></tr>' +
@@ -521,6 +523,21 @@ function logRow_(d, rec, jobber) {
   const jobberOk = jobber && !/FAILED/.test(jobber);
   if (!jobberOk) s.log.appendRow([new Date(), d.type || '', d.name || rec.name || '', d.email || rec.email || '', d.zip || rec.zip || '', d.total || '', JSON.stringify(d)]);
   if (d.type === 'lead' && rec.code) s.leads.appendRow([rec.code, new Date(), rec.name || '', rec.email || '', rec.zip || '', rec.src || '', rec.clientId || '', rec.requestId || '', 'lead', '']);
+}
+/* Traffic counter (12/9): one row per page view in the "Visits" tab. No names or emails here. */
+function logVisit_(d) {
+  const ss = sheet_().ss;
+  let sh = ss.getSheetByName('Visits');
+  if (!sh) { sh = ss.insertSheet('Visits'); sh.appendRow(['Time', 'Page', 'Channel', 'How we know', 'Referring site', 'First channel', 'Device', 'Visitor #', 'New visitor']); sh.setFrozenRows(1); }
+  const t = function (v, n) { return String(v || '').replace(/[^\w .\/-]/g, '').slice(0, n); };
+  sh.appendRow([new Date(), t(d.page, 60), srcLabel_(t(d.channel, 40)), t(d.how, 20), t(d.ref, 60), srcLabel_(t(d.firstChannel, 40)), t(d.device, 10), t(d.visitor, 12), d.newVisitor ? 'yes' : '']);
+}
+/* Source tag -> plain words for Jobber titles and the sheet. Untagged = trailer QR (his call 12/9). */
+function srcLabel_(src) {
+  const L = { 'trailer-assumed': 'trailer QR / typed in', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', google: 'Google',
+    thumbtack: 'Thumbtack', nextdoor: 'Nextdoor', yelp: 'Yelp', youtube: 'YouTube', bing: 'Bing', internal: 'clicked inside site',
+    yardsign: 'yard sign', card: 'business card', flyer: 'flyer', doorhanger: 'door hanger', igbio: 'Instagram bio link', gbp: 'Google Business Profile', magnet: 'truck magnet' };
+  return L[src] || src || '';
 }
 function findLead_(code) {
   if (!code) return null;
@@ -557,6 +574,8 @@ function clean_(d) {
   if (out.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(out.email)) out.email = '';
   if (out.code) out.code = String(out.code).replace(/[^A-Z0-9]/g, '').slice(0, 16);
   if (out.src) out.src = String(out.src).toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
+  if (out.phone) { const p = String(out.phone).replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); out.phone = p.length === 10 ? p : ''; }
+  if (out.reach && ['text', 'call', 'email'].indexOf(out.reach) < 0) out.reach = 'email';
   return out;
 }
 /* Customer photos: up to 5 JPEG data URLs (shrunk in the browser) -> email attachment blobs. Anything else is dropped. */

@@ -28,7 +28,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
-<link rel="stylesheet" href="css/site.css?v=25">
+<link rel="stylesheet" href="css/site.css?v=26">
 
 <script type="application/ld+json">
 {
@@ -111,6 +111,15 @@
         <label class="field">ZIP code
           <input type="text" name="zip" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" autocomplete="postal-code" placeholder="64111" required>
         </label>
+        <label class="field"><span>Phone <span class="opt">(optional)</span></span>
+          <input type="tel" name="phone" id="lead-phone" autocomplete="tel" placeholder="(816) 555-0123" maxlength="20">
+        </label>
+        <fieldset class="reach" id="lead-reach" hidden>
+          <legend>Best way to reach you</legend>
+          <label><input type="radio" name="reach" value="text" checked> Text</label>
+          <label><input type="radio" name="reach" value="call"> Call</label>
+          <label><input type="radio" name="reach" value="email"> Email only</label>
+        </fieldset>
         <div class="hp" aria-hidden="true">
           <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
         </div>
@@ -236,8 +245,9 @@
   </div>
 </footer>
 
-<script src="js/config.js?v=7"></script>
-<script src="js/home.js?v=7"></script>
+<script src="js/config.js?v=8"></script>
+<script src="js/visit.js?v=1"></script>
+<script src="js/home.js?v=8"></script>
 <script src="js/fx.js?v=1" defer></script>
 </body>
 </html>
