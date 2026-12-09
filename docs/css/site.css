@@ -403,3 +403,6 @@ img{height:auto}
 .photo-thumbs img{width:100%;height:100%;object-fit:cover;display:block}
 .photo-thumbs button{position:absolute;top:3px;right:3px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:17px;line-height:28px;padding:0;cursor:pointer}
 .photo-count{font-weight:400;font-size:13px;color:#5b5f57;margin:0}
+/* area chips that link to city pages (12/8) */
+.photo-band .area-chips li a,.area-chips li a{color:#F6F1E7;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(246,241,231,.45)}
+.area-chips a:hover{text-decoration-color:currentColor}

@@ -1,0 +1,20 @@
+/* City + service landing pages (tools/build_seo_pages.py) */
+.local{max-width:780px;margin:0 auto;padding:8px 22px 64px;line-height:1.65;font-size:18px;color:#2B3A2F}
+.local .kicker{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#A04714;margin:0}
+.local .kicker a{color:inherit}
+.local h1{font-family:Fraunces,Georgia,serif;font-size:clamp(32px,6.5vw,46px);line-height:1.1;color:#1F3324;margin:8px 0 14px}
+.local .sub{font-size:20px;color:#3B4A3E;margin:0 0 20px}
+.local h2{font-family:Fraunces,Georgia,serif;font-size:24px;color:#1F3324;margin:32px 0 8px}
+.local .box{background:#FFFFFF;border-radius:14px;padding:18px 22px;font-size:16px}
+.local .cta{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0}
+.local .muted{font-size:15px;color:#5B6157}
+.price-table{width:100%;border-collapse:collapse;background:#FFFFFF;border-radius:14px;overflow:hidden;font-size:17px}
+.price-table td{padding:12px 16px;border-bottom:1px solid #EEE7DA}
+.price-table tr:last-child td{border-bottom:0}
+.price-table td:last-child{text-align:right;font-weight:700;color:#A04714;white-space:nowrap}
+.local .take-list{columns:2;padding-left:20px}
+@media (max-width:560px){.local .take-list{columns:1}}
+.local .how{padding-left:22px}
+.local .links a,.local .hub a{color:#1F3324;font-weight:600}
+.local .links a{display:inline-block;margin:0 14px 8px 0}
+.local .hub{columns:2;padding-left:20px}

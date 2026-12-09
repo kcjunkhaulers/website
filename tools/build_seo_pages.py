@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""Build the city + service landing pages for kcjunkhaulers.com.
+
+MASTER SOURCES (never invent): prices come from docs/js/prices.js; copy comes from the
+approved home page (what we take, how it works, FAQ, donate/recycle, trip fee).
+Re-run after any price change:  python3 tools/build_seo_pages.py
+"""
+import json, re, html, pathlib, datetime
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent / 'docs'
+SITE = 'https://kcjunkhaulers.com'
+TODAY = datetime.date.today().isoformat()
+
+raw = (ROOT / 'js/prices.js').read_text()
+P = json.loads(re.search(r'=\s*(\{.*\})\s*;', raw, re.S).group(1))
+L, A, O, F = P['loads'], P['addons'], P['onsite'], P['fees']
+m = lambda n: '${:,}'.format(n)
+
+# ---------- cities (county/state facts only) ----------
+CITIES = [
+    ('overland-park', 'Overland Park', 'KS', 'Johnson County', ['Leawood', 'Lenexa', 'Olathe', 'Prairie Village']),
+    ('olathe', 'Olathe', 'KS', 'Johnson County', ['Lenexa', 'Overland Park', 'Shawnee']),
+    ('lenexa', 'Lenexa', 'KS', 'Johnson County', ['Shawnee', 'Olathe', 'Overland Park']),
+    ('shawnee', 'Shawnee', 'KS', 'Johnson County', ['Lenexa', 'Mission', 'Overland Park']),
+    ('leawood', 'Leawood', 'KS', 'Johnson County', ['Overland Park', 'Prairie Village', 'Kansas City, MO']),
+    ('prairie-village', 'Prairie Village', 'KS', 'Johnson County', ['Mission Hills', 'Leawood', 'Overland Park']),
+    ('lees-summit', "Lee's Summit", 'MO', 'Jackson County', ['Blue Springs', 'Raytown', 'Independence']),
+    ('independence', 'Independence', 'MO', 'Jackson County', ['Blue Springs', 'Raytown', "Lee's Summit"]),
+    ('blue-springs', 'Blue Springs', 'MO', 'Jackson County', ['Independence', "Lee's Summit"]),
+    ('liberty', 'Liberty', 'MO', 'Clay County', ['Gladstone', 'Kansas City, MO']),
+]
+
+# ---------- services (prices from prices.js) ----------
+SERVICES = [
+    dict(slug='couch-removal', name='Couch and Furniture Removal', short='couch and furniture removal',
+         lede='Old couch, recliner, dresser or a whole room of furniture? We carry it out, load it and haul it away.',
+         price=[('One couch or recliner', m(L['s'])), ('A couch plus a few other pieces', m(L['q'])), ('About one room of furniture', m(L['h'])), ('Sleeper sofa', '+' + m(A['mat']))],
+         faq=[('How much does couch removal cost in Kansas City?', f"A single couch or recliner is {m(L['s'])}. A couch plus a few other pieces of furniture is usually {m(L['q'])}. Sleeper sofas are {m(A['mat'])} extra."),
+              ('Do you donate furniture?', 'Yes. Anything still useful gets donated in Kansas City or resold. The rest goes to licensed local facilities.')]),
+    dict(slug='appliance-removal', name='Appliance Removal', short='appliance removal',
+         lede='Fridges, freezers, washers, dryers, stoves and AC units hauled away and recycled.',
+         price=[('One appliance', m(L['s'])), ('Fridge, freezer or AC (Freon removal)', '+' + m(A['fr']) + ' each'), ('Several appliances or a full load', 'from ' + m(L['q']))],
+         faq=[('Do you pick up old refrigerators?', f"Yes. Fridges, freezers and AC units are {m(A['fr'])} extra because the Freon has to be removed."),
+              ('What happens to old appliances?', 'Metal, appliances and electronics get recycled.')]),
+    dict(slug='mattress-removal', name='Mattress Removal', short='mattress removal',
+         lede='Mattresses, box springs and sleeper sofas picked up and disposed of the right way.',
+         price=[('Single-item pickup', m(L['s'])), ('Mattress, box spring or sleeper sofa', '+' + m(A['mat']) + ' each')],
+         faq=[('How much is mattress removal in Kansas City?', f"Our single-item price is {m(L['s'])}, plus {m(A['mat'])} for each mattress, box spring or sleeper sofa."),
+              ('Can you take a mattress with other junk?', 'Yes. Pick your load size on the quote page and add the mattress. The add-on price is the same.')]),
+    dict(slug='hot-tub-removal', name='Hot Tub and Piano Removal', short='hot tub and piano removal',
+         lede='Hot tubs and pianos are heavy, awkward jobs. We quote them after a free on-site look.',
+         price=[('Hot tub removal', 'from ' + m(O['hotTub'])), ('Piano removal', 'from ' + m(O['piano'])), ('Sheds, playsets and other large items', 'we quote it')],
+         faq=[('How much does hot tub removal cost in Kansas City?', f"Hot tub removal starts at {m(O['hotTub'])}. We confirm the price at a free on-site estimate before we start."),
+              ('Do you remove pianos?', f"Yes. Piano removal starts at {m(O['piano'])}, confirmed on site before we start.")]),
+    dict(slug='garage-cleanout', name='Garage, Basement and Attic Cleanouts', short='garage cleanouts',
+         lede='Clear out the garage, basement or attic in one visit. You point, we load and sweep up.',
+         price=[('A one-car garage (¾ trailer)', m(L['t'])), ('A two-car garage (full trailer)', m(L['f'])), ('Flights of stairs', '+' + m(A['st']) + ' per flight'), ('Bigger than one trailer', 'free on-site quote')],
+         faq=[('How much does a garage cleanout cost?', f"A one-car garage is about a ¾ trailer load ({m(L['t'])}). A two-car garage is about a full trailer ({m(L['f'])}). Loading, hauling and disposal are included."),
+              ('Do I need to be home?', 'Not if everything is outside or in an open garage. Payment is just due before we haul it away.')]),
+    dict(slug='estate-cleanout', name='Estate and Move-Out Cleanouts', short='estate cleanouts',
+         lede="Whole-home, estate and move-out cleanouts handled with care, at your family's pace.",
+         price=[('About one room', m(L['h'])), ('Full trailer (two-car garage or studio)', m(L['f'])), ('Bigger than one trailer', 'free on-site quote')],
+         faq=[('Do you help with estate cleanouts in Kansas City?', 'Yes. We move at the family\'s pace and set aside anything that looks sentimental for the family to review before it leaves the home.'),
+              ('How much does an estate cleanout cost?', 'It depends on how much there is. Price it yourself in about a minute; bigger than one trailer, we come out for a free on-site quote first.')]),
+]
+
+TAKE = ['Furniture and couch removal', 'Mattress disposal', 'Appliance removal', 'TV and electronics recycling', 'Hot tub and piano removal',
+        'Garage cleanouts', 'Basement and attic cleanouts', 'Estate and move-out cleanouts', 'Yard waste and debris removal', 'Office furniture removal']
+LOADROWS = [('Single item', L['s']), ('1 pickup bed · ¼ trailer', L['q']), ('2 pickup beds · ½ trailer', L['h']), ('3 pickup beds · ¾ trailer', L['t']), ('4 pickup beds · full trailer', L['f'])]
+e = html.escape
+
+
+def page(path, title, desc, h1, body, schema, crumbs):
+    crumb = {"@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": i + 1, "name": n, "item": SITE + '/' + u} for i, (n, u) in enumerate(crumbs)]}
+    graph = {"@context": "https://schema.org", "@graph": schema + [crumb]}
+    doc = f'''<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(title)}</title>
+<meta name="description" content="{e(desc)}">
+<meta name="theme-color" content="#1F3324">
+<link rel="canonical" href="{SITE}/{path}">
+<link rel="icon" type="image/png" href="favicon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{e(title)}">
+<meta property="og:description" content="{e(desc)}">
+<meta property="og:image" content="{SITE}/img/home-hero-junk-removal-kansas-city.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="css/site.css?v=25">
+<link rel="stylesheet" href="css/local.css?v=1">
+<script type="application/ld+json">
+{json.dumps(graph, ensure_ascii=False)}
+</script>
+</head>
+<body>
+<header class="site-header dark-header">
+  <a href="index.html"><img src="img/logo-kc-junk-haulers-wide-cream.png" alt="KC Junk Haulers logo" width="161" height="80"></a>
+  <span class="hero-chip">Veteran owned · Kansas City</span>
+</header>
+<main class="local">
+  <p class="kicker"><a href="service-areas.html">Areas &amp; services</a></p>
+  <h1>{e(h1)}</h1>
+{body}
+</main>
+{FOOTER}
+<script src="js/fx.js?v=1" defer></script>
+</body>
+</html>
+'''
+    (ROOT / path).write_text(doc)
+
+
+FOOTER = '''<footer class="site-footer">
+  <div class="inner footer-3">
+    <div class="f-left">
+      <span>Junk removal for the greater Kansas City metro</span>
+      <span>7 days a week, 7 AM to 7 PM</span>
+    </div>
+    <a href="index.html" class="footer-logo"><img src="img/logo-kc-junk-haulers-wide-cream.png" alt="KC Junk Haulers" width="161" height="80" loading="lazy"></a>
+    <div class="f-right">
+      <a href="mailto:hello@kcjunkhaulers.com">hello@kcjunkhaulers.com</a>
+      <span class="f-links"><a href="service-areas.html">Areas &amp; Services</a><a href="news.html">News</a><a href="crew.html">Join the Crew</a><a href="https://www.instagram.com/kcjunkhaulers/" rel="noopener" target="_blank">Instagram</a></span>
+    </div>
+  </div>
+</footer>'''
+
+BIZ = {"@id": SITE + "/#business"}
+
+
+def cta(label='Get My Free Quote'):
+    return f'  <div class="cta"><a class="btn" href="quote.html">{label}</a><a class="btn btn-forest" href="index.html">How it works</a></div>'
+
+
+def price_table(rows):
+    return '  <table class="price-table">' + ''.join(f'<tr><td>{e(a)}</td><td>{e(b)}</td></tr>' for a, b in rows) + '</table>'
+
+
+def faq_html(faq):
+    return '  <div class="box">' + '<br><br>'.join(f'<strong>{e(q)}</strong><br>{e(a)}' for q, a in faq) + '</div>'
+
+
+def faq_schema(faq):
+    return {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq]}
+
+
+TRIP = f"Trip fee: free within 20 miles of downtown KC, {m(F['trip20to30'])} for 20 to 30 miles, {m(F['trip30to40'])} for 30 to 40 miles."
+svc_links = ' '.join(f'<a href="{s["slug"]}.html">{e(s["name"])}</a>' for s in SERVICES)
+
+# ---------- city pages ----------
+for slug, city, st, county, near in CITIES:
+    full = f'{city}, {st}'
+    faq = [(f'How much does junk removal cost in {city}?', f"Single items start at {m(L['s'])} and a full trailer load is {m(L['f'])}, including loading, hauling and disposal. {TRIP}"),
+           (f'Do you serve all of {city}?', f'Yes. We serve {city} and the rest of {county}, plus ' + ', '.join(near) + ', seven days a week, 7 AM to 7 PM.'),
+           ('What happens to my junk?', 'We donate, recycle, or resell what we can in Kansas City and dispose of the rest responsibly. Please take out anything you want to keep before we arrive.')]
+    body = f'''  <p class="sub">Friendly local crew, upfront prices, and we donate what we can. Serving {e(city)} and all of {e(county)}, {st}.</p>
+  <h2>Upfront junk removal prices in {e(city)}</h2>
+  <p>Pick how much you have and see your price before anyone comes out. Loading, hauling and disposal are included.</p>
+{price_table([(a, m(b)) for a, b in LOADROWS] + [('Mattress, box spring or sleeper sofa', '+' + m(A['mat']) + ' each'), ('Fridge, freezer or AC (Freon removal)', '+' + m(A['fr']) + ' each'), ('TVs, electronics or tires', '+' + m(A['tv']) + ' each'), ('Flights of stairs', '+' + m(A['st']) + ' per flight')])}
+  <p class="muted">{e(TRIP)}</p>
+{cta('Price My Junk Removal')}
+  <h2>What we haul in {e(city)}</h2>
+  <ul class="take-list">{''.join('<li>' + t + '</li>' for t in TAKE)}</ul>
+  <p class="muted">We don't take paint, chemicals, propane, or asbestos.</p>
+  <h2>How it works</h2>
+  <ol class="how"><li><strong>Leave your info.</strong> Just your name, email and ZIP.</li><li><strong>Price it yourself.</strong> Pick how much you have and hit send. A link to your quote arrives by email.</li><li><strong>Request your pickup and we haul it.</strong> We call to schedule, then load, haul and sweep up.</li></ol>
+  <h2>Donate, recycle, resell</h2>
+  <p>Anything still useful gets donated in Kansas City or resold. Metal, appliances and electronics get recycled. The rest goes to licensed local facilities.</p>
+  <h2>{e(city)} junk removal questions</h2>
+{faq_html(faq)}
+  <h2>Popular services</h2>
+  <p class="links">{svc_links}</p>
+  <p class="muted">Also nearby: {', '.join(e(n) for n in near)}. <a href="service-areas.html">See every area we serve.</a></p>
+{cta()}'''
+    svc = {"@type": "Service", "serviceType": "Junk removal", "name": f"Junk removal in {full}", "provider": BIZ,
+           "areaServed": {"@type": "City", "name": full}, "url": f"{SITE}/junk-removal-{slug}.html",
+           "offers": {"@type": "AggregateOffer", "priceCurrency": "USD", "lowPrice": L['s'], "highPrice": L['f']}}
+    page(f'junk-removal-{slug}.html', f'Junk Removal {city}, {st} | KC Junk Haulers',
+         f"Junk removal in {city}, {st} with upfront prices. Single items from {m(L['s'])}, full trailer {m(L['f'])}. Veteran owned, 7 days a week.",
+         f'Junk Removal in {city}, {st}', body, [svc, faq_schema(faq)],
+         [('Home', ''), ('Areas & services', 'service-areas.html'), (f'Junk removal {city}', f'junk-removal-{slug}.html')])
+
+# ---------- service pages ----------
+city_links = ' '.join(f'<a href="junk-removal-{c[0]}.html">{e(c[1])}</a>' for c in CITIES)
+for s in SERVICES:
+    body = f'''  <p class="sub">{e(s["lede"])} Serving the greater Kansas City metro on both sides of State Line.</p>
+  <h2>{e(s["name"])} prices</h2>
+{price_table(s["price"])}
+  <p class="muted">Loading, hauling and disposal included. {e(TRIP)}</p>
+{cta('Price It Now')}
+  <h2>Questions</h2>
+{faq_html(s["faq"])}
+  <h2>Where we work</h2>
+  <p class="links">{city_links} <a href="index.html">Kansas City, MO</a></p>
+  <h2>Other services</h2>
+  <p class="links">{' '.join(f'<a href="{o["slug"]}.html">{e(o["name"])}</a>' for o in SERVICES if o is not s)}</p>
+{cta()}'''
+    svc = {"@type": "Service", "serviceType": s['name'], "provider": BIZ, "areaServed": {"@type": "City", "name": "Kansas City, MO"},
+           "url": f"{SITE}/{s['slug']}.html"}
+    page(f'{s["slug"]}.html', f'{s["name"]} Kansas City | KC Junk Haulers',
+         f'{s["lede"]} Upfront prices, veteran owned, 7 days a week in the Kansas City metro.',
+         f'{s["name"]} in Kansas City', body, [svc, faq_schema(s['faq'])],
+         [('Home', ''), ('Areas & services', 'service-areas.html'), (s['name'], s['slug'] + '.html')])
+
+# ---------- hub ----------
+ks = [c for c in CITIES if c[2] == 'KS']; mo = [c for c in CITIES if c[2] == 'MO']
+lst = lambda cs: ''.join(f'<li><a href="junk-removal-{c[0]}.html">{e(c[1])}</a></li>' for c in cs)
+body = f'''  <p class="sub">Junk removal for the greater Kansas City metro, seven days a week, 7 AM to 7 PM.</p>
+  <h2>Services</h2>
+  <ul class="hub">{''.join(f'<li><a href="{s["slug"]}.html">{e(s["name"])}</a></li>' for s in SERVICES)}</ul>
+  <h2>Kansas</h2>
+  <ul class="hub">{lst(ks)}<li>Mission</li><li>Mission Hills</li></ul>
+  <h2>Missouri</h2>
+  <ul class="hub"><li><a href="index.html">Kansas City, MO</a></li>{lst(mo)}<li>Raytown</li><li>Grandview</li><li>Gladstone</li><li>Parkville</li><li>Riverside</li></ul>
+  <p class="muted">{e(TRIP)}</p>
+{cta()}'''
+page('service-areas.html', 'Junk Removal Areas & Services in Kansas City | KC Junk Haulers',
+     'Every Kansas City area and junk removal service we offer: furniture, appliances, mattresses, hot tubs, garage and estate cleanouts.',
+     'Areas & Services', body, [], [('Home', ''), ('Areas & services', 'service-areas.html')])
+
+# ---------- sitemap ----------
+urls = ['', 'quote.html', 'service-areas.html'] + [f'junk-removal-{c[0]}.html' for c in CITIES] + [s['slug'] + '.html' for s in SERVICES] + \
+       ['news.html', 'news-launch.html', 'news-family-cleanout.html', 'crew.html']
+(ROOT / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    ''.join(f'  <url>\n    <loc>{SITE}/{u}</loc>\n    <lastmod>{TODAY}</lastmod>\n  </url>\n' for u in urls) + '</urlset>\n')
+print('built', len(CITIES), 'city +', len(SERVICES), 'service pages + hub + sitemap')
