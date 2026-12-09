@@ -425,6 +425,7 @@
     payload.total = c.totalText;
     payload.website = fHp ? fHp.value : '';
     payload.src = SRC;
+    payload.visitor = window.KCJH_TRAFFIC ? window.KCJH_TRAFFIC.visitor() : '';
     if (photos.length) payload.photos = photos.slice(0, MAX_PHOTOS);
 
     sending = true;

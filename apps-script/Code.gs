@@ -496,7 +496,7 @@ function notifyTeam_(d, label, jobber, links, photos) {
       row('Phone', d.phone ? '<a href="tel:' + esc_(d.phone) + '" style="color:#1F3324">' + esc_(d.phone) + '</a>' : '') +
       row('Best times', esc_(d.days || d.window || '')) + row('Military', d.military ? '10% off applied' : '') +
       row('Notes', esc_(d.notes || '')) +
-      row('Photos', photos.length ? photos.length + ' attached' : '') + row('Contact by', esc_(d.reach && d.reach !== 'email' ? d.reach : '')) + row('Came from', esc_(srcLabel_(d.src || ''))) +
+      row('Photos', photos.length ? photos.length + ' attached' : '') + row('Contact by', esc_(d.reach && d.reach !== 'email' ? d.reach : '')) + row('Came from', esc_(srcLabel_(d.src || ''))) + row('Visitor #', esc_(d.visitor || '')) +
     '</table></td></tr>' +
     '<tr><td style="padding:14px 20px 18px">' + btn(links.job || links.quote || links.request, links.job ? 'Open Job in Jobber' : links.quote ? 'Open Quote in Jobber' : 'Open in Jobber', true) +
       btn(d.email ? 'mailto:' + d.email : '', 'Email customer') + btn(mapUrl, 'Map') + '</td></tr>' +
@@ -522,7 +522,10 @@ function logRow_(d, rec, jobber) {
   // Jobber is the CRM. The first tab is only a backup: write it when Jobber is off or failed (12/8 consolidation).
   const jobberOk = jobber && !/FAILED/.test(jobber);
   if (!jobberOk) s.log.appendRow([new Date(), d.type || '', d.name || rec.name || '', d.email || rec.email || '', d.zip || rec.zip || '', d.total || '', JSON.stringify(d)]);
-  if (d.type === 'lead' && rec.code) s.leads.appendRow([rec.code, new Date(), rec.name || '', rec.email || '', rec.zip || '', rec.src || '', rec.clientId || '', rec.requestId || '', 'lead', '']);
+  if (d.type === 'lead' && rec.code) {
+    if (s.leads.getRange(1, 16).getValue() !== 'Visitor #') s.leads.getRange(1, 16).setValue('Visitor #'); // links a lead to its rows in the Visits tab
+    s.leads.appendRow([rec.code, new Date(), rec.name || '', rec.email || '', rec.zip || '', rec.src || '', rec.clientId || '', rec.requestId || '', 'lead', '', '', '', '', '', '', d.visitor || '']);
+  }
 }
 /* Traffic counter (12/9): one row per page view in the "Visits" tab. No names or emails here. */
 function logVisit_(d) {
@@ -576,6 +579,7 @@ function clean_(d) {
   if (out.src) out.src = String(out.src).toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
   if (out.phone) { const p = String(out.phone).replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); out.phone = p.length === 10 ? p : ''; }
   if (out.reach && ['text', 'call', 'email'].indexOf(out.reach) < 0) out.reach = 'email';
+  if (out.visitor) out.visitor = String(out.visitor).replace(/[^a-z0-9]/g, '').slice(0, 12);
   return out;
 }
 /* Customer photos: up to 5 JPEG data URLs (shrunk in the browser) -> email attachment blobs. Anything else is dropped. */

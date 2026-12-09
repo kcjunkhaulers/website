@@ -57,7 +57,8 @@
   window.KCJH_TRAFFIC = {
     channel: function () { return get("sessionStorage", "kcjh_src") || (first && first.channel) || "trailer-assumed"; },
     first: function () { return first; },
-    label: function (c) { return LABEL[c] || c; }
+    label: function (c) { return LABEL[c] || c; },
+    visitor: function () { return vid; }
   };
 
   if (/[?&]notrack=1/.test(location.search)) set("localStorage", NOTRACK, "1");

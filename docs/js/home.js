@@ -66,6 +66,7 @@
       phone: digits,
       reach: reach,
       src: SRC,
+      visitor: window.KCJH_TRAFFIC ? window.KCJH_TRAFFIC.visitor() : "",
       page: "home",
       website: fHp ? fHp.value : ""
     }).then(function (res) {
