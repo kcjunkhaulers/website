@@ -392,3 +392,14 @@ img{height:auto}
 .take picture img,.take > img{max-height:640px}
 .kc-fig img{max-height:520px;width:100%;object-fit:cover}
 .kc-cap{z-index:2}
+
+/* quote: optional photos (12/8) */
+.photo-help{font-weight:400;font-size:13px;color:#5b5f57}
+.photo-btn{align-self:flex-start;background:#F6F1E7;color:#1F3324;border:2px dashed #7a8a72;font-size:16px;padding:12px 18px;cursor:pointer;min-height:48px;box-shadow:none}
+.photo-btn:hover{background:#EFE8DA;color:#1F3324}
+.photo-thumbs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.photo-thumbs:empty{display:none}
+.photo-thumbs div{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;background:#eee}
+.photo-thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.photo-thumbs button{position:absolute;top:3px;right:3px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:17px;line-height:28px;padding:0;cursor:pointer}
+.photo-count{font-weight:400;font-size:13px;color:#5b5f57;margin:0}

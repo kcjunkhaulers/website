@@ -53,6 +53,54 @@
   var fName = F('name'), fEmail = F('email'), fZip = F('zip'), fNotes = F('notes');
   var fStreet = F('street'), fCity = F('city'), fPhone = F('phone'), fDays = F('days'), fHp = F('website');
 
+  /* ---------- Optional photos (shrunk on the device, sent with the quote) ---------- */
+  var MAX_PHOTOS = 5, photos = [];
+  var SRC = (function () {
+    var s = K.landingSrc();
+    try { if (s) sessionStorage.setItem('kcjh_src', s); else s = sessionStorage.getItem('kcjh_src') || ''; } catch (e) {}
+    return s;
+  })();
+  (function () {
+    var input = $('photo-input'), box = $('photo-thumbs'), cnt = $('photo-count');
+    if (!input) return;
+    var btn = document.querySelector('.photo-btn');
+    function shrink(file) {
+      return new Promise(function (res) {
+        var img = new Image();
+        img.onload = function () {
+          var s = Math.min(1, 1600 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+          cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          URL.revokeObjectURL(img.src);
+          res(cv.toDataURL('image/jpeg', 0.8));
+        };
+        img.onerror = function () { res(null); };
+        img.src = URL.createObjectURL(file);
+      });
+    }
+    function draw() {
+      box.innerHTML = '';
+      photos.forEach(function (p, i) {
+        var d = document.createElement('div'), im = document.createElement('img'), x = document.createElement('button');
+        im.src = p; im.alt = 'Photo ' + (i + 1);
+        x.type = 'button'; x.textContent = '\u00d7'; x.setAttribute('aria-label', 'Remove photo ' + (i + 1));
+        x.onclick = function () { photos.splice(i, 1); draw(); };
+        d.appendChild(im); d.appendChild(x); box.appendChild(d);
+      });
+      cnt.hidden = !photos.length;
+      cnt.textContent = photos.length + ' of ' + MAX_PHOTOS + ' photos added';
+      btn.textContent = photos.length ? '+ Add more photos' : '+ Add photos';
+      btn.style.display = photos.length >= MAX_PHOTOS ? 'none' : '';
+    }
+    input.addEventListener('change', function () {
+      var files = [].slice.call(input.files).filter(function (f) { return /^image\//.test(f.type); }).slice(0, MAX_PHOTOS - photos.length);
+      Promise.all(files.map(shrink)).then(function (r) {
+        r.forEach(function (p) { if (p) photos.push(p); });
+        draw(); input.value = '';
+      });
+    });
+  })();
+
   // Who is this? {code, first, zip} from this tab's session, else looked up by the #r= code.
   var ident = null;
   var identPending = false;
@@ -376,6 +424,8 @@
     payload.lines = c.lines.map(function (ln) { return { label: ln.label, amt: ln.amt }; });
     payload.total = c.totalText;
     payload.website = fHp ? fHp.value : '';
+    payload.src = SRC;
+    if (photos.length) payload.photos = photos.slice(0, MAX_PHOTOS);
 
     sending = true;
     submit.disabled = true;

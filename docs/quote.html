@@ -27,7 +27,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
-<link rel="stylesheet" href="css/site.css?v=23">
+<link rel="stylesheet" href="css/site.css?v=24">
 </head>
 <body>
 <header class="site-header on-hero">
@@ -147,6 +147,14 @@
               <input type="text" name="days" placeholder="Weekday mornings, Saturday afternoon..." maxlength="120">
             </label>
           </div>
+          <div class="field photo-field">
+            <span>Photos of your junk (optional)</span>
+            <span class="photo-help">Up to 5. Helps us lock in your price before we come out.</span>
+            <label class="btn photo-btn" for="photo-input">+ Add photos</label>
+            <input type="file" id="photo-input" accept="image/*" multiple hidden>
+            <div class="photo-thumbs" id="photo-thumbs"></div>
+            <p class="photo-count" id="photo-count" hidden></p>
+          </div>
           <label class="field">Anything else we should know? (optional)
             <textarea name="notes" rows="3" maxlength="1000" placeholder="Gate code, basement, items in the backyard..."></textarea>
           </label>
@@ -192,7 +200,7 @@
 <script src="js/config.js?v=7"></script>
 <script src="js/zip-tiers.js?v=1"></script>
 <script src="js/prices.js?v=1"></script>
-<script src="js/quote.js?v=12"></script>
+<script src="js/quote.js?v=13"></script>
 <script src="js/fx.js?v=1" defer></script>
 </body>
 </html>

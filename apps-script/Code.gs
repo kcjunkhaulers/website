@@ -46,13 +46,14 @@ function doGet(e) {
 function doPost(e) {
   let d = {};
   try { d = JSON.parse((e.postData && e.postData.contents) || '{}'); } catch (err) { d = { raw: String(e.postData && e.postData.contents) }; }
+  const photos = photos_(d.photos); delete d.photos; // big data: never logged or stored, only attached to the team email
   d = clean_(d);
   if (d.website) return json_({ ok: true }); // honeypot: bots only
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     if (d.type === 'lead') return json_(handleLead_(d));
-    if (d.type === 'quote') return json_(handleQuote_(d));
-    if (d.type === 'onsite') return json_(handleOnsite_(d));
+    if (d.type === 'quote') return json_(handleQuote_(d, photos));
+    if (d.type === 'onsite') return json_(handleOnsite_(d, photos));
     if (d.type === 'accept') return json_(handleAccept_(d));
     if (String(d.type || '').indexOf('crew_') === 0) return json_(crew_(d));
     logRow_(d, {}); notifyTeam_(d, 'Website submission', null);
@@ -73,15 +74,18 @@ function handleLead_(d) {
       rec.clientId = clientId; rec.requestId = requestId; jobber = 'Client + request created';
     } catch (err) { jobber = 'FAILED: ' + err; }
   }
-  logRow_(d, rec);
+  logRow_(d, rec, jobber);
   emailCustomerLink_(d, code);
   if (!jobber || /FAILED/.test(jobber)) notifyTeam_(d, 'New website lead', jobber); // Jobber already emails 'new request' when it works
   return { ok: true, code: code };
 }
 
-function handleQuote_(d) {
+function handleQuote_(d, photos) {
+  photos = photos || [];
   const lead = d.code ? findLead_(d.code) : null;
   const who = mergeWho_(d, lead);
+  d.src = d.src || (lead && lead.src) || '';
+  d.photoCount = photos.length;
   let jobber = null, approveUrl = '', quoteUrl = '';
   if (jobberReady_()) {
     try {
@@ -98,16 +102,19 @@ function handleQuote_(d) {
       if (d.code) approveUrl = SITE + '/accept.html#r=' + d.code;
     } catch (err) { jobber = 'FAILED: ' + err; }
   }
-  logRow_(d, who);
+  logRow_(d, who, jobber);
   emailCustomerQuote_(who, d, approveUrl);
   const tf = tripFee_((d.address && d.address.zip) || who.zip);
-  notifyTeam_(Object.assign({}, d, who), (tf && tf.tier === 3 ? 'OVER 40 MILES (decide if worth it): ' : '') + 'New website quote', jobber, { quote: quoteUrl });
+  notifyTeam_(Object.assign({}, d, who), (tf && tf.tier === 3 ? 'OVER 40 MILES (decide if worth it): ' : '') + 'New website quote', jobber, { quote: quoteUrl }, photos);
   return { ok: true };
 }
 
-function handleOnsite_(d) {
+function handleOnsite_(d, photos) {
+  photos = photos || [];
   const lead = d.code ? findLead_(d.code) : null;
   const who = mergeWho_(d, lead);
+  d.src = d.src || (lead && lead.src) || '';
+  d.photoCount = photos.length;
   let jobber = null;
   if (jobberReady_()) {
     try {
@@ -125,9 +132,9 @@ function handleOnsite_(d) {
       updateLead_(d.code, { status: 'onsite', requestId2: reqId });
     } catch (err) { jobber = 'FAILED: ' + err; }
   }
-  logRow_(d, who);
+  logRow_(d, who, jobber);
   emailCustomerOnsite_(who, d);
-  notifyTeam_(Object.assign({}, d, who), 'On-site estimate request', jobber);
+  notifyTeam_(Object.assign({}, d, who), 'On-site estimate request', jobber, null, photos);
   return { ok: true };
 }
 
@@ -248,11 +255,11 @@ function summary_(label, w, d) {
     ((d.lines || []).length ? '\n\nCalculator:\n' + d.lines.map(function (l) { return '• ' + l.label + '  ' + (l.amt || ''); }).join('\n') : '') +
     (d.total ? '\nEstimated total: ' + d.total : '') + (d.military ? '\nMilitary/first responder 10% off' : '') +
     (d.days ? '\nBest days/times: ' + d.days : '') + (d.notes ? '\nCustomer notes: ' + d.notes : '') +
-    '';
+    (d.photoCount ? '\nPhotos: ' + d.photoCount + ' (attached to the hello@ website email)' : '') + (d.src ? '\nSource: ' + d.src : '');
 }
 
 function brief_(head, d) {
-  return head + (d.phone ? '\nPhone: ' + d.phone : '') + (d.military ? '\nMilitary/first responder 10% off' : '') +
+  return head + (d.photoCount ? '\nPhotos: ' + d.photoCount + ' (attached to the hello@ website email)' : '') + (d.src ? '\nSource: ' + d.src : '') + (d.phone ? '\nPhone: ' + d.phone : '') + (d.military ? '\nMilitary/first responder 10% off' : '') +
     (d.days ? '\nBest times: ' + d.days : '') + (d.notes ? '\nCustomer notes: ' + d.notes : '');
 }
 
@@ -457,8 +464,8 @@ function jobberUrl_(encodedId, kind) {
   } catch (err) { return ''; }
 }
 /* Team alert: a clean job card (status, customer, total, items, address, notes, action buttons). */
-function notifyTeam_(d, label, jobber, links) {
-  links = links || {};
+function notifyTeam_(d, label, jobber, links, photos) {
+  links = links || {}; photos = photos || [];
   const failed = jobber && /FAILED/.test(jobber);
   const far = /OVER 40/.test(label);
   const a = d.address || {};
@@ -487,13 +494,14 @@ function notifyTeam_(d, label, jobber, links) {
       row('Phone', d.phone ? '<a href="tel:' + esc_(d.phone) + '" style="color:#1F3324">' + esc_(d.phone) + '</a>' : '') +
       row('Best times', esc_(d.days || d.window || '')) + row('Military', d.military ? '10% off applied' : '') +
       row('Notes', esc_(d.notes || '')) +
+      row('Photos', photos.length ? photos.length + ' attached' : '') + row('Source', esc_(d.src || '')) +
     '</table></td></tr>' +
     '<tr><td style="padding:14px 20px 18px">' + btn(links.job || links.quote || links.request, links.job ? 'Open Job in Jobber' : links.quote ? 'Open Quote in Jobber' : 'Open in Jobber', true) +
       btn(d.email ? 'mailto:' + d.email : '', 'Email customer') + btn(mapUrl, 'Map') + '</td></tr>' +
     '<tr><td style="padding:0 20px 16px;font:12px Arial;color:#8A8A80">Reply to this email to answer the customer directly.</td></tr>' +
     '</table></div>';
   MailApp.sendEmail({ to: NOTIFY_TO, subject: label + ': ' + (d.name || 'no name') + (d.total ? ' · ' + d.total : '') + (failed ? ' · ADD TO JOBBER BY HAND' : ''),
-    htmlBody: html, replyTo: d.email || NOTIFY_TO, name: 'KC Junk Haulers Website' });
+    htmlBody: html, replyTo: d.email || NOTIFY_TO, name: 'KC Junk Haulers Website', attachments: photos });
 }
 
 /* ================= sheet ================= */
@@ -507,15 +515,17 @@ function sheet_() {
   if (!sh) { sh = ss.insertSheet('Leads'); sh.appendRow(['Code', 'Created', 'Name', 'Email', 'ZIP', 'Source', 'Jobber client', 'Jobber request', 'Status', 'Quote id', 'Quote JSON', 'Quoted at', 'Reminded', 'Job id', 'Property id']); }
   return { ss: ss, leads: sh, log: ss.getSheets()[0] };
 }
-function logRow_(d, rec) {
+function logRow_(d, rec, jobber) {
   const s = sheet_();
-  s.log.appendRow([new Date(), d.type || '', d.name || rec.name || '', d.email || rec.email || '', d.zip || rec.zip || '', d.total || '', JSON.stringify(d)]);
+  // Jobber is the CRM. The first tab is only a backup: write it when Jobber is off or failed (12/8 consolidation).
+  const jobberOk = jobber && !/FAILED/.test(jobber);
+  if (!jobberOk) s.log.appendRow([new Date(), d.type || '', d.name || rec.name || '', d.email || rec.email || '', d.zip || rec.zip || '', d.total || '', JSON.stringify(d)]);
   if (d.type === 'lead' && rec.code) s.leads.appendRow([rec.code, new Date(), rec.name || '', rec.email || '', rec.zip || '', rec.src || '', rec.clientId || '', rec.requestId || '', 'lead', '']);
 }
 function findLead_(code) {
   if (!code) return null;
   const vals = sheet_().leads.getDataRange().getValues();
-  for (let i = vals.length - 1; i >= 1; i--) if (vals[i][0] === code) return { row: i + 1, code: code, name: vals[i][2], email: vals[i][3], zip: String(vals[i][4] || ''), clientId: vals[i][6], requestId: vals[i][7], status: vals[i][8], quoteId: vals[i][9], quoteJson: vals[i][10], quotedAt: vals[i][11], reminded: vals[i][12], jobId: vals[i][13], propertyId: vals[i][14] };
+  for (let i = vals.length - 1; i >= 1; i--) if (vals[i][0] === code) return { row: i + 1, code: code, name: vals[i][2], email: vals[i][3], zip: String(vals[i][4] || ''), src: String(vals[i][5] || ''), clientId: vals[i][6], requestId: vals[i][7], status: vals[i][8], quoteId: vals[i][9], quoteJson: vals[i][10], quotedAt: vals[i][11], reminded: vals[i][12], jobId: vals[i][13], propertyId: vals[i][14] };
   return null;
 }
 function updateLead_(code, patch) {
@@ -546,6 +556,18 @@ function clean_(d) {
   Object.keys(d).slice(0, 40).forEach(function (k) { const v = d[k]; out[String(k).slice(0, 40)] = typeof v === 'string' ? v.slice(0, 2000) : v; });
   if (out.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(out.email)) out.email = '';
   if (out.code) out.code = String(out.code).replace(/[^A-Z0-9]/g, '').slice(0, 16);
+  if (out.src) out.src = String(out.src).toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
+  return out;
+}
+/* Customer photos: up to 5 JPEG data URLs (shrunk in the browser) -> email attachment blobs. Anything else is dropped. */
+function photos_(arr) {
+  if (!Array.isArray(arr)) return [];
+  const out = [];
+  arr.slice(0, 5).forEach(function (p, i) {
+    const m = /^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/.exec(typeof p === 'string' ? p : '');
+    if (!m || m[1].length > 4000000) return;
+    try { out.push(Utilities.newBlob(Utilities.base64Decode(m[1]), 'image/jpeg', 'customer-photo-' + (i + 1) + '.jpg')); } catch (err) {}
+  });
   return out;
 }
 function prop_(k) { return PropertiesService.getScriptProperties().getProperty(k) || ''; }
