@@ -129,6 +129,9 @@ FOOTER = '''<footer class="site-footer">
   </div>
 </footer>'''
 
+# City pages are HELD (12/8 his call: service pages first; city pages only once each city has real job stories).
+BUILD_CITIES = False
+
 BIZ = {"@id": SITE + "/#business"}
 
 
@@ -152,7 +155,7 @@ TRIP = f"Trip fee: free within 20 miles of downtown KC, {m(F['trip20to30'])} for
 svc_links = ' '.join(f'<a href="{s["slug"]}.html">{e(s["name"])}</a>' for s in SERVICES)
 
 # ---------- city pages ----------
-for slug, city, st, county, near in CITIES:
+for slug, city, st, county, near in (CITIES if BUILD_CITIES else []):
     full = f'{city}, {st}'
     faq = [(f'How much does junk removal cost in {city}?', f"Single items start at {m(L['s'])} and a full trailer load is {m(L['f'])}, including loading, hauling and disposal. {TRIP}"),
            (f'Do you serve all of {city}?', f'Yes. We serve {city} and the rest of {county}, plus ' + ', '.join(near) + ', seven days a week, 7 AM to 7 PM.'),
@@ -185,7 +188,7 @@ for slug, city, st, county, near in CITIES:
          [('Home', ''), ('Areas & services', 'service-areas.html'), (f'Junk removal {city}', f'junk-removal-{slug}.html')])
 
 # ---------- service pages ----------
-city_links = ' '.join(f'<a href="junk-removal-{c[0]}.html">{e(c[1])}</a>' for c in CITIES)
+city_links = (' '.join(f'<a href="junk-removal-{c[0]}.html">{e(c[1])}</a>' for c in CITIES) if BUILD_CITIES else ', '.join(e(c[1]) for c in CITIES) + ' and')
 for s in SERVICES:
     body = f'''  <p class="sub">{e(s["lede"])} Serving the greater Kansas City metro on both sides of State Line.</p>
   <h2>{e(s["name"])} prices</h2>
@@ -208,7 +211,7 @@ for s in SERVICES:
 
 # ---------- hub ----------
 ks = [c for c in CITIES if c[2] == 'KS']; mo = [c for c in CITIES if c[2] == 'MO']
-lst = lambda cs: ''.join(f'<li><a href="junk-removal-{c[0]}.html">{e(c[1])}</a></li>' for c in cs)
+lst = lambda cs: ''.join((f'<li><a href="junk-removal-{c[0]}.html">{e(c[1])}</a></li>' if BUILD_CITIES else f'<li>{e(c[1])}</li>') for c in cs)
 body = f'''  <p class="sub">Junk removal for the greater Kansas City metro, seven days a week, 7 AM to 7 PM.</p>
   <h2>Services</h2>
   <ul class="hub">{''.join(f'<li><a href="{s["slug"]}.html">{e(s["name"])}</a></li>' for s in SERVICES)}</ul>
@@ -223,8 +226,8 @@ page('service-areas.html', 'Junk Removal Areas & Services in Kansas City | KC Ju
      'Areas & Services', body, [], [('Home', ''), ('Areas & services', 'service-areas.html')])
 
 # ---------- sitemap ----------
-urls = ['', 'quote.html', 'service-areas.html'] + [f'junk-removal-{c[0]}.html' for c in CITIES] + [s['slug'] + '.html' for s in SERVICES] + \
+urls = ['', 'quote.html', 'service-areas.html'] + ([f'junk-removal-{c[0]}.html' for c in CITIES] if BUILD_CITIES else []) + [s['slug'] + '.html' for s in SERVICES] + \
        ['news.html', 'news-launch.html', 'news-family-cleanout.html', 'crew.html']
 (ROOT / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     ''.join(f'  <url>\n    <loc>{SITE}/{u}</loc>\n    <lastmod>{TODAY}</lastmod>\n  </url>\n' for u in urls) + '</urlset>\n')
-print('built', len(CITIES), 'city +', len(SERVICES), 'service pages + hub + sitemap')
+print('built', len(CITIES) if BUILD_CITIES else 0, 'city +', len(SERVICES), 'service pages + hub + sitemap')
