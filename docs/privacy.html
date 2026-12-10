@@ -17,6 +17,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
 <link rel="stylesheet" href="css/site.css?v=26">
 <style>
+  .skip-link{position:absolute;left:-9999px;top:8px;z-index:1000;background:#1F3324;color:#F6F1E7;padding:12px 16px;border-radius:8px;font:700 16px Inter,sans-serif}
+  .skip-link:focus{left:8px}
   .news{max-width:760px;margin:0 auto;padding:8px 22px 64px;line-height:1.7;font-size:18px;color:#2B3A2F}
   .news .kicker{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#A04714;margin:0}
   .news h1{font-family:Fraunces,Georgia,serif;font-size:clamp(32px,6.5vw,46px);line-height:1.1;color:#1F3324;margin:8px 0 14px}
@@ -30,26 +32,37 @@
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header dark-header">
   <a href="index.html"><img src="img/logo-kc-junk-haulers-wide-cream.png" alt="KC Junk Haulers logo" width="161" height="80"></a>
   <span class="hero-chip">Veteran owned · Kansas City</span>
 </header>
 
-<main class="news">
+<main class="news" id="main" tabindex="-1">
   <p class="kicker">KC Junk Haulers</p>
   <h1>Privacy Policy</h1>
   <p class="sub">Last updated December 10, 2026</p>
-  <p>KC Junk Haulers LLC ("we") runs kcjunkhaulers.com. This page says what we collect, why, and who else sees it. Questions: <a href="mailto:hello@kcjunkhaulers.com">hello@kcjunkhaulers.com</a>.</p>
+  <p>KC Junk Haulers LLC ("we") runs kcjunkhaulers.com and does junk removal in the Kansas City area. This page says what we collect, why we collect it and who else sees it. Questions: <a href="mailto:hello@kcjunkhaulers.com">hello@kcjunkhaulers.com</a>.</p>
   <h2>What we collect</h2>
-  <p>When you ask for a quote: your name, email, ZIP code, and if you give them, your phone number, pickup address, photos and notes about the job. When you apply to join the crew: your name, email, phone and your answers. When you visit: which page you opened, how you got here (for example a QR code, Google or Instagram), the site that sent you, phone or computer, and a random visitor number saved in your browser. We don't use advertising trackers or sell anything about you.</p>
+  <p><strong>When you ask for a quote:</strong> your name, email and ZIP code. If you give them, we also get your phone number, pickup address, photos of your junk and any notes about the job.</p>
+  <p><strong>When you apply to join the crew:</strong> your name, email, phone and your answers to the application.</p>
+  <p><strong>When you visit:</strong> the page you opened, how you got here (for example a QR code on our trailer, Google or Instagram), the site that sent you, and whether you're on a phone or a computer. We count visits with a random visitor number saved in your browser's local storage. It is not a cookie, and it doesn't hold your name or contact details.</p>
+  <p>We don't use advertising trackers, we don't use ad pixels and we don't sell anything about you.</p>
   <h2>How we use it</h2>
-  <p>To price your job, send your quote, schedule and do the pickup, send your invoice and receipts, and follow up after the job (for example a review request or a thank-you). Visit counts tell us which signs and links work. We don't sell or rent your information, and we don't use it for anyone else's marketing.</p>
+  <p>We use it to price your job, send your quote, schedule and do the pickup, send your invoice and receipt, and follow up after the job (for example a review request or a thank-you). Job photos help us lock in your price before we come out. Visit counts tell us which signs and links work.</p>
   <h2>Texts and calls</h2>
-  <p>We only text or call if you give us your number and pick Text or Call. Texts are about your quote and pickup. Msg &amp; data rates may apply. Reply STOP to stop texts at any time, or HELP for help. Your quote always comes by email too.</p>
+  <p>We only text or call if you give us your number and pick Text or Call. Texts are about your quote and pickup. Message frequency varies. Msg &amp; data rates may apply. Reply STOP to stop texts at any time, or HELP for help. Your quote always comes by email too.</p>
   <h2>Who else sees it</h2>
-  <p>Only the services that run our business: Jobber (quotes, scheduling, invoices and card payments through its payment processor), Google Workspace (email and the sheet that logs requests), GitHub Pages (hosts this site) and Google Fonts (loads our typefaces, which shares your IP address with Google). We'd also share information if the law requires it.</p>
+  <p>Only the services that run our business:</p>
+  <ul>
+    <li>Jobber, for quotes, scheduling, invoices and card payments through its payment processor.</li>
+    <li>Google Workspace, for email and the sheet that logs requests.</li>
+    <li>GitHub Pages, which hosts this site.</li>
+    <li>Google Fonts, which loads our typefaces. Your browser asks Google's servers for the fonts, so Google sees your IP address.</li>
+  </ul>
+  <p>We also share information if the law requires it. We don't sell or rent it, and we don't let anyone else use it for marketing.</p>
   <h2>How long we keep it</h2>
-  <p>Customer and job records stay as long as we need them for the job, taxes and our books. Ask us and we'll delete what we don't have to keep.</p>
+  <p>We keep customer and job records as long as we need them for the job, taxes and our books. Ask us and we'll delete anything we don't have to keep.</p>
   <h2>Your choices</h2>
   <p>Email us to see, fix or delete your information, or to stop emails. To stop being counted on our site, clear your browser's site data for kcjunkhaulers.com.</p>
   <h2>Kids</h2>

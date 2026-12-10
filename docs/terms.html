@@ -16,7 +16,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
 <link rel="stylesheet" href="css/site.css?v=26">
+<link rel="stylesheet" href="css/local.css?v=1">
 <style>
+  .skip-link{position:absolute;left:-9999px;top:8px;z-index:1000;background:#1F3324;color:#F6F1E7;padding:12px 16px;border-radius:8px;font:700 16px Inter,sans-serif}
+  .skip-link:focus{left:8px}
   .news{max-width:760px;margin:0 auto;padding:8px 22px 64px;line-height:1.7;font-size:18px;color:#2B3A2F}
   .news .kicker{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#A04714;margin:0}
   .news h1{font-family:Fraunces,Georgia,serif;font-size:clamp(32px,6.5vw,46px);line-height:1.1;color:#1F3324;margin:8px 0 14px}
@@ -30,30 +33,48 @@
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header dark-header">
   <a href="index.html"><img src="img/logo-kc-junk-haulers-wide-cream.png" alt="KC Junk Haulers logo" width="161" height="80"></a>
   <span class="hero-chip">Veteran owned · Kansas City</span>
 </header>
 
-<main class="news">
+<main class="news" id="main" tabindex="-1">
   <p class="kicker">KC Junk Haulers</p>
   <h1>Terms</h1>
   <p class="sub">Last updated December 10, 2026</p>
-  <p>These terms cover kcjunkhaulers.com and junk removal by KC Junk Haulers LLC ("we") in the Kansas City area. Questions: <a href="mailto:hello@kcjunkhaulers.com">hello@kcjunkhaulers.com</a>.</p>
+  <p>These terms cover kcjunkhaulers.com and junk removal by KC Junk Haulers LLC ("we"). Questions: <a href="mailto:hello@kcjunkhaulers.com">hello@kcjunkhaulers.com</a>.</p>
+  <h2>Where we work</h2>
+  <p>We serve the greater Kansas City metro, 7 days a week, 7 AM to 7 PM. That includes Kansas City MO, Kansas City KS and Johnson County. Trip fee: free within 20 miles of downtown KC, $25 for 20 to 30 miles, $50 for 30 to 40 miles. Jobs over 40 miles are priced by us.</p>
   <h2>Quotes and prices</h2>
-  <p>Online quotes come from our price list and what you tell us. We confirm the final price on site before we start, and nothing is hauled until you approve it. If there's more or less than described, the price changes to match our price list. Some items (hot tubs, pianos, demolition, heavy material like dirt or concrete, and hoarding or other hazardous conditions) are priced on site. Trip fees apply 20 to 40 miles out, and jobs over 40 miles are priced by us. The minimum charge is our single-item price.</p>
+  <p>Online quotes come from our price list and what you tell us. We confirm the final price on site before we start, and nothing is hauled until you approve it. If there's more or less than described, the price changes to match our price list.</p>
+  <table class="price-table">
+    <tr><td>Single item</td><td>$150</td></tr>
+    <tr><td>1 pickup bed (1/4 trailer)</td><td>$225</td></tr>
+    <tr><td>2 pickup beds (1/2 trailer)</td><td>$350</td></tr>
+    <tr><td>3 pickup beds (3/4 trailer)</td><td>$500</td></tr>
+    <tr><td>Full trailer (4 pickup beds)</td><td>$650</td></tr>
+    <tr><td>One mattress or box spring on its own</td><td>$99</td></tr>
+    <tr><td>Mattress and box spring set on its own</td><td>$129</td></tr>
+    <tr><td>Each extra mattress or box spring, or one added to a load</td><td>+$50 each</td></tr>
+    <tr><td>Fridge, freezer or AC (Freon removal)</td><td>+$50 each</td></tr>
+    <tr><td>Electronics or tires</td><td>+$25 each</td></tr>
+    <tr><td>Stairs</td><td>+$25 per flight</td></tr>
+    <tr><td>Long carry (items more than 50 feet from the truck)</td><td>+$40</td></tr>
+  </table>
+  <p>Some jobs are priced on site: heavy material like dirt or concrete (+$150 per load), hoarding or other hazardous conditions (+30%), hot tubs (from $450), pianos (from $350) and demolition (priced per job). The minimum charge is our single-item price ($150). The one exception is a pickup of only mattresses and box springs, priced above.</p>
   <h2>Booking</h2>
   <p>"Request This Pickup" asks for a time. Your pickup is booked once we confirm the day and time with you.</p>
   <h2>Cancellations and changes</h2>
   <p>You can reschedule or cancel for free with at least 24 hours' notice. Cancellations with less than 24 hours' notice are $50. If we need to move your pickup, we'll tell you as soon as we can.</p>
   <h2>Payment</h2>
-  <p>Payment is due when the job is done. We send an invoice by email, and you can pay by card through it or by check or cash.</p>
+  <p>Payment is due when the job is done. We send an invoice by email, and you can pay by card through it or by check or cash. Not home? Pay ahead and we'll haul it away.</p>
   <h2>What we don't take</h2>
   <p>We don't take paint, chemicals, propane, asbestos, needles or biohazards. Tell us about anything unusual before we arrive. You confirm that you own the items or have the right to have them removed.</p>
+  <h2>Once we haul it, it's ours</h2>
+  <p>We donate, recycle or resell anything still usable so less ends up in the landfill. The rest goes to licensed local facilities. Please pull out anything you want to keep before we load. We set aside anything you tell us to keep, but once an item is in the trailer we can't promise to get it back.</p>
   <h2>Access and care</h2>
-  <p>Please make sure we can safely reach the items. We take care in your home and set aside anything you tell us to keep. If anything is damaged, tell us right away.</p>
-  <h2>Where items go</h2>
-  <p>We donate or recycle what we can. The rest goes to licensed local facilities.</p>
+  <p>Please make sure we can safely reach the items. We take care in your home. If anything is damaged, tell us right away.</p>
   <h2>This website</h2>
   <p>Prices, photos and text on this site can change. Some pictures on the site are illustrations, not photos from real jobs. Kansas and Missouri law applies.</p>
 </main>
