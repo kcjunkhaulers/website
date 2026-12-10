@@ -372,19 +372,20 @@ function quoteLines_(d) {
   const ADD = { mat: ['Mattress', P.addons.mat], bs: ['Box spring', P.addons.mat], fr: ['Freon item', P.addons.fr], tv: ['Electronics/tire', P.addons.tv], st: ['Stairs (per flight)', P.addons.st] };
   const out = [];
   const tier = Number(d.bigTier || 0);
-  if (tier > 0) {
-    const TIER = [0, P.loads.q, P.loads.h, P.loads.t];
-    const price = Math.floor(tier / 4) * P.loads.f + TIER[tier % 4];
-    out.push({ name: (tier / 4) + ' trailers', qty: 1, price: price });
-  } else if (LOADS[d.load]) {
-    out.push({ name: LOADS[d.load][0], qty: 1, price: LOADS[d.load][1] });
-  }
   const a = d.addons || {};
   const num = function (k) { const n = Math.floor(Number(a[k] || 0)); return n > 0 ? Math.min(n, 20) : 0; };
   // Mattress-only job (12/10, same rule as the website): no load and no other items. One piece $99, a mattress +
   // box spring set $129, each extra piece the normal mattress add-on. Stairs and the trip fee still add.
+  // "Single item" + only mattresses/box springs counts too: the mattress is the single item (fix 12/10).
   const MO = P.mattressOnly || { one: 99, set: 129 }, m = num('mat'), bs = num('bs');
-  const onlyMat = tier <= 0 && !LOADS[d.load] && m + bs > 0 && ['fr', 'tv', 'big', 'dirt'].every(function (k) { return !num(k); });
+  const onlyMat = tier <= 0 && (!LOADS[d.load] || d.load === 's') && m + bs > 0 && ['fr', 'tv', 'big', 'dirt'].every(function (k) { return !num(k); });
+  if (tier > 0) {
+    const TIER = [0, P.loads.q, P.loads.h, P.loads.t];
+    const price = Math.floor(tier / 4) * P.loads.f + TIER[tier % 4];
+    out.push({ name: (tier / 4) + ' trailers', qty: 1, price: price });
+  } else if (LOADS[d.load] && !onlyMat) {
+    out.push({ name: LOADS[d.load][0], qty: 1, price: LOADS[d.load][1] });
+  }
   if (onlyMat) {
     const set = m > 0 && bs > 0, rest = m + bs - (set ? 2 : 1);
     out.push({ name: set ? 'Mattress + box spring pickup' : 'Mattress pickup', qty: 1, price: set ? MO.set : MO.one });

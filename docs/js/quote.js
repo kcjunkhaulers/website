@@ -260,14 +260,18 @@
     });
     // Mattress-only job (12/10): no load and no other items, only mattresses/box springs (stairs still add).
     // One piece $99, a mattress + box spring set $129, each extra piece +$50 (prices.js mattressOnly + addons.mat).
+    // Also when Step 1 says "Single item" and the only items are mattresses/box springs: the mattress IS the single
+    // item, so it gets the mattress price, not $150 + $50 (fix 12/10).
     var m = q.mat || 0, bs = q.bs || 0;
-    var onlyMat = !big && !chosen && (m + bs) > 0 && EXTRAS.every(function (a) { return a.id === 'mat' || a.id === 'bs' || a.id === 'st' || !(q[a.id] > 0); });
+    var onlyMat = !big && (!chosen || chosen.id === 's') && (m + bs) > 0 && EXTRAS.every(function (a) { return a.id === 'mat' || a.id === 'bs' || a.id === 'st' || !(q[a.id] > 0); });
     if (onlyMat) {
       var set = m > 0 && bs > 0, rest = m + bs - (set ? 2 : 1);
-      total += (set ? MO.set : MO.one) + rest * P.addons.mat - (m + bs) * P.addons.mat;
+      total += (set ? MO.set : MO.one) + rest * P.addons.mat - (m + bs) * P.addons.mat - (chosen ? chosen.price : 0);
       lines = lines.filter(function (l) { return !/^(Mattress or sleeper sofa|Box spring) ×/.test(l.label); });
-      lines.splice(1, 0, { label: set ? 'Mattress + box spring pickup' : 'Mattress pickup', amt: money(set ? MO.set : MO.one) });
-      if (rest) lines.splice(2, 0, { label: 'Extra mattress or box spring × ' + rest, amt: money(rest * P.addons.mat) });
+      if (chosen) lines.shift(); // drop the "1 item $150" line: the mattress line replaces it
+      var at = chosen ? 0 : 1;
+      lines.splice(at, 0, { label: set ? 'Mattress + box spring pickup' : 'Mattress pickup', amt: money(set ? MO.set : MO.one) });
+      if (rest) lines.splice(at + 1, 0, { label: 'Extra mattress or box spring × ' + rest, amt: money(rest * P.addons.mat) });
     }
     // Something picked in Step 2 only: drop the "pick Step 1" placeholder line.
     if (!big && !chosen && (total > 0 || asked)) lines.shift();
