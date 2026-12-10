@@ -38,3 +38,6 @@
 .signout{background:none;border:0;font:inherit;color:#5B6157;text-decoration:underline;cursor:pointer;align-self:flex-start;min-height:44px}
 
 .crew-id{margin:-8px 0 4px;font-size:14px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#A04714}
+/* 12/9: Claim + Can't Make It side by side; drop button on My Jobs */
+.job-btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.btn-ghost{background:transparent;color:#1F3324;border:1px solid #B9B4A8;box-shadow:none}

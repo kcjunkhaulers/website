@@ -20,6 +20,32 @@ const JOBBER_VERSION = '2025-04-16';
 const SHEET_NAME = 'KCJH Website leads';
 const LOGO = SITE + '/img/logo-kc-junk-haulers.png';
 
+/* ================= mail safety + test identities (12/9) =================
+ * Every email goes through send_(). Test identities are Matthew's own Gmail plus-addresses
+ * (mhatfield.dnp+anything@gmail.com). When a request involves a test identity (or Script Property
+ * TEST_MODE = 1), the admin copy goes to mhatfield.dnp+admin@gmail.com instead of hello@, every
+ * recipient that is not a test address is dropped (so crew blasts can never reach the real roster),
+ * subjects start with [TEST] and Jobber names start with "TEST E2E 2026-12-09". */
+const TEST_RE = /^mhatfield\.dnp\+[a-z0-9._-]+@gmail\.com$/i;
+const TEST_ADMIN = 'mhatfield.dnp+admin@gmail.com';
+const TEST_TAG = 'TEST E2E 2026-12-09';
+let TEST_CTX = false;
+function isTestAddr_(e) { return TEST_RE.test(String(e || '').trim()); }
+function testOn_() { return TEST_CTX || prop_('TEST_MODE') === '1'; }
+function admin_() { return testOn_() ? TEST_ADMIN : NOTIFY_TO; }
+function send_(o) {
+  if (testOn_()) {
+    const keep = function (v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(String)
+      .map(function (x) { return x.toLowerCase() === NOTIFY_TO ? TEST_ADMIN : x; }).filter(isTestAddr_).join(','); };
+    o.to = keep(o.to); if (o.cc) o.cc = keep(o.cc); if (o.bcc) o.bcc = keep(o.bcc);
+    if (!o.to && !o.bcc && !o.cc) return false;
+    if (!o.to) o.to = TEST_ADMIN;
+    if (String(o.subject).indexOf('[TEST]') !== 0) o.subject = '[TEST] ' + o.subject;
+  }
+  MailApp.sendEmail(o);
+  return true;
+}
+
 /* ================= web app ================= */
 
 function doGet(e) {
@@ -50,6 +76,7 @@ function doPost(e) {
   d = clean_(d);
   if (d.website) return json_({ ok: true }); // honeypot: bots only
   if (d.type === 'visit') { logVisit_(d); return json_({ ok: true }); } // traffic counter (visit.js), no lock needed
+  TEST_CTX = isTestAddr_(d.email);
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     if (d.type === 'lead') return json_(handleLead_(d));
@@ -65,6 +92,10 @@ function doPost(e) {
 /* ================= handlers ================= */
 
 function handleLead_(d) {
+  if (!d.email || !String(d.name || '').trim()) return { ok: false, error: 'missing' }; // the page checks too; this stops bad posts reaching Jobber
+  // Double tap / resubmit within 15 minutes: same person, same answer, no second Jobber request or email.
+  const recent = d.email ? rows_(sheet_().leads).filter(function (r) { return String(r[3]).toLowerCase() === String(d.email).toLowerCase() && Date.now() - new Date(r[1]).getTime() < 15 * 60 * 1000; }).pop() : null;
+  if (recent) return { ok: true, code: String(recent[0]), repeat: true };
   const code = newCode_();
   const rec = { code: code, name: d.name, email: d.email, zip: d.zip, src: d.src || '' };
   let jobber = null;
@@ -86,6 +117,10 @@ function handleQuote_(d, photos) {
   photos = photos || [];
   const lead = d.code ? findLead_(d.code) : null;
   const who = mergeWho_(d, lead);
+  if (!who.email) return { ok: false, error: 'missing' };
+  if (isTestAddr_(who.email)) TEST_CTX = true;
+  if (lead && lead.status === 'quote' && lead.quotedAt && Date.now() - new Date(lead.quotedAt).getTime() < 15 * 60 * 1000 &&
+      lead.quoteJson && JSON.parse(lead.quoteJson).total === (d.total || '')) return { ok: true, repeat: true }; // double tap on Send
   d.src = d.src || (lead && lead.src) || '';
   d.photoCount = photos.length;
   let jobber = null, approveUrl = '', quoteUrl = '';
@@ -115,6 +150,7 @@ function handleOnsite_(d, photos) {
   photos = photos || [];
   const lead = d.code ? findLead_(d.code) : null;
   const who = mergeWho_(d, lead);
+  if (isTestAddr_(who.email)) TEST_CTX = true;
   d.src = d.src || (lead && lead.src) || '';
   d.photoCount = photos.length;
   let jobber = null;
@@ -143,6 +179,7 @@ function handleOnsite_(d, photos) {
 function handleAccept_(d) {
   const lead = findLead_(d.code);
   if (!lead || !lead.quoteId) return { ok: false, error: 'not found' };
+  if (isTestAddr_(lead.email)) TEST_CTX = true;
   if (lead.status === 'accepted') return { ok: true, already: true };
   let jobber = null, jobNum = '', jobUrl = '';
   try {
@@ -161,7 +198,7 @@ function handleAccept_(d) {
   if (lead.email) {
     const body = '<p>Your pickup request is in. Next, we\'ll text or call you to pick your pickup day and time' + (d.window ? ' (you said <strong>' + esc_(d.window) + '</strong> works best)' : '') + '.</p>' +
       linesTable_(qd) + '<p>Questions? Just reply to this email.</p><p>Thank you,<br>Matthew & Andrew<br>KC Junk Haulers</p>';
-    MailApp.sendEmail({ to: lead.email, subject: 'Pickup requested: let\'s set your time', htmlBody: shell_('Thanks, ' + esc_(firstName_(lead.name)) + '!', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
+    send_({ to: lead.email, subject: 'Pickup requested: let\'s set your time', htmlBody: shell_('Thanks, ' + esc_(firstName_(lead.name)) + '!', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
   }
   return { ok: true };
 }
@@ -176,7 +213,7 @@ function sendQuoteReminders() {
     const qd = quoteJson ? JSON.parse(quoteJson) : {};
     const body = '<p>Just checking in on your junk removal quote. It\'s still good, and we have openings this week.</p>' + linesTable_(qd) +
       button_(SITE + '/accept.html#r=' + code, 'Request This Pickup') + '<p>Questions or changes? Just reply to this email.</p><p>Thank you,<br>Matthew & Andrew<br>KC Junk Haulers</p>';
-    MailApp.sendEmail({ to: email, subject: 'Your KC Junk Haulers quote is ready when you are', htmlBody: shell_('Hi ' + esc_(firstName_(name)) + ', still need a hand?', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
+    send_({ to: email, subject: 'Your KC Junk Haulers quote is ready when you are', htmlBody: shell_('Hi ' + esc_(firstName_(name)) + ', still need a hand?', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
     sh.getRange(i + 1, 13).setValue(new Date());
   }
 }
@@ -189,7 +226,12 @@ function installReminderTrigger() {
 
 function jobberReady_() { return !!prop_('JOBBER_REFRESH_TOKEN'); }
 
-function titleCase_(n) { return String(n || '').trim().split(/\s+/).map(function (x) { return x ? x.charAt(0).toUpperCase() + x.slice(1).toLowerCase() : x; }).join(' '); }
+function nameWord_(x) {
+  if (!x) return x;
+  if (x !== x.toLowerCase() && x !== x.toUpperCase()) return x.charAt(0).toUpperCase() + x.slice(1); // mixed case: they typed it on purpose
+  return x.toLowerCase().replace(/(^|['\-])([a-z\u00e0-\u00ff])/g, function (m, a, b) { return a + b.toUpperCase(); });
+}
+function titleCase_(n) { return String(n || '').trim().split(/\s+/).map(nameWord_).join(' '); }
 function findClient_(email, name) {
   if (!email) return '';
   const want = String(email).toLowerCase().trim();
@@ -206,7 +248,7 @@ function findClient_(email, name) {
 function createClient_(w, phone) {
   const existing = findClient_(w.email, w.name);
   if (existing) { if (phone) addPhone_(existing, phone); return existing; }
-  const parts = titleCase_(w.name).split(/\s+/);
+  const parts = testOn_() ? [TEST_TAG, titleCase_(String(w.name).replace(/^TEST\s*(E2E\s*2026-12-09)?\s*/i, '')) || 'Client'] : titleCase_(w.name).split(/\s+/);
   const input = { firstName: parts[0] || 'Website', lastName: parts.slice(1).join(' ') || 'Customer',
     emails: w.email ? [{ description: 'MAIN', primary: true, address: w.email }] : [],
     billingAddress: { postalCode: w.zip || '' } };
@@ -288,7 +330,10 @@ function createQuote_(clientId, propertyId, requestId, d, who) {
     message: 'Includes loading, hauling and disposal. Final price confirmed on site.' };
   attrs.mandatoryPaymentMethodOnFile = false;
   if (requestId) attrs.requestId = requestId;
-  if (d.military) attrs.discount = { rate: 10, type: 'PERCENT' };
+  if (d.military) { // same math as the website: 10% of load + add-ons (never the trip fee), rounded to the dollar
+    const base = items.filter(function (li) { return !/^Trip fee/.test(li.name); }).reduce(function (a, li) { return a + li.unitPrice * li.quantity; }, 0);
+    const off = Math.round(base * 0.1); if (off > 0) attrs.discount = { rate: off, type: 'UNIT' };
+  }
   const t = transitionValue_();
   if (t) attrs.transitionQuoteTo = t;
   let r;
@@ -434,7 +479,7 @@ function emailCustomerLink_(d, code) {
     button_(url, 'Open my quote') +
     '<p style="font-size:14px;color:#5B6157">Rather we take a look first? Open the link and choose a free on-site estimate.</p>' +
     '<p>Thank you,<br>Matthew & Andrew<br>KC Junk Haulers</p>');
-  MailApp.sendEmail({ to: d.email, subject: 'Your KC Junk Haulers quote link', htmlBody: html, name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
+  send_({ to: d.email, subject: 'Your KC Junk Haulers quote link', htmlBody: html, name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
 }
 
 function emailCustomerQuote_(w, d, approveUrl) {
@@ -445,7 +490,7 @@ function emailCustomerQuote_(w, d, approveUrl) {
     (approveUrl ? button_(approveUrl, 'Request This Pickup') + '<p style="font-size:14px;color:#5B6157">Tap to request your pickup, then we\'ll text or call you to pick a day and time.</p>'
                 : '<p>We\'ll reach out shortly to confirm and schedule your pickup.</p>') +
     '<p>Questions? Just reply to this email.</p><p>Thank you,<br>Matthew & Andrew<br>KC Junk Haulers</p>';
-  MailApp.sendEmail({ to: w.email, subject: 'Your KC Junk Haulers quote' + (d.total ? ': ' + d.total : ''), htmlBody: shell_('Thanks, ' + esc_(first) + '!', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
+  send_({ to: w.email, subject: 'Your KC Junk Haulers quote' + (d.total ? ': ' + d.total : ''), htmlBody: shell_('Thanks, ' + esc_(first) + '!', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
 }
 
 function emailCustomerOnsite_(w, d) {
@@ -455,7 +500,7 @@ function emailCustomerOnsite_(w, d) {
     (d.days ? '<p>You said these times work best: <strong>' + esc_(d.days) + '</strong></p>' : '') +
     (d.lines && d.lines.length ? '<p style="margin-bottom:6px">Your online estimate, for reference:</p>' + linesTable_(d) : '') +
     '<p>Questions? Just reply to this email.</p><p>Thank you,<br>Matthew & Andrew<br>KC Junk Haulers</p>';
-  MailApp.sendEmail({ to: w.email, subject: 'Your free on-site estimate: we\'ll be in touch', htmlBody: shell_('You\'re on the list, ' + esc_(first) + '!', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
+  send_({ to: w.email, subject: 'Your free on-site estimate: we\'ll be in touch', htmlBody: shell_('You\'re on the list, ' + esc_(first) + '!', body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
 }
 
 function jobberUrl_(encodedId, kind) {
@@ -502,7 +547,7 @@ function notifyTeam_(d, label, jobber, links, photos) {
       btn(d.email ? 'mailto:' + d.email : '', 'Email customer') + btn(mapUrl, 'Map') + '</td></tr>' +
     '<tr><td style="padding:0 20px 16px;font:12px Arial;color:#8A8A80">Reply to this email to answer the customer directly.</td></tr>' +
     '</table></div>';
-  MailApp.sendEmail({ to: NOTIFY_TO, subject: label + ': ' + (d.name || 'no name') + (d.total ? ' · ' + d.total : '') + (failed ? ' · ADD TO JOBBER BY HAND' : ''),
+  send_({ to: admin_(), subject: label + ': ' + (d.name || 'no name') + (d.total ? ' · ' + d.total : '') + (failed ? ' · ADD TO JOBBER BY HAND' : ''),
     htmlBody: html, replyTo: d.email || NOTIFY_TO, name: 'KC Junk Haulers Website', attachments: photos });
 }
 
@@ -570,7 +615,7 @@ function newCode_() {
   for (let i = 0; i < 8; i++) s += chars.charAt(Math.floor(Math.random() * chars.length));
   return s;
 }
-function firstName_(n) { const f = String(n || '').trim().split(/\s+/)[0]; return f ? f.charAt(0).toUpperCase() + f.slice(1).toLowerCase() : 'there'; }
+function firstName_(n) { const f = String(n || '').trim().split(/\s+/)[0]; return f ? nameWord_(f) : 'there'; }
 function clean_(d) {
   const out = {};
   Object.keys(d).slice(0, 40).forEach(function (k) { const v = d[k]; out[String(k).slice(0, 40)] = typeof v === 'string' ? v.slice(0, 2000) : v; });
@@ -630,7 +675,7 @@ function testAcceptFlow() {
  * Customer names and addresses are NEVER stored here: crew only get the meet point.
  */
 const CREW_COLS = ['Email', 'Name', 'Phone', 'Status', 'Applied', 'Screening', 'Login token', 'Login expires', 'Session token', 'Session expires', 'KCJH ID', 'Welcomed'];
-const JOB_COLS = ['Job ID', 'Date', 'Start', 'Area', 'Pay', 'Meet point', 'Notes for crew', 'Crew needed', 'Status', 'Claimed by', 'Claimed at', 'Alerted at', 'Calendar event', 'Jobber visit'];
+const JOB_COLS = ['Job ID', 'Date', 'Start', 'Area', 'Pay', 'Meet point', 'Notes for crew', 'Crew needed', 'Status', 'Claimed by', 'Claimed at', 'Alerted at', 'Calendar event', 'Jobber visit', 'Declined by'];
 
 function crewSheets_() {
   const ss = sheet_().ss;
@@ -645,6 +690,7 @@ function crewBySession_(t) {
   if (!t || String(t).length < 24) return null;
   const r = rows_(crewSheets_().crew).filter(function (x) { return x[8] && x[8] === t; }).pop();
   if (!r || !(new Date(r[9]) > new Date()) || !/approved|active/i.test(r[3])) return null;
+  if (isTestAddr_(r[0])) TEST_CTX = true;
   return r;
 }
 function portal_() { return SITE + '/crew-portal.html'; }
@@ -657,32 +703,57 @@ function crew_(d) {
   if (d.type === 'crew_session') return crewSession_(d);
   if (d.type === 'crew_data') return crewData_(d);
   if (d.type === 'crew_claim') return crewClaim_(d);
+  if (d.type === 'crew_decline') return crewDecline_(d);
   return { ok: false };
 }
 
+/* Must-haves for every crew spot. Pass all 4 = screened in; miss any = kind "not a fit right now" email.
+ * Script Property CREW_AUTO_APPROVE = 1 approves passing applicants automatically (welcome + sign-in link on the next crewTick);
+ * otherwise they wait as "screened" until Matthew sets Status to approved. */
+const MUST_HAVES = [['adult', '18 or older'], ['license', 'a valid driver\'s license'], ['lift', 'able to lift 50+ lb'], ['ride', 'your own ride to the meet point']];
+function screen_(d) { const miss = MUST_HAVES.filter(function (m) { return d[m[0]] !== 'yes'; }); return { pass: !miss.length, miss: miss }; }
 function crewApply_(d) {
+  d.email = String(d.email || '').toLowerCase().trim();
   if (!d.email || !d.name || !d.phone) return { ok: false, error: 'missing' };
+  if (isTestAddr_(d.email)) TEST_CTX = true;
   const sh = crewSheets_().crew;
   const answers = {
     adult: d.adult, license: d.license, lift: d.lift, ride: d.ride, days: d.days, times: d.times,
     experience: d.experience, reference: d.reference, heard: d.heard, why: d.why
   };
+  const sc = screen_(d);
+  const status = sc.pass ? (prop_('CREW_AUTO_APPROVE') === '1' ? 'approved' : 'screened') : 'not a fit';
   const existing = findCrew_(d.email);
-  if (existing) {
+  if (existing && /active|inactive/i.test(String(existing[3]))) { // already on the crew: just keep their answers
     sh.getRange(existing.row, 6).setValue(JSON.stringify(answers));
-  } else {
-    sh.appendRow([String(d.email).toLowerCase().trim(), titleCase_(d.name), d.phone, 'applied', new Date(), JSON.stringify(answers), '', '', '', '', '', '']);
+    return { ok: true, status: String(existing[3]) };
   }
+  if (existing) { sh.getRange(existing.row, 4).setValue(status); sh.getRange(existing.row, 6).setValue(JSON.stringify(answers)); }
+  else sh.appendRow([d.email, titleCase_(d.name), d.phone, status, new Date(), JSON.stringify(answers), '', '', '', '', '', '']);
   const yes = function (v) { return v === 'yes' ? 'Yes' : (v === 'no' ? 'NO' : '-'); };
-  const body = '<p><strong>' + esc_(titleCase_(d.name)) + '</strong><br>' + esc_(d.email) + ' · ' + esc_(d.phone) + '</p>' +
+  const verdict = sc.pass ? (status === 'approved' ? 'Passed all 4 must-haves. Auto-approved: their sign-in link goes out within 10 minutes.' : 'Passed all 4 must-haves. To approve: Crew tab, set Status to approved.')
+    : 'Did not meet: ' + sc.miss.map(function (m) { return m[1]; }).join(', ') + '. They got a kind "not a fit right now" email.';
+  const body = '<p style="padding:10px 12px;border-radius:8px;background:' + (sc.pass ? '#E3ECDD' : '#FDE2E2') + '"><strong>' + esc_(verdict) + '</strong></p>' +
+    '<p><strong>' + esc_(titleCase_(d.name)) + '</strong><br>' + esc_(d.email) + ' · ' + esc_(d.phone) + '</p>' +
     '<p>18 or older: ' + yes(d.adult) + '<br>Valid driver\'s license: ' + yes(d.license) + '<br>Can lift 50+ lb: ' + yes(d.lift) +
     '<br>Own ride to the meet point: ' + yes(d.ride) + '<br>Days: ' + esc_(d.days || '-') + '<br>Times: ' + esc_(d.times || '-') + '</p>' +
-    '<p>Experience: ' + esc_(d.experience || '-') + '<br>Reference: ' + esc_(d.reference || '-') + '<br>Heard about us: ' + esc_(d.heard || '-') + '<br>Why: ' + esc_(d.why || '-') + '</p>' +
-    '<p><strong>To approve:</strong> open the "KCJH Website leads" sheet → Crew tab → set their Status to <strong>approved</strong>. They get their sign-in link within 10 minutes.</p>';
-  MailApp.sendEmail({ to: NOTIFY_TO, subject: 'CREW APPLICATION: ' + titleCase_(d.name), htmlBody: shell_('New crew application', body), name: 'KCJH Website' });
-  MailApp.sendEmail({ to: d.email, subject: 'Thanks for applying to KC Junk Haulers', name: 'KC Junk Haulers', replyTo: NOTIFY_TO,
-    htmlBody: shell_('Thanks, ' + esc_(firstName_(d.name)) + '!', '<p>We got your application to join the crew. We\'ll review it and reach out soon.</p><p>If you\'re approved, you\'ll get an email with your sign-in link to the crew page, where you finish onboarding and see open jobs.</p><p>Matthew &amp; Andrew<br>KC Junk Haulers</p>') });
-  return { ok: true };
+    '<p>Experience: ' + esc_(d.experience || '-') + '<br>Reference: ' + esc_(d.reference || '-') + '<br>Heard about us: ' + esc_(d.heard || '-') + '<br>Why: ' + esc_(d.why || '-') + '</p>';
+  send_({ to: admin_(), subject: 'CREW APPLICATION (' + (sc.pass ? 'passed' : 'not a fit') + '): ' + titleCase_(d.name), htmlBody: shell_('New crew application', body), name: 'KCJH Website' });
+  const first = esc_(firstName_(d.name));
+  if (sc.pass) {
+    send_({ to: d.email, subject: 'Thanks for applying to KC Junk Haulers', name: 'KC Junk Haulers', replyTo: NOTIFY_TO,
+      htmlBody: shell_('Thanks, ' + first + '!', '<p>We got your application to join the crew.</p>' +
+        (status === 'approved' ? '<p>Good news, you meet everything we need. Your sign-in link to the crew page is on its way in a separate email. That\'s where you finish onboarding and see open jobs.</p>'
+          : '<p>We\'ll look it over and get back to you soon. If you\'re approved, you\'ll get your sign-in link to the crew page by email.</p>') +
+        '<p>Matthew &amp; Andrew<br>KC Junk Haulers</p>') });
+  } else {
+    send_({ to: d.email, subject: 'Your KC Junk Haulers crew application', name: 'KC Junk Haulers', replyTo: NOTIFY_TO,
+      htmlBody: shell_('Thanks for applying, ' + first, '<p>We really appreciate you wanting to work with us.</p>' +
+        '<p>Every crew spot right now needs someone who is ' + esc_(sc.miss.map(function (m) { return m[1]; }).join(' and ')) + ', so we can\'t bring you on at the moment.</p>' +
+        '<p>If that changes, you\'re welcome to apply again anytime at <a href="' + SITE + '/crew.html" style="color:#A04714">kcjunkhaulers.com/crew</a>.</p>' +
+        '<p>Matthew &amp; Andrew<br>KC Junk Haulers</p>') });
+  }
+  return { ok: true, status: status };
 }
 
 function sendLoginLink_(r, welcome) {
@@ -692,8 +763,8 @@ function sendLoginLink_(r, welcome) {
   const url = portal_() + '#t=' + t;
   const title = welcome ? 'Welcome to the crew, ' + esc_(firstName_(r[1])) + '!' : 'Your crew sign-in link';
   const body = (welcome ? '<p>You\'re approved. Tap below to sign in to the crew page, finish onboarding and see open jobs.</p>' : '<p>Tap below to sign in to the crew page.</p>') +
-    button_(url, 'Open the Crew Page') + '<p style="font-size:14px;color:#5B6157">This link works once and expires in ' + (welcome ? '3 days' : '15 minutes') + '. You can always get a new one from the crew page.</p>';
-  MailApp.sendEmail({ to: r[0], subject: welcome ? 'You\'re on the KC Junk Haulers crew' : 'Your KCJH crew sign-in link', htmlBody: shell_(title, body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
+    button_(url, 'Open the Crew Page') + '<p style="font-size:14px;color:#5B6157">This link works once and expires in ' + (welcome ? '3 days' : '15 minutes') + '. You can always get a new one from the crew page.</p>' + (welcome ? '<p>Glad to have you,<br>Matthew &amp; Andrew<br>KC Junk Haulers</p>' : '<p>Matthew &amp; Andrew<br>KC Junk Haulers</p>');
+  send_({ to: r[0], subject: welcome ? 'You\'re on the KC Junk Haulers crew' : 'Your KCJH crew sign-in link', htmlBody: shell_(title, body), name: 'KC Junk Haulers', replyTo: NOTIFY_TO });
 }
 function crewLogin_(d) {
   const r = findCrew_(d.email);
@@ -705,8 +776,8 @@ function crewSession_(d) {
   if (t.length < 24) return { ok: false };
   const r = rows_(crewSheets_().crew).filter(function (x) { return x[6] && x[6] === t; }).pop();
   if (!r || !(new Date(r[7]) > new Date()) || !/approved|active/i.test(r[3])) return { ok: false };
-  const s = rand_(40);
-  // keep the link valid until it expires (pages can load twice), just refresh the session
+  // Reuse a live session so signing in on a second device doesn't sign the first one out; always push expiry out 30 days.
+  const s = r[8] && String(r[8]).length >= 24 && new Date(r[9]) > new Date() ? String(r[8]) : rand_(40);
   crewSheets_().crew.getRange(r.row, 9, 1, 2).setValues([[s, new Date(Date.now() + 30 * 24 * 3600 * 1000)]]);
   return { ok: true, session: s, first: firstName_(r[1]) };
 }
@@ -724,7 +795,7 @@ function crewData_(d) {
   return {
     ok: true, first: firstName_(me[1]), kcjhId: String(me[10] || ''),
     onboarding: prop_('CREW_ONBOARD_URL'), timesheet: timesheetUrl_(String(me[10] || '')),
-    open: jobs.filter(function (j) { return /open/i.test(j[8]) && claimed(j).indexOf(email) < 0; }).map(function (j) { return jobView_(j, false); }),
+    open: jobs.filter(function (j) { return /open/i.test(j[8]) && claimed(j).indexOf(email) < 0 && String(j[14] || '').toLowerCase().indexOf(email) < 0; }).map(function (j) { return jobView_(j, false); }),
     mine: jobs.filter(function (j) { return claimed(j).indexOf(email) >= 0 && !/cancel/i.test(j[8]); }).map(function (j) { return jobView_(j, true); })
   };
 }
@@ -750,11 +821,49 @@ function crewClaim_(d) {
       else { const e2 = cal.createEvent(title, start, new Date(start.getTime() + 3 * 3600 * 1000), { description: 'Crew: ' + list.join(', ') + '\nMeet: ' + v.meet }); sh.getRange(j.row, 13).setValue(e2.getId()); }
     }
   } catch (err) {}
-  MailApp.sendEmail({ to: NOTIFY_TO, subject: 'JOB CLAIMED: ' + v.date + ' ' + v.start + ' ' + v.area + ' by ' + titleCase_(me[1]), name: 'KCJH Crew',
+  send_({ to: admin_(), subject: 'JOB CLAIMED: ' + v.date + ' ' + v.start + ' ' + v.area + ' by ' + titleCase_(me[1]), name: 'KCJH Crew',
     htmlBody: shell_('Job claimed', '<p><strong>' + esc_(titleCase_(me[1])) + '</strong> (' + esc_(me[2] || '') + ') is on ' + esc_(v.date + ' ' + v.start + ', ' + v.area) + '.</p><p>Crew so far: ' + esc_(list.join(', ')) + ' (' + list.length + ' of ' + need + ')</p>') });
-  MailApp.sendEmail({ to: email, subject: 'You\'re on: ' + v.date + ' ' + v.start + ', ' + v.area, name: 'KC Junk Haulers', replyTo: NOTIFY_TO,
-    htmlBody: shell_('You\'re on, ' + esc_(firstName_(me[1])) + '!', '<p><strong>' + esc_(v.date + ' at ' + v.start) + '</strong><br>Meet point: <strong>' + esc_(v.meet || 'we\'ll text you') + '</strong></p>' + (v.notes ? '<p>' + esc_(v.notes) + '</p>' : '') + '<p>Pay: ' + esc_(v.pay) + '. Log your hours on the crew page after the job.</p>' + button_(portal_(), 'Open the Crew Page')) });
+  send_({ to: email, subject: 'You\'re on: ' + v.date + ' ' + v.start + ', ' + v.area, name: 'KC Junk Haulers', replyTo: NOTIFY_TO,
+    htmlBody: shell_('You\'re on, ' + esc_(firstName_(me[1])) + '!', '<p><strong>' + esc_(v.date + ' at ' + v.start) + '</strong><br>Meet point: <strong>' + esc_(v.meet || 'we\'ll text you') + '</strong></p>' + (v.notes ? '<p>' + esc_(v.notes) + '</p>' : '') + '<p>Pay: ' + esc_(v.pay) + '. Log your hours on the crew page after the job.</p>' + button_(portal_(), 'Open the Crew Page') + '<p>Thanks,<br>Matthew &amp; Andrew</p>') });
+  if (list.length >= need) { // filled: let everyone else who got the alert know, so nobody shows up or keeps checking
+    const declined = String(j[14] || '').toLowerCase();
+    const others = rows_(crewSheets_().crew).filter(function (r) { return /^active$/i.test(String(r[3]).trim()) && r[0]; })
+      .map(function (r) { return String(r[0]).toLowerCase(); }).filter(function (e) { return list.indexOf(e) < 0 && declined.indexOf(e) < 0; });
+    if (others.length) send_({ to: admin_(), bcc: others.join(','), subject: 'Job filled: ' + v.date + ' ' + v.start + ', ' + v.area, name: 'KC Junk Haulers', replyTo: NOTIFY_TO,
+      htmlBody: shell_('That one\'s taken', '<p>The ' + esc_(v.date + ' ' + v.start + ', ' + v.area) + ' job is filled. Thanks for checking. We\'ll send the next one as soon as it\'s booked.</p>' + button_(portal_(), 'See Open Jobs')) });
+  }
   return { ok: true, job: v };
+}
+
+/* Crew can pass on a job. If everyone on the roster passes, Matthew gets one alert to find someone. */
+function crewDecline_(d) {
+  const me = crewBySession_(d.s); if (!me) return { ok: false, auth: false };
+  const email = String(me[0]).toLowerCase();
+  const sh = crewSheets_().jobs;
+  if (sh.getLastColumn() < 15) sh.getRange(1, 15).setValue('Declined by');
+  const j = rows_(sh).filter(function (x) { return String(x[0]) === String(d.id); }).pop();
+  if (!j) return { ok: false };
+  const list = String(j[14] || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(String);
+  if (list.indexOf(email) < 0) list.push(email);
+  sh.getRange(j.row, 15).setValue(list.join(', '));
+  const had = String(j[9] || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(String);
+  if (had.indexOf(email) >= 0) { // they claimed it and now can't go: reopen it for the crew and tell Matthew right away
+    const keep = had.filter(function (x) { return x !== email; });
+    sh.getRange(j.row, 9, 1, 2).setValues([['post', keep.join(', ')]]);
+    const v = jobView_(j, false);
+    send_({ to: admin_(), subject: 'CREW DROPPED: ' + titleCase_(me[1]) + ' can\'t make ' + v.date + ' ' + v.start + ', ' + v.area, name: 'KCJH Crew',
+      htmlBody: shell_('Crew dropped a job', '<p>' + esc_(titleCase_(me[1])) + ' (' + esc_(me[2] || '') + ') can\'t make ' + esc_(v.date + ' ' + v.start + ', ' + v.area) + '. It\'s reopened and goes back out to the crew within 10 minutes.</p>') });
+    return { ok: true, dropped: true };
+  }
+  const roster = rows_(crewSheets_().crew).filter(function (r) { return /^active$/i.test(String(r[3]).trim()) && r[0]; }).map(function (r) { return String(r[0]).toLowerCase(); });
+  const claimed = String(j[9] || '').toLowerCase();
+  const left = roster.filter(function (e) { return list.indexOf(e) < 0 && claimed.indexOf(e) < 0; });
+  if (/open/i.test(j[8]) && !left.length) {
+    const v = jobView_(j, false);
+    send_({ to: admin_(), subject: 'NOBODY CAN TAKE: ' + v.date + ' ' + v.start + ', ' + v.area, name: 'KCJH Crew',
+      htmlBody: shell_('Every crew member passed', '<p>' + esc_(v.date + ' ' + v.start + ', ' + v.area) + ' still needs crew. Everyone on the roster said they can\'t make it.</p>') });
+  }
+  return { ok: true };
 }
 function crewCalendar_() {
   const id = prop_('CREW_CAL_ID');
@@ -770,7 +879,8 @@ function crewTick() {
   const s = crewSheets_();
   rows_(s.crew).forEach(function (r) {
     if (/^approved$/i.test(String(r[3]).trim()) && !r[11]) {
-      sendLoginLink_(r, true);
+      TEST_CTX = isTestAddr_(r[0]);
+      sendLoginLink_(r, true); TEST_CTX = false;
       s.crew.getRange(r.row, 4).setValue('active'); s.crew.getRange(r.row, 12).setValue(new Date());
     }
   });
@@ -779,10 +889,14 @@ function crewTick() {
     if (!/^post$/i.test(String(j[8]).trim())) return;
     if (!j[0]) { j[0] = 'J' + Utilities.formatDate(new Date(), 'America/Chicago', 'MMdd') + rand_(3).toUpperCase(); s.jobs.getRange(j.row, 1).setValue(j[0]); }
     const v = jobView_(j, false);
+    TEST_CTX = String(j[6] || '').indexOf(TEST_TAG) >= 0; // a test job: only test crew (plus-addresses) can receive it
     const line = v.date + ' ' + v.start + ', ' + v.area + ', ' + v.pay;
-    if (roster.length) MailApp.sendEmail({ to: NOTIFY_TO, bcc: roster.join(','), subject: 'New junk job: ' + line + '. Claim it', name: 'KC Junk Haulers',
+    const passed = String(j[14] || '').toLowerCase(), already = String(j[9] || '').toLowerCase();
+    const to = roster.filter(function (e) { return passed.indexOf(e.toLowerCase()) < 0 && already.indexOf(e.toLowerCase()) < 0; });
+    if (to.length) send_({ to: admin_(), bcc: to.join(','), subject: 'New junk job: ' + line + '. Claim it', name: 'KC Junk Haulers',
       htmlBody: shell_('New job open', '<p><strong>' + esc_(line) + '</strong></p><p>First to claim it gets it. You\'ll see the meet point once you\'re confirmed.</p>' + button_(portal_(), 'Claim This Job')) });
     s.jobs.getRange(j.row, 9).setValue('open'); s.jobs.getRange(j.row, 12).setValue(new Date());
+    TEST_CTX = false;
   });
 }
 function installCrewTrigger() {
@@ -799,23 +913,50 @@ function syncScheduledJobs_() {
   const sh = crewSheets_().jobs;
   if (sh.getLastColumn() < 14) sh.getRange(1, 14).setValue('Jobber visit');
   const have = {}; rows_(sh).forEach(function (r) { if (r[13]) have[String(r[13])] = r; });
-  const r = gql_('query{ jobs(first:40, sort:[{key:UPDATED_AT, direction:DESCENDING}]){ nodes{ id jobNumber jobStatus property{ address{ city } } visits(first:10){ nodes{ id startAt isComplete } } } } }', {});
+  const r = gql_('query{ jobs(first:40, sort:[{key:UPDATED_AT, direction:DESCENDING}]){ nodes{ id jobNumber jobStatus client{ emails{ address } } property{ address{ city } } visits(first:10){ nodes{ id startAt isComplete } } } } }', {});
   const now = new Date();
+  const crewOf = function (row) { return String(row[9] || '').split(',').map(function (x) { return x.trim(); }).filter(String); };
+  const tell = function (row, subject, title, html) { // claimed crew (and Matthew) hear about changes right away
+    const to = crewOf(row); TEST_CTX = String(row[6] || '').indexOf(TEST_TAG) >= 0;
+    send_({ to: admin_(), bcc: to.join(','), subject: subject, name: 'KC Junk Haulers', replyTo: NOTIFY_TO, htmlBody: shell_(title, html + '<p>Thanks,<br>Matthew &amp; Andrew</p>') });
+    TEST_CTX = false;
+  };
   (r.jobs.nodes || []).forEach(function (job) {
-    if (/archived|cancel/i.test(String(job.jobStatus || ''))) return;
-    ((job.visits && job.visits.nodes) || []).forEach(function (v) {
+    const visits = (job.visits && job.visits.nodes) || [];
+    const live = {}; visits.forEach(function (v) { if (v.startAt && !v.isComplete) live[String(v.id)] = v; });
+    const gone = /cancel/i.test(String(job.jobStatus || ''));
+    // Cancelled job, or a visit that was removed: cancel the crew post and tell whoever claimed it.
+    rows_(sh).forEach(function (row) {
+      if (!row[13] || String(row[0]).indexOf('J' + job.jobNumber + '-') !== 0 || /cancel|done/i.test(String(row[8]))) return;
+      if (!gone && live[String(row[13])]) return;
+      if (!gone && visits.some(function (v) { return String(v.id) === String(row[13]) && v.isComplete; })) { sh.getRange(row.row, 9).setValue('done'); return; }
+      sh.getRange(row.row, 9).setValue('cancelled');
+      const v = jobView_(row, false);
+      if (crewOf(row).length) tell(row, 'Job cancelled: ' + v.date + ' ' + v.start + ', ' + v.area, 'That job is cancelled',
+        '<p>The <strong>' + esc_(v.date + ' ' + v.start + ', ' + v.area) + '</strong> job was cancelled by the customer, so no need to go. Sorry for the change. We\'ll send the next one as soon as it\'s booked.</p>');
+    });
+    if (gone || /archived/i.test(String(job.jobStatus || ''))) return;
+    visits.forEach(function (v) {
       if (!v.startAt || v.isComplete) return;
       const start = new Date(v.startAt); if (!(start > now)) return;
       const day = new Date(start); day.setHours(0, 0, 0, 0);
       const hhmm = Utilities.formatDate(start, 'America/Chicago', 'HHmm');
       const ex = have[String(v.id)];
-      if (ex) { // rescheduled? keep the crew post in step
-        if (fmtTime_(ex[2]) !== hhmm || fmtDate_(ex[1]) !== fmtDate_(day)) { sh.getRange(ex.row, 2, 1, 2).setValues([[day, hhmm]]); }
+      if (ex) { // rescheduled? keep the crew post in step and tell anyone already on it
+        if (fmtTime_(ex[2]) !== hhmm || fmtDate_(ex[1]) !== fmtDate_(day)) {
+          const was = fmtDate_(ex[1]) + ' ' + fmtTime_(ex[2]);
+          sh.getRange(ex.row, 2, 1, 2).setValues([[day, hhmm]]);
+          const v2 = jobView_(Object.assign(ex.slice(), { 1: day, 2: hhmm }), true);
+          if (crewOf(ex).length) tell(ex, 'Job time changed: now ' + v2.date + ' ' + v2.start + ', ' + v2.area, 'New time for your job',
+            '<p>The customer moved the job. It was ' + esc_(was) + '. It\'s now <strong>' + esc_(v2.date + ' at ' + v2.start) + '</strong>, same meet point (' + esc_(v2.meet || 'we\'ll text you') + ').</p>' +
+            '<p>Can\'t make the new time? Open the crew page and tap "Can\'t make it" so we can find someone.</p>' + button_(portal_(), 'Open the Crew Page'));
+        }
         return;
       }
       sh.appendRow(['J' + job.jobNumber + '-' + Utilities.formatDate(start, 'America/Chicago', 'MMdd'), day, hhmm,
         (job.property && job.property.address && job.property.address.city) || 'Kansas City area',
-        prop_('CREW_PAY') || '$20/hr', prop_('CREW_MEET') || '', '', Number(prop_('CREW_NEEDED') || 1), 'post', '', '', '', '', String(v.id)]);
+        prop_('CREW_PAY') || '$20/hr', prop_('CREW_MEET') || '', ((job.client && job.client.emails) || []).some(function (e) { return isTestAddr_(e.address); }) ? TEST_TAG + ' job' : '',
+        Number(prop_('CREW_NEEDED') || 1), 'post', '', '', '', '', String(v.id)]);
       sh.getRange(sh.getLastRow(), 3).setNumberFormat('@').setValue(hhmm);
     });
   });
@@ -861,4 +1002,131 @@ function timesheetUrl_(kid) {
     for (let r = 1; r < v.length; r++) if (String(v[r][cK]).trim() === kid && cT >= 0 && v[r][cT]) return TIMESHEET_APP + '?t=' + encodeURIComponent(String(v[r][cT]).trim());
   } catch (err) {}
   return TIMESHEET_APP;
+}
+
+/* ================= CUSTOMER LIFECYCLE (12/9) =================
+ * lifecycleTick (every 15 min) reads Jobber and keeps the customer informed after they book:
+ *   visit scheduled or moved → branded "You're booked" email with the day and time
+ *   job done, no invoice yet  → one alert to Matthew to send the invoice in Jobber (Jobber emails it to the customer)
+ *   invoice paid              → branded thank-you + Google review request (only once GOOGLE_REVIEW_URL is set)
+ *   7 days after paid         → branded check-in / thank-you
+ * Scope: website customers only (jobs linked to a Leads row) unless Script Property LIFECYCLE_ALL = 1.
+ * State lives in the "Lifecycle" tab so nothing is ever sent twice. Jobber's own visit/invoice emails still go out as set in Jobber. */
+const LIFE_COLS = ['Job id', 'Job #', 'Client email', 'First name', 'Visit start', 'Booked email', 'Completed', 'Invoice alert', 'Invoice total', 'Paid at', 'Review email', 'Week-later email', 'Test'];
+function lifeSheet_() {
+  const ss = sheet_().ss;
+  let sh = ss.getSheetByName('Lifecycle'); if (!sh) { sh = ss.insertSheet('Lifecycle'); sh.appendRow(LIFE_COLS); sh.setFrozenRows(1); }
+  return sh;
+}
+function reviewUrl_() { return prop_('GOOGLE_REVIEW_URL'); }
+function whenText_(iso) {
+  const t = new Date(iso);
+  return Utilities.formatDate(t, 'America/Chicago', 'EEEE, MMM d') + ' at ' + Utilities.formatDate(t, 'America/Chicago', 'h:mm a');
+}
+function lifecycleTick() {
+  if (!jobberReady_()) return;
+  const r = gql_('query{ jobs(first:40, sort:[{key:UPDATED_AT, direction:DESCENDING}]){ nodes{ id jobNumber jobStatus client{ firstName lastName emails{ address primary } } ' +
+    'visits(first:10){ nodes{ id startAt isComplete } } invoices(first:5){ nodes{ id invoiceNumber invoiceStatus amounts{ total invoiceBalance } } } } } }', {});
+  const website = {}; rows_(sheet_().leads).forEach(function (l) { if (l[13]) website[String(l[13])] = l; });
+  const sh = lifeSheet_(); const have = {}; rows_(sh).forEach(function (x) { have[String(x[0])] = x; });
+  const now = new Date();
+  (r.jobs.nodes || []).forEach(function (job) {
+    if (/cancel/i.test(String(job.jobStatus || ''))) return; // Jobber archives jobs once paid, so archived still counts
+    const wl = website[String(job.id)];
+    if (!wl && prop_('LIFECYCLE_ALL') !== '1') return;
+    const since = prop_('LIFECYCLE_SINCE'); if (since && wl && new Date(wl[1]) < new Date(since)) return; // older test/website jobs stay quiet
+    const emails = (job.client && job.client.emails) || [];
+    const email = String(((emails.filter(function (e) { return e.primary; })[0]) || emails[0] || {}).address || '').trim();
+    if (!email) return;
+    TEST_CTX = isTestAddr_(email);
+    let row = have[String(job.id)];
+    if (!row) {
+      sh.appendRow([String(job.id), String(job.jobNumber || ''), email, '', '', '', '', '', '', '', '', '', TEST_CTX ? TEST_TAG : '']);
+      row = rows_(sh).pop(); have[String(job.id)] = row;
+    }
+    const cf = String((job.client && job.client.firstName) || ''), first = firstName_(cf === TEST_TAG ? String((job.client && job.client.lastName) || '').split(' ')[0] : cf);
+    const set = function (col, v) { sh.getRange(row.row, col).setValue(v); row[col - 1] = v; };
+    const visits = (job.visits && job.visits.nodes) || [];
+    const next = visits.filter(function (v) { return v.startAt && !v.isComplete && new Date(v.startAt) > now; })
+      .sort(function (a, b) { return new Date(a.startAt) - new Date(b.startAt); })[0];
+    if (next && String(row[4]) !== String(next.startAt)) {
+      const moved = !!row[4];
+      send_({ to: email, subject: (moved ? 'New time: ' : 'You\'re booked: ') + whenText_(next.startAt), name: 'KC Junk Haulers', replyTo: NOTIFY_TO,
+        htmlBody: shell_((moved ? 'Your pickup moved, ' : 'You\'re booked, ') + esc_(first) + '!',
+          '<p>' + (moved ? 'Your new pickup time is' : 'We\'ll see you') + ' <strong>' + esc_(whenText_(next.startAt)) + '</strong>.</p>' +
+          '<p>We\'ll text when we\'re on the way. Please have everything you want gone in one spot if you can, and let us know about stairs or tight spaces.</p>' +
+          '<p>Need a different time? Just reply to this email.</p><p>Thank you,<br>Matthew &amp; Andrew<br>KC Junk Haulers</p>') });
+      set(5, String(next.startAt)); set(6, new Date());
+    }
+    const invoices = (job.invoices && job.invoices.nodes) || [];
+    const done = visits.length && visits.every(function (v) { return v.isComplete; });
+    if (done && !row[6]) set(7, new Date());
+    if (done && !invoices.length && !row[7]) {
+      send_({ to: admin_(), subject: 'SEND INVOICE: job #' + job.jobNumber + ' (' + first + ') is done', name: 'KCJH Website',
+        htmlBody: shell_('Job done: invoice next', '<p>Job #' + esc_(job.jobNumber) + ' for ' + esc_(first) + ' is marked complete and has no invoice yet. Create and send it in Jobber (Jobber emails it to them).</p>' +
+          button_(jobberUrl_(job.id, 'work_orders') || 'https://secure.getjobber.com', 'Open Job in Jobber')) });
+      set(8, new Date());
+    }
+    const paid = invoices.filter(function (i) { return /paid/i.test(String(i.invoiceStatus)) || (i.amounts && Number(i.amounts.total) > 0 && Number(i.amounts.invoiceBalance) === 0); })[0];
+    if (paid && !row[9]) { set(9, Number((paid.amounts && paid.amounts.total) || 0)); set(10, new Date()); }
+    if (row[9] && !row[10] && reviewUrl_()) {
+      send_({ to: email, subject: 'Thank you, ' + first + '! One quick favor?', name: 'KC Junk Haulers', replyTo: NOTIFY_TO,
+        htmlBody: shell_('Thank you, ' + esc_(first) + '!', '<p>Your payment came through. Thanks for choosing a small, veteran-owned crew.</p>' +
+          '<p>If we did a good job, a quick Google review helps more than anything. It takes about a minute.</p>' + button_(reviewUrl_(), 'Leave a Google Review') +
+          '<p>If anything wasn\'t right, reply here and we\'ll make it right.</p><p>Matthew &amp; Andrew<br>KC Junk Haulers</p>') });
+      set(11, new Date());
+    }
+    if (row[9] && !row[11] && now - new Date(row[9]) >= 7 * 24 * 3600 * 1000) {
+      send_({ to: email, subject: 'How\'s the space, ' + first + '?', name: 'KC Junk Haulers', replyTo: NOTIFY_TO,
+        htmlBody: shell_('Hi ' + esc_(first) + ', just checking in', '<p>It\'s been a week since we hauled your stuff away. Hope you\'re enjoying the room.</p>' +
+          '<p>If you find more to clear out, or a friend needs a hand, we\'d love to help again. Your quote link works anytime at <a href="' + SITE + '/quote.html" style="color:#A04714">kcjunkhaulers.com/quote</a>.</p>' +
+          '<p>Thanks again,<br>Matthew &amp; Andrew<br>KC Junk Haulers</p>') });
+      set(12, new Date());
+    }
+    TEST_CTX = false;
+  });
+}
+function installLifecycleTrigger() {
+  if (!prop_('LIFECYCLE_SINCE')) PropertiesService.getScriptProperties().setProperty('LIFECYCLE_SINCE', new Date().toISOString());
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'lifecycleTick') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('lifecycleTick').timeBased().everyMinutes(15).create();
+}
+
+/* ================= CREW PAYOUTS (12/9) =================
+ * buildPayouts(weekEnding) reads the timesheet "Hours" tab (Script Property HOURS_SHEET_ID) for the 7 days ending that date,
+ * totals paid hours per person at $20/hr, writes a "Payouts" tab and emails Matthew the list. NO money moves:
+ * Matthew sends each ACH in Relay himself and marks the row "sent". Re-running a week never duplicates rows. */
+const PAY_RATE = 20;
+function buildPayouts(weekEnding) {
+  const end = weekEnding ? new Date(weekEnding) : new Date(); end.setHours(23, 59, 59, 0);
+  const start = new Date(end.getTime() - 7 * 24 * 3600 * 1000 + 1000);
+  const id = prop_('HOURS_SHEET_ID'); if (!id) return { ok: false, error: 'HOURS_SHEET_ID not set' };
+  const hs = SpreadsheetApp.openById(id).getSheetByName('Hours'); if (!hs) return { ok: false, error: 'no Hours tab' };
+  const v = hs.getDataRange().getValues(); const h = v[0].map(String);
+  const c = function (re) { for (let i = 0; i < h.length; i++) if (re.test(h[i])) return i; return -1; };
+  const cN = c(/^name$/i), cD = c(/^date$/i), cH = c(/paid hours/i), cP = c(/^pay/i);
+  const by = {};
+  for (let i = 1; i < v.length; i++) {
+    const d = v[i][cD] instanceof Date ? v[i][cD] : new Date(v[i][cD]); if (!(d >= start && d <= end)) continue;
+    const name = titleCase_(String(v[i][cN] || '').replace(/\s+/g, ' ').trim()); const hrs = Number(v[i][cH]) || 0; if (!name || hrs <= 0) continue;
+    const key = name.toLowerCase(); const b = by[key] || (by[key] = { name: name, days: 0, hours: 0, sheetPay: 0 });
+    b.days++; b.hours += hrs; b.sheetPay += Number(String(v[i][cP] || '').replace(/[^0-9.]/g, '')) || 0;
+  }
+  const ss = sheet_().ss;
+  let ps = ss.getSheetByName('Payouts'); if (!ps) { ps = ss.insertSheet('Payouts'); ps.appendRow(['Week ending', 'Name', 'Days', 'Paid hours', 'Pay', 'Check', 'Status', 'Built']); ps.setFrozenRows(1); }
+  const wk = Utilities.formatDate(end, 'America/Chicago', 'yyyy-MM-dd');
+  const done = {}; rows_(ps).forEach(function (r) { done[String(r[0] instanceof Date ? Utilities.formatDate(r[0], 'America/Chicago', 'yyyy-MM-dd') : r[0]) + '|' + r[1]] = r; });
+  const list = Object.keys(by).sort().map(function (k) { const b = by[k]; b.hours = Math.round(b.hours * 100) / 100; b.pay = Math.round(b.hours * PAY_RATE * 100) / 100; b.check = Math.abs(b.pay - b.sheetPay) < 0.01 ? 'ok' : 'timesheet says $' + b.sheetPay.toFixed(2); return b; });
+  list.forEach(function (b) { if (!done[wk + '|' + b.name]) ps.appendRow([wk, b.name, b.days, b.hours, b.pay, b.check, 'ready: send in Relay', new Date()]); });
+  if (list.length) {
+    TEST_CTX = list.every(function (b) { return /test/i.test(b.name); }) || testOn_();
+    const rows = list.map(function (b) { return '<tr><td style="padding:6px 0;border-bottom:1px solid #E2DACB">' + esc_(b.name) + '</td><td align="right" style="padding:6px 0;border-bottom:1px solid #E2DACB">' + b.hours + ' hrs</td><td align="right" style="padding:6px 0;border-bottom:1px solid #E2DACB"><strong>$' + b.pay.toFixed(2) + '</strong>' + (b.check === 'ok' ? '' : '<br><span style="color:#A04714;font-size:13px">' + esc_(b.check) + '</span>') + '</td></tr>'; }).join('');
+    const total = list.reduce(function (a, b) { return a + b.pay; }, 0);
+    send_({ to: admin_(), subject: 'Crew payouts ready: week ending ' + wk + ' · $' + total.toFixed(2), name: 'KCJH Website',
+      htmlBody: shell_('Crew payouts: week ending ' + wk, '<table width="100%" style="border-collapse:collapse;font-size:15px;color:#1F3324">' + rows +
+        '<tr><td style="padding:10px 0;font-weight:700">Total</td><td></td><td align="right" style="padding:10px 0;font-weight:700">$' + total.toFixed(2) + '</td></tr></table>' +
+        '<p>$' + PAY_RATE + '/hr. Nothing has been paid yet. Send each ACH in Relay, then mark the row "sent" in the Payouts tab.</p>') });
+    TEST_CTX = false;
+  }
+  return { ok: true, week: wk, payouts: list };
 }

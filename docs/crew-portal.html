@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
 <link rel="stylesheet" href="css/site.css?v=26">
-<link rel="stylesheet" href="css/crew.css?v=2">
+<link rel="stylesheet" href="css/crew.css?v=3">
 </head>
 <body>
 <header class="site-header dark-header">
@@ -116,12 +116,13 @@
     $('crewid').hidden = !d.kcjhId;
     var open = document.querySelector('[data-panel="open"]');
     open.innerHTML = d.open.length ? d.open.map(function (j) {
-      return '<div class="job" data-id="' + esc(j.id) + '"><div><div class="when">' + esc(j.date) + ' · ' + esc(j.start) + '</div><div class="meta">' + esc(j.area) + ' · ' + esc(j.pay) + '</div></div><button class="btn claim" type="button">Claim This Job</button></div>';
+      return '<div class="job" data-id="' + esc(j.id) + '"><div><div class="when">' + esc(j.date) + ' · ' + esc(j.start) + '</div><div class="meta">' + esc(j.area) + ' · ' + esc(j.pay) + '</div></div><div class="job-btns"><button class="btn claim" type="button">Claim This Job</button><button class="btn btn-ghost pass" type="button">Can\'t Make It</button></div></div>';
     }).join('') : '<div class="empty">No open jobs right now. We email the crew the moment one opens.</div>';
     var mine = document.querySelector('[data-panel="mine"]');
     mine.innerHTML = d.mine.length ? d.mine.map(function (j) {
-      return '<div class="job"><div><div class="when">' + esc(j.date) + ' · ' + esc(j.start) + '</div><div class="meta">Meet point: <strong>' + esc(j.meet || 'we\'ll text you') + '</strong><br>' + esc(j.area) + ' · ' + esc(j.pay) + (j.notes ? '<br>' + esc(j.notes) : '') + '</div></div>' +
-        (calLink(j) ? '<a class="btn btn-forest" target="_blank" rel="noopener" href="' + esc(calLink(j)) + '">Add to My Calendar</a>' : '') + '</div>';
+      return '<div class="job" data-id="' + esc(j.id) + '"><div><div class="when">' + esc(j.date) + ' · ' + esc(j.start) + '</div><div class="meta">Meet point: <strong>' + esc(j.meet || 'we\'ll text you') + '</strong><br>' + esc(j.area) + ' · ' + esc(j.pay) + (j.notes ? '<br>' + esc(j.notes) : '') + '</div></div>' +
+        '<div class="job-btns">' + (calLink(j) ? '<a class="btn btn-forest" target="_blank" rel="noopener" href="' + esc(calLink(j)) + '">Add to My Calendar</a>' : '') +
+        '<button class="btn btn-ghost pass" type="button" data-drop="1">Can\'t Make It Anymore</button></div></div>';
     }).join('') : '<div class="empty">You haven\'t claimed any upcoming jobs yet.</div>';
         $('timeBtn').innerHTML = '<a class="btn btn-forest" target="_blank" rel="noopener" href="' + esc(d.timesheet) + '">Log My Hours</a>';
     show('in');
@@ -146,6 +147,17 @@
       if (r && r.ok) { b.textContent = 'You\'re on! Check My Jobs'; setTimeout(load, 1200); }
       else if (r && r.auth === false) signedOut();
       else { card.classList.add('taken'); b.textContent = 'Taken'; }
+    });
+  });
+  // pass on an open job, or drop one you claimed (we reopen it for the crew and tell Matthew)
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.pass'); if (!b) return;
+    var card = b.closest('.job'), drop = b.getAttribute('data-drop') === '1';
+    if (drop && !window.confirm('Drop this job? We\'ll offer it to the rest of the crew.')) return;
+    b.disabled = true; b.textContent = drop ? 'Dropping…' : 'Saving…';
+    post({ type: 'crew_decline', s: localStorage.getItem(KEY), id: card.getAttribute('data-id') }).then(function (r) {
+      if (r && r.auth === false) return signedOut();
+      card.classList.add('taken'); b.textContent = drop ? 'Dropped' : 'Got it, skipped'; setTimeout(load, 1200);
     });
   });
   $('login').addEventListener('submit', function (e) {

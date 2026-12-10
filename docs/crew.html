@@ -102,7 +102,11 @@
       .then(function (r) { return r.json(); }).then(function (r) {
         if (!r || !r.ok) throw new Error('x');
         [].slice.call(form.children).forEach(function (c) { if (c.id !== 'done' && c.tagName !== 'H2') c.hidden = true; });
-        $('done').innerHTML = '<strong>Application sent!</strong><span>Thanks, ' + d.name.split(/\s+/)[0].replace(/[<>&]/g, '') + '. We\'ll review it and reach out. If you\'re approved, you\'ll get an email with your sign-in link to the Crew Page.</span>';
+        var first = d.name.split(/\s+/)[0].replace(/[<>&]/g, '');
+        var next = r.status === 'approved' ? 'You meet everything we need. Check your email: your sign-in link to the Crew Page is on its way.'
+          : r.status === 'not a fit' ? 'We sent you an email about next steps.'
+          : 'We\'ll review it and reach out. If you\'re approved, you\'ll get an email with your sign-in link to the Crew Page.';
+        $('done').innerHTML = '<strong>Application sent!</strong><span>Thanks, ' + first + '. ' + next + '</span>';
         $('done').hidden = false;
       }).catch(function () {
         btn.disabled = false; btn.textContent = 'Send My Application';
