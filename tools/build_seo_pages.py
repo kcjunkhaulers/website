@@ -14,6 +14,7 @@ TODAY = datetime.date.today().isoformat()
 raw = (ROOT / 'js/prices.js').read_text()
 P = json.loads(re.search(r'=\s*(\{.*\})\s*;', raw, re.S).group(1))
 L, A, O, F = P['loads'], P['addons'], P['onsite'], P['fees']
+MO = P['mattressOnly']
 m = lambda n: '${:,}'.format(n)
 
 # ---------- cities (county/state facts only) ----------
@@ -34,19 +35,19 @@ CITIES = [
 SERVICES = [
     dict(slug='couch-removal', name='Couch and Furniture Removal', short='couch and furniture removal',
          lede='Old couch, recliner, dresser or a whole room of furniture? We carry it out, load it and haul it away.',
-         price=[('One couch or recliner', m(L['s'])), ('A couch plus a few other pieces', m(L['q'])), ('About one room of furniture', m(L['h'])), ('Sleeper sofa', '+' + m(A['mat']))],
-         faq=[('How much does couch removal cost in Kansas City?', f"A single couch or recliner is {m(L['s'])}. A couch plus a few other pieces of furniture is usually {m(L['q'])}. Sleeper sofas are {m(A['mat'])} extra."),
+         price=[('One couch or recliner', m(L['s'])), ('A couch plus a few other pieces', m(L['q'])), ('About one room of furniture', m(L['h'])), ('Sleeper sofa on its own', m(MO['one'])), ('Sleeper sofa added to a load', '+' + m(A['mat']))],
+         faq=[('How much does couch removal cost in Kansas City?', f"A single couch or recliner is {m(L['s'])}. A couch plus a few other pieces of furniture is usually {m(L['q'])}. A sleeper sofa on its own is {m(MO['one'])}, or {m(A['mat'])} extra with a load."),
               ('Do you donate furniture?', 'Yes. Anything still useful gets donated in Kansas City or resold. The rest goes to licensed local facilities.')]),
     dict(slug='appliance-removal', name='Appliance Removal: Fridges, Washers and Dryers', short='appliance removal',
          lede='Fridges, freezers, washers, dryers, stoves and AC units hauled away and recycled.',
-         price=[('One appliance', m(L['s'])), ('Fridge, freezer or AC (Freon removal)', '+' + m(A['fr']) + ' each'), ('Several appliances or a full load', 'from ' + m(L['q']))],
-         faq=[('Do you pick up old refrigerators?', f"Yes. Fridges, freezers and AC units are {m(A['fr'])} extra because the Freon has to be removed."),
+         price=[('One appliance', m(L['s'])), ('Fridge, freezer or AC added to a load (Freon removal)', '+' + m(A['fr']) + ' each'), ('Several appliances or a full load', 'from ' + m(L['q']))],
+         faq=[('Do you pick up old refrigerators?', f"Yes. One fridge, freezer or AC unit on its own is our {m(L['s'])} single-item price. Added to a bigger load, each one is {m(A['fr'])} extra because the Freon has to be removed."),
               ('What happens to old appliances?', 'Metal, appliances and electronics get recycled.')]),
     dict(slug='mattress-removal', name='Mattress Removal', short='mattress removal',
          lede='Mattresses, box springs and sleeper sofas picked up and disposed of the right way.',
-         price=[('Single-item pickup', m(L['s'])), ('Mattress, box spring or sleeper sofa', '+' + m(A['mat']) + ' each')],
-         faq=[('How much is mattress removal in Kansas City?', f"Our single-item price is {m(L['s'])}, plus {m(A['mat'])} for each mattress, box spring or sleeper sofa."),
-              ('Can you take a mattress with other junk?', 'Yes. Pick your load size on the quote page and add the mattress. The add-on price is the same.')]),
+         price=[('One mattress or box spring on its own', m(MO['one'])), ('Mattress and box spring set on its own', m(MO['set'])), ('Each extra mattress or box spring', '+' + m(A['mat']) + ' each'), ('Mattress added to a load', '+' + m(A['mat']) + ' each')],
+         faq=[('How much is mattress removal in Kansas City?', f"One mattress on its own is {m(MO['one'])}. A mattress and box spring set is {m(MO['set'])}. Each extra mattress or box spring is {m(A['mat'])} more."),
+              ('Can you take a mattress with other junk?', f"Yes. Pick your load size on the quote page and add the mattress for {m(A['mat'])} each. If it's a mattress plus one other item, like a fridge, our {m(L['s'])} single-item minimum applies.")]),
     dict(slug='hot-tub-removal', name='Hot Tub and Piano Removal', short='hot tub and piano removal',
          lede='Hot tubs and pianos are heavy, awkward jobs. We quote them after a free on-site look.',
          price=[('Hot tub removal', 'from ' + m(O['hotTub'])), ('Piano removal', 'from ' + m(O['piano'])), ('Sheds, playsets and other large items', 'we quote it')],
@@ -56,7 +57,7 @@ SERVICES = [
          lede='Clear out the garage, basement or attic in one visit. You point, we load and sweep up.',
          price=[('A one-car garage (¾ trailer)', m(L['t'])), ('A two-car garage (full trailer)', m(L['f'])), ('Flights of stairs', '+' + m(A['st']) + ' per flight'), ('Bigger than one trailer', 'free on-site quote')],
          faq=[('How much does a garage cleanout cost?', f"A one-car garage is about a ¾ trailer load ({m(L['t'])}). A two-car garage is about a full trailer ({m(L['f'])}). Loading, hauling and disposal are included."),
-              ('Do I need to be home?', 'Not if everything is outside or in an open garage. Payment is just due before we haul it away.')]),
+              ('Do I need to be home?', 'Not if everything is outside or in an open garage. We email your invoice, so you can pay by card from anywhere.')]),
     dict(slug='estate-cleanout', name='Estate and Move-Out Cleanouts', short='estate cleanouts',
          lede="Whole-home, estate and move-out cleanouts handled with care, at your family's pace.",
          price=[('About one room', m(L['h'])), ('Full trailer (two-car garage or studio)', m(L['f'])), ('Bigger than one trailer', 'free on-site quote')],
@@ -69,8 +70,8 @@ SERVICES = [
               ('Do you take construction debris?', 'Yes. Remodel scraps, drywall, lumber, cabinets and fencing are fine. Heavy material like dirt, concrete, brick and roofing is quoted separately because of the weight.')]),
     dict(slug='electronics-removal', name='TV, Electronics and Tire Disposal', short='TV and electronics disposal',
          lede='Old TVs, monitors, computers, printers and tires picked up and recycled the right way.',
-         price=[('Single-item pickup', m(L['s'])), ('Each TV, monitor, computer or tire', '+' + m(A['tv']) + ' each'), ('With a bigger load', 'same add-on price')],
-         faq=[('How much does TV disposal cost in Kansas City?', f"Our single-item price is {m(L['s'])}, plus {m(A['tv'])} for each TV, monitor, computer or tire."),
+         price=[('One TV, monitor, computer or tire on its own', m(L['s'])), ('Each one added to a load', '+' + m(A['tv']) + ' each')],
+         faq=[('How much does TV disposal cost in Kansas City?', f"One TV, monitor, computer or tire on its own is our {m(L['s'])} single-item price. Added to a bigger load, each one is {m(A['tv'])}."),
               ('What happens to old electronics?', 'Electronics and metal get recycled. Nothing gets dumped on the side of the road.')]),
     dict(slug='office-furniture-removal', name='Office Furniture Removal', short='office furniture removal',
          lede='Desks, office chairs, filing cabinets, cubicle pieces and old electronics cleared out of your office or home office.',
@@ -154,7 +155,7 @@ FOOTER = '''<footer class="site-footer">
     <a href="index.html" class="footer-logo"><img src="img/logo-kc-junk-haulers-wide-cream.png" alt="KC Junk Haulers" width="161" height="80" loading="lazy"></a>
     <div class="f-right">
       <a href="mailto:hello@kcjunkhaulers.com">hello@kcjunkhaulers.com</a>
-      <span class="f-links"><a href="service-areas.html">Areas &amp; Services</a><a href="news.html">News</a><a href="crew.html">Join the Crew</a><a href="https://www.instagram.com/kcjunkhaulers/" rel="noopener" target="_blank">Instagram</a></span>
+      <span class="f-links"><a href="service-areas.html">Areas &amp; Services</a><a href="news.html">News</a><a href="crew.html">Join the Crew</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://www.instagram.com/kcjunkhaulers/" rel="noopener" target="_blank">Instagram</a></span>
     </div>
   </div>
 </footer>'''
@@ -193,7 +194,7 @@ for slug, city, st, county, near in (CITIES if BUILD_CITIES else []):
     body = f'''  <p class="sub">Friendly local crew, upfront prices, and we donate what we can. Serving {e(city)} and all of {e(county)}, {st}.</p>
   <h2>Upfront junk removal prices in {e(city)}</h2>
   <p>Pick how much you have and see your price before anyone comes out. Loading, hauling and disposal are included.</p>
-{price_table([(a, m(b)) for a, b in LOADROWS] + [('Mattress, box spring or sleeper sofa', '+' + m(A['mat']) + ' each'), ('Fridge, freezer or AC (Freon removal)', '+' + m(A['fr']) + ' each'), ('TVs, electronics or tires', '+' + m(A['tv']) + ' each'), ('Flights of stairs', '+' + m(A['st']) + ' per flight')])}
+{price_table([(a, m(b)) for a, b in LOADROWS] + [('Mattress or box spring on its own', m(MO['one'])), ('Mattress and box spring set on its own', m(MO['set'])), ('Mattress, box spring or sleeper sofa added to a load', '+' + m(A['mat']) + ' each'), ('Fridge, freezer or AC (Freon removal)', '+' + m(A['fr']) + ' each'), ('TVs, electronics or tires', '+' + m(A['tv']) + ' each'), ('Flights of stairs', '+' + m(A['st']) + ' per flight')])}
   <p class="muted">{e(TRIP)}</p>
 {cta('Price My Junk Removal')}
   <h2>What we haul in {e(city)}</h2>
@@ -258,8 +259,9 @@ page('service-areas.html', 'Junk Removal Areas & Services in Kansas City | KC Ju
      'Areas & Services', body, [], [('Home', ''), ('Areas & services', 'service-areas.html')])
 
 # ---------- sitemap ----------
-urls = ['', 'quote.html', 'service-areas.html'] + ([f'junk-removal-{c[0]}.html' for c in CITIES] if BUILD_CITIES else []) + [s['slug'] + '.html' for s in SERVICES] + \
-       ['news.html', 'news-launch.html', 'news-family-cleanout.html', 'crew.html']
+# quote.html stays out of the sitemap (noindex)
+urls = ['', 'service-areas.html'] + ([f'junk-removal-{c[0]}.html' for c in CITIES] if BUILD_CITIES else []) + [s['slug'] + '.html' for s in SERVICES] + \
+       ['news.html', 'news-launch.html', 'news-family-cleanout.html', 'crew.html', 'privacy.html', 'terms.html']
 (ROOT / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     ''.join(f'  <url>\n    <loc>{SITE}/{u}</loc>\n    <lastmod>{TODAY}</lastmod>\n  </url>\n' for u in urls) + '</urlset>\n')
 print('built', len(CITIES) if BUILD_CITIES else 0, 'city +', len(SERVICES), 'service pages + hub + sitemap')
