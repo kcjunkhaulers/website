@@ -243,6 +243,8 @@
       var n = q[a.id] || 0;
       if (n) { total += n * a.price; if (a.ask) asked = true; lines.push({ label: a.name + ' × ' + n, amt: a.ask ? 'We quote' : (a.price ? money(n * a.price) : 'Included') }); }
     });
+    // Minimum charge: extras alone (e.g. one mattress) still cost at least a single-item pickup (prices.js loads.s).
+    if (!beyond && !big && !chosen && total > 0 && total < P.loads.s) { lines.push({ label: 'Minimum pickup (single item price)', amt: money(P.loads.s - total) }); total = P.loads.s; }
     if (state.mil && !beyond && total > 0) { var disc = Math.round(total * 0.1); lines.push({ label: 'Military & first responder (10% off)', amt: '−' + money(disc) }); total -= disc; }
     var trip = window.KCJH_TRIP ? window.KCJH_TRIP(fZip.value) : null;
     if (trip && trip.tier && !beyond) {
@@ -252,7 +254,7 @@
     return {
       chosen: chosen, big: big, beyond: beyond, capped: capped, rTxt: rTxt, tTxt: tTxt, bigMoney: bigMoney, trailers: trailers,
       lines: lines, total: total, asked: asked,
-      totalText: beyond ? "Bring snacks, we're coming over" : (asked || capped) ? money(total) + '+' : money(total)
+      totalText: beyond ? 'Free on-site estimate' : (asked && total === 0) ? 'Priced on site' : (asked || capped) ? money(total) + '+' : money(total)
     };
   }
 

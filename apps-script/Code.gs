@@ -12,7 +12,7 @@
  */
 
 const NOTIFY_TO = 'hello@kcjunkhaulers.com';
-const SITE = 'http://kcjunkhaulers.com'; // switch to https once GitHub issues the certificate
+const SITE = 'https://kcjunkhaulers.com';
 const JOBBER_AUTH = 'https://api.getjobber.com/api/oauth/authorize';
 const JOBBER_TOKEN = 'https://api.getjobber.com/api/oauth/token';
 const JOBBER_GQL = 'https://api.getjobber.com/api/graphql';
@@ -204,7 +204,11 @@ function handleAccept_(d) {
 }
 
 /** Hourly: one friendly reminder 24h after a quote that hasn't been accepted. Install once with installReminderTrigger(). */
+/* Quiet hours (12/10 launch blocker): automatic emails to customers and crew go out 0800-1959 Central only.
+ * Replies to something the person just did (quote link, quote email, on-site confirmation) still go right away. */
+function quietNow_() { const h = Number(Utilities.formatDate(new Date(), 'America/Chicago', 'HH')); return h < 8 || h >= 20; }
 function sendQuoteReminders() {
+  if (quietNow_()) return;
   const sh = sheet_().leads, vals = sh.getDataRange().getValues(), now = Date.now();
   for (let i = 1; i < vals.length; i++) {
     const [code, , name, email, , , , , status, quoteId, quoteJson, quotedAt, reminded] = vals[i];
@@ -379,6 +383,9 @@ function quoteLines_(d) {
   if (Number(a.big || 0) > 0) out.push({ name: 'Large item', description: 'Price on site', qty: Number(a.big), price: 0 });
   if (Number(a.dirt || 0) > 0) out.push({ name: 'Heavy material', description: 'Price on site', qty: Number(a.dirt), price: 0 });
   if (!out.length) out.push({ name: 'Junk removal', description: 'Size TBD', qty: 1, price: 0 });
+  // Minimum charge (same rule as the website): add-ons alone still cost at least a single-item pickup.
+  const sub = out.reduce(function (t, li) { return t + li.price * li.qty; }, 0);
+  if (tier <= 0 && !LOADS[d.load] && sub > 0 && sub < P.loads.s) out.push({ name: 'Minimum pickup', description: 'Single item price minimum', qty: 1, price: P.loads.s - sub });
   const trip = tripFee_((d.address && d.address.zip) || d.zip);
   if (trip && trip.tier && trip.tier < 3) out.push({ name: trip.label, qty: 1, price: trip.fee });
   if (trip && trip.tier === 3) out.push({ name: trip.label, description: 'Over 40 miles: price confirmed by us', qty: 1, price: 0 });
@@ -484,6 +491,7 @@ function emailCustomerLink_(d, code) {
 
 function emailCustomerQuote_(w, d, approveUrl) {
   if (!w.email) return;
+  if (/^\$0\+?$/.test(String(d.total || '').trim())) d.total = 'Priced on site'; // never show a $0 quote (hot tub only, etc.)
   const first = firstName_(w.name);
   const body = '<p>Here\'s your junk removal quote. Loading, hauling and disposal are included, and the final price is confirmed on site before we start.</p>' +
     linesTable_(d) +
@@ -547,7 +555,8 @@ function notifyTeam_(d, label, jobber, links, photos) {
       btn(d.email ? 'mailto:' + d.email : '', 'Email customer') + btn(mapUrl, 'Map') + '</td></tr>' +
     '<tr><td style="padding:0 20px 16px;font:12px Arial;color:#8A8A80">Reply to this email to answer the customer directly.</td></tr>' +
     '</table></div>';
-  send_({ to: admin_(), subject: label + ': ' + (d.name || 'no name') + (d.total ? ' · ' + d.total : '') + (failed ? ' · ADD TO JOBBER BY HAND' : ''),
+  // Lead alerts also go to whoever answers leads (Script Property LEAD_ALERT_TO, e.g. McCoy). Workspace blocks Gmail auto-forwarding, so it's done here.
+  send_({ to: admin_() + (prop_('LEAD_ALERT_TO') ? ',' + prop_('LEAD_ALERT_TO') : ''), subject: label + ': ' + (d.name || 'no name') + (d.total ? ' · ' + d.total : '') + (failed ? ' · ADD TO JOBBER BY HAND' : ''),
     htmlBody: html, replyTo: d.email || NOTIFY_TO, name: 'KC Junk Haulers Website', attachments: photos });
 }
 
@@ -887,6 +896,7 @@ function crewTick() {
   const roster = rows_(s.crew).filter(function (r) { return /^active$/i.test(String(r[3]).trim()) && r[0]; }).map(function (r) { return String(r[0]); });
   rows_(s.jobs).forEach(function (j) {
     if (!/^post$/i.test(String(j[8]).trim())) return;
+    if (quietNow_()) return; // crew blasts wait for 0800
     if (!j[0]) { j[0] = 'J' + Utilities.formatDate(new Date(), 'America/Chicago', 'MMdd') + rand_(3).toUpperCase(); s.jobs.getRange(j.row, 1).setValue(j[0]); }
     const v = jobView_(j, false);
     TEST_CTX = String(j[6] || '').indexOf(TEST_TAG) >= 0; // a test job: only test crew (plus-addresses) can receive it
@@ -1024,7 +1034,7 @@ function whenText_(iso) {
   return Utilities.formatDate(t, 'America/Chicago', 'EEEE, MMM d') + ' at ' + Utilities.formatDate(t, 'America/Chicago', 'h:mm a');
 }
 function lifecycleTick() {
-  if (!jobberReady_()) return;
+  if (!jobberReady_() || quietNow_()) return;
   const r = gql_('query{ jobs(first:40, sort:[{key:UPDATED_AT, direction:DESCENDING}]){ nodes{ id jobNumber jobStatus client{ firstName lastName emails{ address primary } } ' +
     'visits(first:10){ nodes{ id startAt isComplete } } invoices(first:5){ nodes{ id invoiceNumber invoiceStatus amounts{ total invoiceBalance } } } } } }', {});
   const website = {}; rows_(sheet_().leads).forEach(function (l) { if (l[13]) website[String(l[13])] = l; });

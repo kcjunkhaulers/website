@@ -417,3 +417,7 @@ img{height:auto}
 .reach label:has(input:checked){background:#1F3324;color:#F6F1E7;border-color:#1F3324}
 .reach-note{flex-basis:100%;font-size:13px;font-weight:400;opacity:.85}
 .home-hero .reach-note{color:#F6F1E7}
+
+/* 12/10 launch blocker: AI images are labeled as illustrations */
+.illus-note{margin:6px 0 0;font-size:12px;opacity:.85;text-align:center;color:inherit}
+.form-note a{color:inherit;text-decoration:underline}
