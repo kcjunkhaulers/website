@@ -37,7 +37,7 @@ SERVICES = [
          price=[('One couch or recliner', m(L['s'])), ('A couch plus a few other pieces', m(L['q'])), ('About one room of furniture', m(L['h'])), ('Sleeper sofa', '+' + m(A['mat']))],
          faq=[('How much does couch removal cost in Kansas City?', f"A single couch or recliner is {m(L['s'])}. A couch plus a few other pieces of furniture is usually {m(L['q'])}. Sleeper sofas are {m(A['mat'])} extra."),
               ('Do you donate furniture?', 'Yes. Anything still useful gets donated in Kansas City or resold. The rest goes to licensed local facilities.')]),
-    dict(slug='appliance-removal', name='Appliance Removal', short='appliance removal',
+    dict(slug='appliance-removal', name='Appliance Removal: Fridges, Washers and Dryers', short='appliance removal',
          lede='Fridges, freezers, washers, dryers, stoves and AC units hauled away and recycled.',
          price=[('One appliance', m(L['s'])), ('Fridge, freezer or AC (Freon removal)', '+' + m(A['fr']) + ' each'), ('Several appliances or a full load', 'from ' + m(L['q']))],
          faq=[('Do you pick up old refrigerators?', f"Yes. Fridges, freezers and AC units are {m(A['fr'])} extra because the Freon has to be removed."),
@@ -62,6 +62,36 @@ SERVICES = [
          price=[('About one room', m(L['h'])), ('Full trailer (two-car garage or studio)', m(L['f'])), ('Bigger than one trailer', 'free on-site quote')],
          faq=[('Do you help with estate cleanouts in Kansas City?', 'Yes. We move at the family\'s pace and set aside anything that looks sentimental for the family to review before it leaves the home.'),
               ('How much does an estate cleanout cost?', 'It depends on how much there is. Price it yourself in about a minute; bigger than one trailer, we come out for a free on-site quote first.')]),
+    dict(slug='yard-waste-removal', name='Yard Waste and Construction Debris Removal', short='yard waste and debris removal',
+         lede='Branches, brush, old fencing, remodel scraps, drywall and lumber picked up and hauled off. You point, we load.',
+         price=[('A few bags or a small pile', m(L['s'])), ('1 pickup bed · ¼ trailer', m(L['q'])), ('2 pickup beds · ½ trailer', m(L['h'])), ('Full trailer', m(L['f'])), ('Heavy material (dirt, concrete, brick, roofing)', 'we quote it')],
+         faq=[('How much does yard waste removal cost in Kansas City?', f"It's priced by how much of the trailer it fills: {m(L['q'])} for about one pickup bed up to {m(L['f'])} for a full trailer. Loading, hauling and disposal are included."),
+              ('Do you take construction debris?', 'Yes. Remodel scraps, drywall, lumber, cabinets and fencing are fine. Heavy material like dirt, concrete, brick and roofing is quoted separately because of the weight.')]),
+    dict(slug='electronics-removal', name='TV, Electronics and Tire Disposal', short='TV and electronics disposal',
+         lede='Old TVs, monitors, computers, printers and tires picked up and recycled the right way.',
+         price=[('Single-item pickup', m(L['s'])), ('Each TV, monitor, computer or tire', '+' + m(A['tv']) + ' each'), ('With a bigger load', 'same add-on price')],
+         faq=[('How much does TV disposal cost in Kansas City?', f"Our single-item price is {m(L['s'])}, plus {m(A['tv'])} for each TV, monitor, computer or tire."),
+              ('What happens to old electronics?', 'Electronics and metal get recycled. Nothing gets dumped on the side of the road.')]),
+    dict(slug='office-furniture-removal', name='Office Furniture Removal', short='office furniture removal',
+         lede='Desks, office chairs, filing cabinets, cubicle pieces and old electronics cleared out of your office or home office.',
+         price=[('One desk or a few chairs', m(L['s'])), ('A small office (½ trailer)', m(L['h'])), ('Full trailer', m(L['f'])), ('Computers and monitors', '+' + m(A['tv']) + ' each'), ('Bigger than one trailer', 'free on-site quote')],
+         faq=[('Do you remove office furniture in Kansas City?', 'Yes. Desks, chairs, filing cabinets and cubicle pieces. Usable pieces get donated or resold when we can.'),
+              ('Can you work around business hours?', 'We work 7 days a week, 7 AM to 7 PM. Tell us your best time when you request your pickup.')]),
+    dict(slug='rental-cleanout', name='Rental, Eviction and Foreclosure Cleanouts', short='rental property cleanouts',
+         lede='Left-behind furniture, trash and belongings cleared out so the unit is ready to show again.',
+         price=[('About one room', m(L['h'])), ('Full trailer (small apartment or garage)', m(L['f'])), ('Flights of stairs', '+' + m(A['st']) + ' per flight'), ('Bigger than one trailer', 'free on-site quote')],
+         faq=[('Do you clean out rentals after a tenant moves out?', 'Yes. We haul out everything that was left behind and sweep up, so the unit is ready for the next step.'),
+              ('How much does a rental cleanout cost in Kansas City?', f"It depends on how much is left. About one room is {m(L['h'])} and a full trailer is {m(L['f'])}. Bigger than one trailer, we come out for a free on-site quote first.")]),
+    dict(slug='shed-demolition', name='Shed, Playset and Deck Demolition', short='shed demolition',
+         lede='Old sheds, playsets, swing sets and small decks taken apart and hauled off, so you get your yard back.',
+         price=[('Shed, playset or deck tear-down', 'free on-site quote'), ('Haul-away of the debris', 'included in the quote')],
+         faq=[('How much does shed demolition cost in Kansas City?', 'Every shed is different, so we price it after a free on-site look. The quote includes tear-down, loading, hauling and disposal.'),
+              ('Do you remove playsets and swing sets?', 'Yes. We take them apart, load the pieces and haul everything away.')]),
+    dict(slug='hoarder-cleanout', name='Hoarder Cleanouts', short='hoarder cleanouts',
+         lede='Heavy cleanouts handled with patience and zero judgment. We go at your pace and set aside anything you want to keep.',
+         price=[('Full trailer', m(L['f'])), ('Bigger than one trailer', 'free on-site quote'), ('Flights of stairs', '+' + m(A['st']) + ' per flight')],
+         faq=[('Do you do hoarder cleanouts in Kansas City?', 'Yes. We work room by room, quietly and respectfully, and set aside anything that looks important or sentimental for you to review.'),
+              ('How much does a hoarder cleanout cost?', 'Most need more than one trailer, so we come out for a free, private on-site quote first and give you a price before we start.')]),
 ]
 
 TAKE = ['Furniture and couch removal', 'Mattress disposal', 'Appliance removal', 'TV and electronics recycling', 'Hot tub and piano removal',
@@ -205,24 +235,26 @@ for s in SERVICES:
     svc = {"@type": "Service", "serviceType": s['name'], "provider": BIZ, "areaServed": {"@type": "City", "name": "Kansas City, MO"},
            "url": f"{SITE}/{s['slug']}.html"}
     page(f'{s["slug"]}.html', f'{s["name"]} Kansas City | KC Junk Haulers',
-         f'{s["lede"]} Upfront prices, veteran owned, 7 days a week in the Kansas City metro.',
+         f'{s["lede"]} Affordable upfront prices, veteran owned, 7 days a week in the Kansas City metro.',
          f'{s["name"]} in Kansas City', body, [svc, faq_schema(s['faq'])],
          [('Home', ''), ('Areas & services', 'service-areas.html'), (s['name'], s['slug'] + '.html')])
 
 # ---------- hub ----------
 ks = [c for c in CITIES if c[2] == 'KS']; mo = [c for c in CITIES if c[2] == 'MO']
 lst = lambda cs: ''.join((f'<li><a href="junk-removal-{c[0]}.html">{e(c[1])}</a></li>' if BUILD_CITIES else f'<li>{e(c[1])}</li>') for c in cs)
-body = f'''  <p class="sub">Junk removal for the greater Kansas City metro, seven days a week, 7 AM to 7 PM.</p>
+body = f'''  <p class="sub">Affordable junk removal for the greater Kansas City metro, seven days a week, 7 AM to 7 PM. Upfront prices, and we donate what we can.</p>
   <h2>Services</h2>
   <ul class="hub">{''.join(f'<li><a href="{s["slug"]}.html">{e(s["name"])}</a></li>' for s in SERVICES)}</ul>
   <h2>Kansas</h2>
   <ul class="hub">{lst(ks)}<li>Mission</li><li>Mission Hills</li></ul>
   <h2>Missouri</h2>
-  <ul class="hub"><li><a href="index.html">Kansas City, MO</a></li>{lst(mo)}<li>Raytown</li><li>Grandview</li><li>Gladstone</li><li>Parkville</li><li>Riverside</li></ul>
+  <ul class="hub"><li><a href="index.html">Kansas City, MO</a></li>{lst(mo)}<li>Raytown</li><li>Grandview</li><li>Gladstone</li><li>Parkville</li><li>Riverside</li><li>North Kansas City</li></ul>
+  <h2>Kansas City neighborhoods</h2>
+  <ul class="hub"><li>Westport</li><li>Midtown</li><li>Brookside</li><li>Waldo</li><li>Plaza</li><li>Crossroads</li><li>River Market</li><li>Northland</li></ul>
   <p class="muted">{e(TRIP)}</p>
 {cta()}'''
 page('service-areas.html', 'Junk Removal Areas & Services in Kansas City | KC Junk Haulers',
-     'Every Kansas City area and junk removal service we offer: furniture, appliances, mattresses, hot tubs, garage and estate cleanouts.',
+     'Every Kansas City area and junk removal service we offer: furniture, appliances, mattresses, TVs, yard waste, hot tubs, office furniture, shed demolition, garage, estate, rental and hoarder cleanouts.',
      'Areas & Services', body, [], [('Home', ''), ('Areas & services', 'service-areas.html')])
 
 # ---------- sitemap ----------
