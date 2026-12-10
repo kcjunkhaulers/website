@@ -28,14 +28,21 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
 <link rel="stylesheet" href="css/site.css?v=26">
+<style>
+.skip-link{position:absolute;left:-9999px;top:8px;z-index:1000;background:#1F3324;color:#F6F1E7;padding:12px 16px;border-radius:8px;font:700 16px Inter,sans-serif}
+.skip-link:focus{left:8px}
+.sms-consent{display:block;margin-top:8px;font-size:13px;line-height:1.5;color:#3B4A3E}
+.consent-line{margin:0 0 10px}
+</style>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header on-hero">
   <a href="index.html"><img src="img/logo-kc-junk-haulers-wide-cream.png" alt="KC Junk Haulers logo" width="161" height="80"></a>
   <span class="hero-chip">Veteran owned · Kansas City</span>
 </header>
 
-<main>
+<main id="main" tabindex="-1">
   <section class="kc-hero photo-hero">
     <div class="kc-hero-copy">
       <h1 id="greet">Let's price your junk removal</h1>
@@ -150,7 +157,7 @@
           <div class="field photo-field">
             <span>Photos of your junk (optional)</span>
             <span class="photo-help">Up to 5. Helps us lock in your price before we come out.</span>
-            <label class="btn photo-btn" for="photo-input">+ Add photos</label>
+            <button type="button" class="btn photo-btn" aria-controls="photo-input">+ Add photos</button>
             <input type="file" id="photo-input" accept="image/*" multiple hidden>
             <div class="photo-thumbs" id="photo-thumbs"></div>
             <p class="photo-count" id="photo-count" hidden></p>
@@ -158,15 +165,25 @@
           <label class="field">Anything else we should know? (optional)
             <textarea name="notes" rows="3" maxlength="1000" placeholder="Gate code, basement, items in the backyard..."></textarea>
           </label>
+          <fieldset class="reach" id="q-reach">
+            <legend>Best way to reach you</legend>
+            <label><input type="radio" name="reach" value="text"> Text</label>
+            <label><input type="radio" name="reach" value="call"> Call</label>
+            <label><input type="radio" name="reach" value="email" checked> Just email</label>
+          </fieldset>
+          <label class="field" id="q-phone" hidden>Mobile phone
+            <input type="tel" name="reach_phone" autocomplete="tel" inputmode="tel" placeholder="(816) 555-0123" maxlength="20">
+          </label>
+          <p class="sms-consent" id="sms-consent" hidden>By choosing Text, you agree that KC Junk Haulers can text this number about your quote and pickup. Message frequency varies. Msg &amp; data rates may apply. Reply STOP to opt out or HELP for help. Consent is not a condition of service. Your quote link comes by email either way.</p>
           <div class="hp" aria-hidden="true">
             <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
           </div>
           <p class="form-error" id="quote-error" role="alert" hidden></p>
+          <p class="form-note consent-line">By sending, you agree to our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p>
           <button type="submit" class="btn btn-block" id="quote-submit">Request My Quote</button>
           <p class="sent-msg" id="sent-msg" role="status" tabindex="-1" hidden></p>
           <button type="button" class="link-btn" id="to-quote" hidden>Switch back to the instant quote</button>
           <p class="form-note" id="not-you" hidden></p>
-          <p class="form-note">By sending, you agree to our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p>
         </form>
       </div>
     </div>
@@ -175,7 +192,7 @@
   <section class="gtk-wrap">
     <div class="gtk">
       <h2>Good to know</h2>
-      <p>We don't take paint, chemicals, propane or asbestos. Payment is due before we leave, by card, cash or Venmo. Not home? Pay ahead and we'll haul it away. Cancellations with less than 24 hours' notice are $50.</p>
+      <p>We don't take paint, chemicals, propane or asbestos. Payment is due when the job is done. We email you an invoice, and you can pay by card through it or by check or cash. Not home? Pay ahead and we'll haul it away. Cancellations with less than 24 hours' notice are $50.</p>
     </div>
   </section>
 
@@ -201,8 +218,8 @@
 <script src="js/config.js?v=8"></script>
 <script src="js/visit.js?v=2"></script>
 <script src="js/zip-tiers.js?v=1"></script>
-<script src="js/prices.js?v=1"></script>
-<script src="js/quote.js?v=14"></script>
+<script src="js/prices.js?v=2"></script>
+<script src="js/quote.js?v=15"></script>
 <script src="js/fx.js?v=1" defer></script>
 </body>
 </html>
