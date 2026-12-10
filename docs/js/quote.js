@@ -37,7 +37,7 @@
     flex: { name: 'load-bigger-than-one-trailer', w: 1200, h: 799 }
   };
 
-  var state = { load: null, qty: {}, sent: false, beds: 0, mil: false };
+  var state = { load: null, qty: {}, sent: false, beds: 0, mil: false, matOne: '' }; // matOne: '' (not answered) | 'yes' | 'no'
 
   var money = function (n) { return '$' + n.toLocaleString('en-US'); };
   var $ = function (id) { return document.getElementById(id); };
@@ -236,6 +236,31 @@
     img.alt = alt;
   }
 
+  /* ---------- "Is the mattress your one item?" (Single item + mattress group) ---------- */
+  var matBox = $('mat-one'), matShown = false;
+  if (matBox) matBox.addEventListener('change', function (e) {
+    if (e.target && e.target.name === 'mat_one') { state.matOne = e.target.value === 'yes' ? 'yes' : 'no'; render(); }
+  });
+  function renderMatOne(c) {
+    if (!matBox) return;
+    var show = !!c.askOne;
+    matBox.hidden = !show;
+    if (show) {
+      var m = c.m, bs = c.bs, n = m + bs, set = m > 0 && bs > 0;
+      var q = n === 1 ? (m ? 'Is the mattress or sleeper sofa your one item?' : 'Is the box spring your one item?')
+        : set && n === 2 ? 'Are the mattress and box spring your one item?'
+        : !bs ? 'Is one of the mattresses your one item?' : !m ? 'Is one of the box springs your one item?' : 'Is a mattress set your one item?';
+      var yes = (set ? MO.set : MO.one) + (n - (set ? 2 : 1)) * P.addons.mat, no = P.loads.s + n * P.addons.mat;
+      $('mat-one-q').textContent = q;
+      $('mat-one-note').textContent = 'Yes is ' + money(yes) + '. No is ' + money(P.loads.s) + ' for your other item plus ' + money(n * P.addons.mat) + '.';
+      [].forEach.call(matBox.querySelectorAll('input[name="mat_one"]'), function (r) { r.checked = r.value === state.matOne; });
+      if (!matShown) $('mat-one-live').textContent = 'New question below: ' + q;
+    } else if (matShown) {
+      $('mat-one-live').textContent = '';
+    }
+    matShown = show;
+  }
+
   /* ---------- Pricing (same math as the mock) ---------- */
   var current = {};
   function compute() {
@@ -262,8 +287,12 @@
     // One piece $99, a mattress + box spring set $129, each extra piece +$50 (prices.js mattressOnly + addons.mat).
     // Also when Step 1 says "Single item" and the only items are mattresses/box springs: the mattress IS the single
     // item, so it gets the mattress price, not $150 + $50 (fix 12/10).
+    // 12/10 follow-up: with "Single item" we ASK "Is the mattress your one item?" (Step 2). Yes = mattress price.
+    // No or not answered = $150 single item + $50 per mattress/box spring, so a couch + mattress is never undercharged.
     var m = q.mat || 0, bs = q.bs || 0;
-    var onlyMat = !big && (!chosen || chosen.id === 's') && (m + bs) > 0 && EXTRAS.every(function (a) { return a.id === 'mat' || a.id === 'bs' || a.id === 'st' || !(q[a.id] > 0); });
+    var matItems = (m + bs) > 0 && EXTRAS.every(function (a) { return a.id === 'mat' || a.id === 'bs' || a.id === 'st' || !(q[a.id] > 0); });
+    var askOne = !big && !!chosen && chosen.id === 's' && matItems;
+    var onlyMat = !big && matItems && (!chosen || (askOne && state.matOne === 'yes'));
     if (onlyMat) {
       var set = m > 0 && bs > 0, rest = m + bs - (set ? 2 : 1);
       total += (set ? MO.set : MO.one) + rest * P.addons.mat - (m + bs) * P.addons.mat - (chosen ? chosen.price : 0);
@@ -285,7 +314,7 @@
     }
     return {
       chosen: chosen, big: big, beyond: beyond, capped: capped, rTxt: rTxt, tTxt: tTxt, bigMoney: bigMoney, trailers: trailers,
-      lines: lines, total: total, asked: asked,
+      lines: lines, total: total, asked: asked, askOne: askOne, m: m, bs: bs,
       totalText: beyond ? 'Free on-site estimate' : (asked && total === 0) ? 'Priced on site' : (asked || capped) ? money(total) + '+' : money(total)
     };
   }
@@ -328,6 +357,9 @@
       extraEls[i].qty.textContent = String(n);
       extraEls[i].card.classList.toggle('on', n > 0);
     });
+
+    // "Is the mattress your one item?" (only with Single item + only mattresses/box springs)
+    renderMatOne(c);
 
     // Estimate
     var box = $('lines');
@@ -461,6 +493,7 @@
     payload.load = c.big ? null : state.load;
     payload.bigTier = c.big;
     payload.addons = addons;
+    if (c.askOne) payload.matOne = state.matOne || 'unanswered'; // backend prices "unanswered" as No
     if (!onsite) payload.military = state.mil;
     payload.notes = fNotes.value.trim();
     payload.lines = c.lines.map(function (ln) { return { label: ln.label, amt: ln.amt }; });

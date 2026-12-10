@@ -31,6 +31,9 @@
 <style>
 .skip-link{position:absolute;left:-9999px;top:8px;z-index:1000;background:#1F3324;color:#F6F1E7;padding:12px 16px;border-radius:8px;font:700 16px Inter,sans-serif}
 .skip-link:focus{left:8px}
+.mat-one{background:#FFFFFF;border:2px solid #A04714;border-radius:14px;padding:14px 16px;box-shadow:0 6px 18px rgba(31,51,36,.06)}
+.mat-one legend{float:left;width:100%;font-size:17px;font-weight:700;margin-bottom:10px;color:#1F3324}
+.mat-one label:focus-within{outline:3px solid #A04714;outline-offset:2px}
 .sms-consent{display:block;margin-top:8px;font-size:13px;line-height:1.5;color:#3B4A3E}
 .consent-line{margin:0 0 10px}
 </style>
@@ -94,6 +97,13 @@
     <h2 class="q-h2">Anything special?</h2>
     <p class="q-lede">Tap + for any of these. Everything else is covered by your load size. Big or heavy items get a quick custom price.</p>
     <div class="kc-three" id="extras"></div>
+    <span class="sr-only" id="mat-one-live" aria-live="polite"></span>
+    <fieldset class="reach mat-one" id="mat-one" hidden>
+      <legend id="mat-one-q">Is the mattress your one item?</legend>
+      <label><input type="radio" name="mat_one" value="yes"> Yes</label>
+      <label><input type="radio" name="mat_one" value="no"> No, I have something else too</label>
+      <span class="reach-note" id="mat-one-note"></span>
+    </fieldset>
   </section>
 
   <section id="quote">
@@ -218,8 +228,8 @@
 <script src="js/config.js?v=8"></script>
 <script src="js/visit.js?v=2"></script>
 <script src="js/zip-tiers.js?v=1"></script>
-<script src="js/prices.js?v=3"></script>
-<script src="js/quote.js?v=16"></script>
+<script src="js/prices.js?v=4"></script>
+<script src="js/quote.js?v=17"></script>
 <script src="js/fx.js?v=1" defer></script>
 </body>
 </html>

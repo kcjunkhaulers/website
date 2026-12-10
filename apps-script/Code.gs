@@ -302,13 +302,17 @@ function summary_(label, w, d) {
     'Name: ' + (w.name || '') + '\nEmail: ' + (w.email || '') + (d.phone ? '\nPhone: ' + d.phone : '') +
     '\nAddress: ' + [a.street, a.city, a.zip || w.zip].filter(Boolean).join(', ') +
     ((d.lines || []).length ? '\n\nCalculator:\n' + d.lines.map(function (l) { return '• ' + l.label + '  ' + (l.amt || ''); }).join('\n') : '') +
-    (d.total ? '\nEstimated total: ' + d.total : '') + (d.military ? '\nMilitary/first responder 10% off' : '') +
+    (d.total ? '\nEstimated total: ' + d.total : '') + matOneTxt_(d) + (d.military ? '\nMilitary/first responder 10% off' : '') +
     (d.days ? '\nBest days/times: ' + d.days : '') + (d.notes ? '\nCustomer notes: ' + d.notes : '') +
     (d.photoCount ? '\nPhotos: ' + d.photoCount + ' (attached to the hello@ website email)' : '') + (d.src ? '\nSource: ' + d.src : '');
 }
 
+function matOneTxt_(d) { // answer to "Is the mattress your one item?" (only sent with Single item + mattresses)
+  if (!d.matOne) return '';
+  return '\nMattress is the one item: ' + (d.matOne === 'yes' ? 'Yes (mattress price)' : d.matOne === 'no' ? 'No (single item + mattress add-on)' : 'Not answered (priced as No)');
+}
 function brief_(head, d) {
-  return head + (d.reach === 'call' ? '\nCALL ME' : d.reach === 'text' ? '\nText me' : '') + (d.photoCount ? '\nPhotos: ' + d.photoCount + ' (attached to the hello@ website email)' : '') + (d.src ? '\nSource: ' + d.src : '') + (d.phone ? '\nPhone: ' + d.phone : '') + (d.military ? '\nMilitary/first responder 10% off' : '') +
+  return head + matOneTxt_(d) + (d.reach === 'call' ? '\nCALL ME' : d.reach === 'text' ? '\nText me' : '') + (d.photoCount ? '\nPhotos: ' + d.photoCount + ' (attached to the hello@ website email)' : '') + (d.src ? '\nSource: ' + d.src : '') + (d.phone ? '\nPhone: ' + d.phone : '') + (d.military ? '\nMilitary/first responder 10% off' : '') +
     (d.days ? '\nBest times: ' + d.days : '') + (d.notes ? '\nCustomer notes: ' + d.notes : '');
 }
 
@@ -376,9 +380,11 @@ function quoteLines_(d) {
   const num = function (k) { const n = Math.floor(Number(a[k] || 0)); return n > 0 ? Math.min(n, 20) : 0; };
   // Mattress-only job (12/10, same rule as the website): no load and no other items. One piece $99, a mattress +
   // box spring set $129, each extra piece the normal mattress add-on. Stairs and the trip fee still add.
-  // "Single item" + only mattresses/box springs counts too: the mattress is the single item (fix 12/10).
+  // "Single item" + only mattresses/box springs counts ONLY when the customer answered Yes to "Is the mattress your
+  // one item?" (d.matOne). No or missing = $150 single item + $50 per mattress/box spring, never undercharge (12/10).
   const MO = P.mattressOnly || { one: 99, set: 129 }, m = num('mat'), bs = num('bs');
-  const onlyMat = tier <= 0 && (!LOADS[d.load] || d.load === 's') && m + bs > 0 && ['fr', 'tv', 'big', 'dirt'].every(function (k) { return !num(k); });
+  const oneYes = String(d.matOne || '').toLowerCase() === 'yes';
+  const onlyMat = tier <= 0 && (!LOADS[d.load] || (d.load === 's' && oneYes)) && m + bs > 0 && ['fr', 'tv', 'big', 'dirt'].every(function (k) { return !num(k); });
   if (tier > 0) {
     const TIER = [0, P.loads.q, P.loads.h, P.loads.t];
     const price = Math.floor(tier / 4) * P.loads.f + TIER[tier % 4];
@@ -560,6 +566,7 @@ function notifyTeam_(d, label, jobber, links, photos) {
       row('Email', d.email ? '<a href="mailto:' + esc_(d.email) + '" style="color:#1F3324">' + esc_(d.email) + '</a>' : '') +
       row('Phone', d.phone ? '<a href="tel:' + esc_(d.phone) + '" style="color:#1F3324">' + esc_(d.phone) + '</a>' : '') +
       row('Best times', esc_(d.days || d.window || '')) + row('Military', d.military ? '10% off applied' : '') +
+      row('Mattress = one item', esc_(matOneTxt_(d).replace(/^\nMattress is the one item: /, ''))) +
       row('Notes', esc_(d.notes || '')) +
       row('Photos', photos.length ? photos.length + ' attached' : '') + row('Contact by', esc_(d.reach && d.reach !== 'email' ? d.reach : '')) + row('Came from', esc_(srcLabel_(d.src || ''))) + row('Visitor #', esc_(d.visitor || '')) +
     '</table></td></tr>' +
@@ -645,6 +652,7 @@ function clean_(d) {
   if (out.src) out.src = String(out.src).toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
   if (out.phone) { const p = String(out.phone).replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); out.phone = p.length === 10 ? p : ''; }
   if (out.reach && ['text', 'call', 'email'].indexOf(out.reach) < 0) out.reach = 'email';
+  if (out.matOne != null && out.matOne !== '') { const v = String(out.matOne).toLowerCase(); out.matOne = v === 'yes' || v === 'no' ? v : 'unanswered'; }
   if (out.visitor) out.visitor = String(out.visitor).replace(/[^a-z0-9]/g, '').slice(0, 12);
   return out;
 }
