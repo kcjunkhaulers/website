@@ -126,7 +126,8 @@ function handleQuote_(d, photos) {
   let jobber = null, approveUrl = '', quoteUrl = '';
   if (jobberReady_()) {
     try {
-      const clientId = (lead && lead.clientId) || createClient_(who);
+      const clientId = (lead && lead.clientId) || createClient_(who, d.phone);
+      if (lead && lead.clientId && d.phone) addPhone_(clientId, d.phone); // picked Text/Call on the quote page
       const propertyId = createProperty_(clientId, d.address || {}, who.zip);
       const q = createQuote_(clientId, propertyId, lead && lead.requestId, d, who);
       const reqId = (lead && lead.requestId) || '';
@@ -307,7 +308,7 @@ function summary_(label, w, d) {
 }
 
 function brief_(head, d) {
-  return head + (d.photoCount ? '\nPhotos: ' + d.photoCount + ' (attached to the hello@ website email)' : '') + (d.src ? '\nSource: ' + d.src : '') + (d.phone ? '\nPhone: ' + d.phone : '') + (d.military ? '\nMilitary/first responder 10% off' : '') +
+  return head + (d.reach === 'call' ? '\nCALL ME' : d.reach === 'text' ? '\nText me' : '') + (d.photoCount ? '\nPhotos: ' + d.photoCount + ' (attached to the hello@ website email)' : '') + (d.src ? '\nSource: ' + d.src : '') + (d.phone ? '\nPhone: ' + d.phone : '') + (d.military ? '\nMilitary/first responder 10% off' : '') +
     (d.days ? '\nBest times: ' + d.days : '') + (d.notes ? '\nCustomer notes: ' + d.notes : '');
 }
 
@@ -361,14 +362,14 @@ function prices_() {
     const j = t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1); const P = JSON.parse(j);
     if (P.loads && P.addons) { c.put('KCJH_PRICES', JSON.stringify(P), 600); return P; }
   } catch (e) {}
-  return { loads: { s: 150, q: 225, h: 350, t: 500, f: 650 }, addons: { mat: 50, fr: 50, tv: 25, st: 25, carry: 40 } };
+  return { loads: { s: 150, q: 225, h: 350, t: 500, f: 650 }, addons: { mat: 50, fr: 50, tv: 25, st: 25, carry: 40 }, mattressOnly: { one: 99, set: 129 } };
 }
 
 /** Our price book → Jobber line items (prices come from the master list). */
 function quoteLines_(d) {
   const P = prices_();
   const LOADS = { s: ['Single item', P.loads.s], q: ['1/4 trailer', P.loads.q], h: ['1/2 trailer', P.loads.h], t: ['3/4 trailer', P.loads.t], f: ['Full trailer', P.loads.f] };
-  const ADD = { mat: ['Mattress', P.addons.mat], fr: ['Freon item', P.addons.fr], tv: ['Electronics/tire', P.addons.tv], st: ['Stairs (per flight)', P.addons.st] };
+  const ADD = { mat: ['Mattress', P.addons.mat], bs: ['Box spring', P.addons.mat], fr: ['Freon item', P.addons.fr], tv: ['Electronics/tire', P.addons.tv], st: ['Stairs (per flight)', P.addons.st] };
   const out = [];
   const tier = Number(d.bigTier || 0);
   if (tier > 0) {
@@ -379,13 +380,23 @@ function quoteLines_(d) {
     out.push({ name: LOADS[d.load][0], qty: 1, price: LOADS[d.load][1] });
   }
   const a = d.addons || {};
-  Object.keys(ADD).forEach(function (k) { const n = Number(a[k] || 0); if (n > 0) out.push({ name: ADD[k][0], qty: n, price: ADD[k][1] }); });
-  if (Number(a.big || 0) > 0) out.push({ name: 'Large item', description: 'Price on site', qty: Number(a.big), price: 0 });
-  if (Number(a.dirt || 0) > 0) out.push({ name: 'Heavy material', description: 'Price on site', qty: Number(a.dirt), price: 0 });
+  const num = function (k) { const n = Math.floor(Number(a[k] || 0)); return n > 0 ? Math.min(n, 20) : 0; };
+  // Mattress-only job (12/10, same rule as the website): no load and no other items. One piece $99, a mattress +
+  // box spring set $129, each extra piece the normal mattress add-on. Stairs and the trip fee still add.
+  const MO = P.mattressOnly || { one: 99, set: 129 }, m = num('mat'), bs = num('bs');
+  const onlyMat = tier <= 0 && !LOADS[d.load] && m + bs > 0 && ['fr', 'tv', 'big', 'dirt'].every(function (k) { return !num(k); });
+  if (onlyMat) {
+    const set = m > 0 && bs > 0, rest = m + bs - (set ? 2 : 1);
+    out.push({ name: set ? 'Mattress + box spring pickup' : 'Mattress pickup', qty: 1, price: set ? MO.set : MO.one });
+    if (rest) out.push({ name: 'Extra mattress or box spring', qty: rest, price: P.addons.mat });
+  }
+  Object.keys(ADD).forEach(function (k) { if (onlyMat && (k === 'mat' || k === 'bs')) return; const n = num(k); if (n > 0) out.push({ name: ADD[k][0], qty: n, price: ADD[k][1] }); });
+  if (num('big')) out.push({ name: 'Large item', description: 'Price on site', qty: num('big'), price: 0 });
+  if (num('dirt')) out.push({ name: 'Heavy material', description: 'Price on site', qty: num('dirt'), price: 0 });
   if (!out.length) out.push({ name: 'Junk removal', description: 'Size TBD', qty: 1, price: 0 });
   // Minimum charge (same rule as the website): add-ons alone still cost at least a single-item pickup.
   const sub = out.reduce(function (t, li) { return t + li.price * li.qty; }, 0);
-  if (tier <= 0 && !LOADS[d.load] && sub > 0 && sub < P.loads.s) out.push({ name: 'Minimum pickup', description: 'Single item price minimum', qty: 1, price: P.loads.s - sub });
+  if (!onlyMat && tier <= 0 && !LOADS[d.load] && sub > 0 && sub < P.loads.s) out.push({ name: 'Minimum pickup', description: 'Single item price minimum', qty: 1, price: P.loads.s - sub });
   const trip = tripFee_((d.address && d.address.zip) || d.zip);
   if (trip && trip.tier && trip.tier < 3) out.push({ name: trip.label, qty: 1, price: trip.fee });
   if (trip && trip.tier === 3) out.push({ name: trip.label, description: 'Over 40 miles: price confirmed by us', qty: 1, price: 0 });

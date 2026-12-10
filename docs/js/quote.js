@@ -2,6 +2,7 @@
 (function () {
   "use strict";
   var P = window.KCJH_PRICES; // master price list: js/prices.js
+  var MO = P.mattressOnly || { one: 99, set: 129 }; // mattress-only job prices (12/10)
 
   var LOADS = [
     { id: 's', beds: '1 item', sub: 'Single item', ex: 'One couch, one appliance or a few bags', price: P.loads.s, fill: 0 },
@@ -11,7 +12,8 @@
     { id: 'f', beds: '4 pickup beds', sub: 'Full trailer · 12.5 cubic yards', ex: 'A two-car garage or studio apartment', price: P.loads.f, fill: 4 }
   ];
   var ADDONS = [
-    { id: 'mat', name: 'Mattress, box spring or sleeper sofa', note: '+$' + P.addons.mat + ' each', price: P.addons.mat },
+    { id: 'mat', name: 'Mattress or sleeper sofa', note: '$' + MO.one + ' on its own, skip Step 1 · +$' + P.addons.mat + ' with a load', price: P.addons.mat },
+    { id: 'bs', name: 'Box spring', note: '$' + MO.set + ' with one mattress on its own · +$' + P.addons.mat + ' with a load', price: P.addons.mat },
     { id: 'fr', name: 'Fridge, freezer or AC', note: '+$' + P.addons.fr + ' each (Freon removal)', price: P.addons.fr },
     { id: 'tv', name: 'Electronics or tires', note: 'TVs, monitors, computers, tires · +$' + P.addons.tv + ' each', price: P.addons.tv },
     { id: 'st', name: 'Flights of stairs', note: '+$' + P.addons.st + ' per flight, up or down', price: P.addons.st }
@@ -52,6 +54,17 @@
   var F = function (n) { return form.elements.namedItem(n); };
   var fName = F('name'), fEmail = F('email'), fZip = F('zip'), fNotes = F('notes');
   var fStreet = F('street'), fCity = F('city'), fPhone = F('phone'), fDays = F('days'), fHp = F('website');
+  var fReachPhone = F('reach_phone');
+
+  /* ---------- Best way to reach you: phone box when Text/Call, SMS consent only when Text ---------- */
+  function reachVal() { var r = form.querySelector('input[name="reach"]:checked'); return r ? r.value : 'email'; }
+  function showReach() {
+    var v = reachVal();
+    $('q-phone').hidden = v === 'email' || mode === 'onsite'; // on-site mode already asks for a phone
+    $('sms-consent').hidden = v !== 'text';
+    if ($('q-phone').hidden) K.markField(fReachPhone, '');
+  }
+  $('q-reach').addEventListener('change', showReach);
 
   /* ---------- Optional photos (shrunk on the device, sent with the quote) ---------- */
   var MAX_PHOTOS = 5, photos = [];
@@ -64,6 +77,8 @@
     var input = $('photo-input'), box = $('photo-thumbs'), cnt = $('photo-count');
     if (!input) return;
     var btn = document.querySelector('.photo-btn');
+    // A real button (keyboard and screen reader reachable) that opens the hidden file picker.
+    btn.addEventListener('click', function () { input.click(); });
     function shrink(file) {
       return new Promise(function (res) {
         var img = new Image();
@@ -243,8 +258,21 @@
       var n = q[a.id] || 0;
       if (n) { total += n * a.price; if (a.ask) asked = true; lines.push({ label: a.name + ' × ' + n, amt: a.ask ? 'We quote' : (a.price ? money(n * a.price) : 'Included') }); }
     });
-    // Minimum charge: extras alone (e.g. one mattress) still cost at least a single-item pickup (prices.js loads.s).
-    if (!beyond && !big && !chosen && total > 0 && total < P.loads.s) { lines.push({ label: 'Minimum pickup (single item price)', amt: money(P.loads.s - total) }); total = P.loads.s; }
+    // Mattress-only job (12/10): no load and no other items, only mattresses/box springs (stairs still add).
+    // One piece $99, a mattress + box spring set $129, each extra piece +$50 (prices.js mattressOnly + addons.mat).
+    var m = q.mat || 0, bs = q.bs || 0;
+    var onlyMat = !big && !chosen && (m + bs) > 0 && EXTRAS.every(function (a) { return a.id === 'mat' || a.id === 'bs' || a.id === 'st' || !(q[a.id] > 0); });
+    if (onlyMat) {
+      var set = m > 0 && bs > 0, rest = m + bs - (set ? 2 : 1);
+      total += (set ? MO.set : MO.one) + rest * P.addons.mat - (m + bs) * P.addons.mat;
+      lines = lines.filter(function (l) { return !/^(Mattress or sleeper sofa|Box spring) ×/.test(l.label); });
+      lines.splice(1, 0, { label: set ? 'Mattress + box spring pickup' : 'Mattress pickup', amt: money(set ? MO.set : MO.one) });
+      if (rest) lines.splice(2, 0, { label: 'Extra mattress or box spring × ' + rest, amt: money(rest * P.addons.mat) });
+    }
+    // Something picked in Step 2 only: drop the "pick Step 1" placeholder line.
+    if (!big && !chosen && (total > 0 || asked)) lines.shift();
+    // Minimum charge: extras alone (e.g. one fridge) still cost at least a single-item pickup (prices.js loads.s).
+    if (!onlyMat && !beyond && !big && !chosen && total > 0 && total < P.loads.s) { lines.push({ label: 'Minimum pickup (single item price)', amt: money(P.loads.s - total) }); total = P.loads.s; }
     if (state.mil && !beyond && total > 0) { var disc = Math.round(total * 0.1); lines.push({ label: 'Military & first responder (10% off)', amt: '−' + money(disc) }); total -= disc; }
     var trip = window.KCJH_TRIP ? window.KCJH_TRIP(fZip.value) : null;
     if (trip && trip.tier && !beyond) {
@@ -339,6 +367,7 @@
     if (!on) K.markField(fPhone, '');
     submit.textContent = LABEL[m];
     err.hidden = true;
+    showReach();
   }
 
   $('to-onsite').addEventListener('click', function () {
@@ -352,7 +381,7 @@
   });
 
   // Clear a field's message as soon as it is edited.
-  [fName, fEmail, fZip, fStreet, fCity, fPhone].forEach(function (f) {
+  [fName, fEmail, fZip, fStreet, fCity, fPhone, fReachPhone].forEach(function (f) {
     f.addEventListener('input', function () { if (f.getAttribute('aria-invalid') === 'true') K.markField(f, ''); });
     if (f === fZip) f.addEventListener('input', function () { render(); });
   });
@@ -403,6 +432,12 @@
       var pd = phoneDigits(phone);
       if (!K.markField(fPhone, !phone ? 'Please enter a phone number so we can set a time.' : pd.length === 10 ? '' : 'Please enter a 10-digit phone number.')) bad.push(fPhone);
     }
+    var reach = reachVal();
+    if (!onsite && reach !== 'email') {
+      phone = fReachPhone.value.trim();
+      var rd = phoneDigits(phone);
+      if (!K.markField(fReachPhone, !phone ? 'Please enter your mobile number, or pick Just email.' : rd.length === 10 ? '' : 'Please enter a 10-digit phone number.')) bad.push(fReachPhone);
+    }
     if (bad.length) {
       err.hidden = true;
       bad[0].focus();
@@ -415,7 +450,8 @@
     var code = ident ? ident.code : '';
     var payload = { type: onsite ? 'onsite' : 'quote', code: code };
     if (!code) { payload.name = name || ''; payload.email = email || ''; }
-    if (onsite) payload.phone = phone;
+    if (phone) payload.phone = phone;
+    payload.reach = reach;
     payload.address = { street: street, city: city, zip: zip };
     if (onsite) payload.days = fDays.value.trim();
     payload.load = c.big ? null : state.load;
