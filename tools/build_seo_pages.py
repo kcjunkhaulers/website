@@ -100,6 +100,22 @@ TAKE = ['Furniture and couch removal', 'Mattress disposal', 'Appliance removal',
 LOADROWS = [('Single item', L['s']), ('1 pickup bed · ¼ trailer', L['q']), ('2 pickup beds · ½ trailer', L['h']), ('3 pickup beds · ¾ trailer', L['t']), ('4 pickup beds · full trailer', L['f'])]
 e = html.escape
 
+# ---------- other names people search (his list 12/11; skipped: asset liquidation, environmental services,
+# property restoration, property recovery, clean sweep, space reclamation = claims we don't do / brand / no searches)
+AKA = {'couch-removal': ['furniture haul-away', 'load and haul'], 'appliance-removal': ['appliance haul-away', 'appliance disposal services'], 'mattress-removal': ['mattress disposal services', 'mattress haul-away'], 'hot-tub-removal': ['bulk removal', 'heavy item haul-away'], 'garage-cleanout': ['cleanouts', 'clear-outs', 'residential cleanouts', 'decluttering', 'space clearing'], 'estate-cleanout': ['estate clearing', 'residential clearing', 'property clearing'], 'yard-waste-removal': ['debris removal', 'debris management', 'refuse removal', 'material removal', 'waste hauling', 'site clearing'], 'electronics-removal': ['electronics disposal services', 'e-waste removal'], 'office-furniture-removal': ['office clear-outs', 'bulk removal', 'load and haul'], 'rental-cleanout': ['property clearing', 'total property clearing', 'property clearing and hauling', 'make-ready services', 'property refresh'], 'shed-demolition': ['site clearing', 'debris removal'], 'hoarder-cleanout': ['decluttering', 'residential cleanouts', 'total property clearing']}
+def aka_line(slug):
+    t = AKA.get(slug, [])
+    if not t: return ''
+    words = t[0] if len(t) == 1 else ', '.join(t[:-1]) + ' or ' + t[-1]
+    return f'  <p>Some people call this {e(words)}. Same crew, same upfront price.</p>\n'
+HUB_AKA = [('index.html', 'Hauling, waste hauling, load and haul, haul-away services'),
+           ('yard-waste-removal.html', 'Debris removal, debris management, refuse removal, material removal'),
+           ('index.html', 'Waste removal, disposal services, bulk removal'),
+           ('garage-cleanout.html', 'Cleanouts, clear-outs, residential cleanouts, decluttering, space clearing'),
+           ('estate-cleanout.html', 'Estate clearing and residential clearing'),
+           ('rental-cleanout.html', 'Property clearing, total property clearing, property clearing and hauling, make-ready services, property refresh'),
+           ('shed-demolition.html', 'Site clearing (sheds, playsets, decks, yard debris)')]
+
 
 def page(path, title, desc, h1, body, schema, crumbs):
     crumb = {"@type": "BreadcrumbList", "itemListElement": [
@@ -123,7 +139,7 @@ def page(path, title, desc, h1, body, schema, crumbs):
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
 <link rel="stylesheet" href="css/site.css?v=25">
-<link rel="stylesheet" href="css/local.css?v=1">
+<link rel="stylesheet" href="css/local.css?v=2">
 <script type="application/ld+json">
 {json.dumps(graph, ensure_ascii=False)}
 </script>
@@ -222,7 +238,7 @@ for slug, city, st, county, near in (CITIES if BUILD_CITIES else []):
 city_links = (' '.join(f'<a href="junk-removal-{c[0]}.html">{e(c[1])}</a>' for c in CITIES) if BUILD_CITIES else ', '.join(e(c[1]) for c in CITIES) + ' and')
 for s in SERVICES:
     body = f'''  <p class="sub">{e(s["lede"])} Serving the greater Kansas City metro on both sides of State Line.</p>
-  <h2>{e(s["name"])} prices</h2>
+{aka_line(s["slug"])}  <h2>{e(s["name"])} prices</h2>
 {price_table(s["price"])}
   <p class="muted">Loading, hauling and disposal included. {e(TRIP)}</p>
 {cta('Price It Now')}
@@ -235,6 +251,7 @@ for s in SERVICES:
 {cta()}'''
     svc = {"@type": "Service", "serviceType": s['name'], "provider": BIZ, "areaServed": {"@type": "City", "name": "Kansas City, MO"},
            "url": f"{SITE}/{s['slug']}.html"}
+    if AKA.get(s['slug']): svc["alternateName"] = AKA[s['slug']]
     page(f'{s["slug"]}.html', f'{s["name"]} Kansas City | KC Junk Haulers',
          f'{s["lede"]} Affordable upfront prices, veteran owned, 7 days a week in the Kansas City metro.',
          f'{s["name"]} in Kansas City', body, [svc, faq_schema(s['faq'])],
@@ -246,6 +263,9 @@ lst = lambda cs: ''.join((f'<li><a href="junk-removal-{c[0]}.html">{e(c[1])}</a>
 body = f'''  <p class="sub">Affordable junk removal for the greater Kansas City metro, seven days a week, 7 AM to 7 PM. Upfront prices, and we donate what we can.</p>
   <h2>Services</h2>
   <ul class="hub">{''.join(f'<li><a href="{s["slug"]}.html">{e(s["name"])}</a></li>' for s in SERVICES)}</ul>
+  <h2>What people call what we do</h2>
+  <p>Junk removal goes by a lot of names. Whatever you call it, it's the same crew and the same upfront price.</p>
+  <ul class="hub one-col">{''.join(f'<li><a href="{u}">{e(t)}</a></li>' for u, t in HUB_AKA)}</ul>
   <h2>Kansas</h2>
   <ul class="hub">{lst(ks)}<li>Mission</li><li>Mission Hills</li></ul>
   <h2>Missouri</h2>
@@ -255,7 +275,7 @@ body = f'''  <p class="sub">Affordable junk removal for the greater Kansas City 
   <p class="muted">{e(TRIP)}</p>
 {cta()}'''
 page('service-areas.html', 'Junk Removal Areas & Services in Kansas City | KC Junk Haulers',
-     'Every Kansas City area and junk removal service we offer: furniture, appliances, mattresses, TVs, yard waste, hot tubs, office furniture, shed demolition, garage, estate, rental and hoarder cleanouts.',
+     'Every Kansas City area and junk removal service we offer: furniture, appliances, mattresses, TVs, yard waste, hot tubs, office furniture, shed demolition, garage, estate, rental and hoarder cleanouts. Hauling, debris removal and property clearing.',
      'Areas & Services', body, [], [('Home', ''), ('Areas & services', 'service-areas.html')])
 
 # ---------- sitemap ----------

@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crew App W-2 (mock) | KC Junk Haulers</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#14231A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+:root{--forest:#14231A;--forest2:#1F3324;--cream:#F6F1E7;--sand:#E9E2D3;--rust:#A04714;--tan:#E8A06E;--ink:#1F3324;--mute:#6B7568;--ok:#3E7B4F}
+*{box-sizing:border-box}html,body{margin:0}
+body{font-family:Inter,system-ui,sans-serif;background:#0B140F;color:var(--ink);-webkit-font-smoothing:antialiased}
+.app{max-width:440px;margin:0 auto;min-height:100svh;background:var(--cream);position:relative;overflow:hidden}
+.screen{display:none;padding-bottom:96px}.screen.on{display:block}
+/* top bar */
+.top{position:relative;padding:18px 20px 26px;color:var(--cream);background:radial-gradient(120% 140% at 100% 0%,#2A4A35 0%,var(--forest) 62%);overflow:hidden}
+.top::after{content:"";position:absolute;width:260px;height:260px;right:-90px;top:-120px;border-radius:50%;background:radial-gradient(circle,rgba(232,160,110,.22),transparent 65%)}
+.bar{display:flex;align-items:center;justify-content:space-between}
+.bar img{height:44px}
+.chip{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;border:1px solid rgba(246,241,231,.35);border-radius:999px;padding:6px 10px;background:rgba(255,255,255,.06)}
+.hello{margin:22px 0 2px;font-family:Fraunces,Georgia,serif;font-size:34px;line-height:1.05}
+.cid{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--tan)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:18px}
+.stat{background:rgba(246,241,231,.07);border:1px solid rgba(246,241,231,.14);border-radius:14px;padding:10px 12px}
+.stat b{display:block;font-family:Fraunces,serif;font-size:22px}
+.stat span{font-size:11px;color:#C9D3C3;text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.wrap{padding:18px 16px 0}
+h2{font-family:Fraunces,Georgia,serif;font-size:22px;margin:18px 4px 10px}
+.kick{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--rust);margin:0 4px}
+/* cards */
+.card{background:#fff;border:1px solid #ECE4D4;border-radius:18px;padding:16px;box-shadow:0 8px 22px rgba(31,51,36,.07);margin-bottom:12px}
+.job{display:grid;grid-template-columns:62px 1fr;gap:14px;align-items:center}
+.date{background:var(--forest2);color:var(--cream);border-radius:14px;text-align:center;padding:8px 0}
+.date small{display:block;font-size:10px;font-weight:800;letter-spacing:.12em;color:var(--tan)}
+.date b{font-family:Fraunces,serif;font-size:24px;line-height:1.05}
+.jt{font-weight:700;font-size:16px}.jm{font-size:13.5px;color:var(--mute);margin-top:3px;line-height:1.4}
+.pay{display:inline-block;margin-top:6px;font-size:12px;font-weight:800;color:var(--ok);background:#E6F0E6;border-radius:999px;padding:3px 9px}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border:0;border-radius:14px;background:var(--rust);color:#fff;font:700 16px Inter,sans-serif;text-decoration:none;cursor:pointer;box-shadow:0 8px 18px rgba(160,71,20,.28);margin-top:12px}
+.btn.dark{background:var(--forest2);box-shadow:0 8px 18px rgba(20,35,26,.25)}
+.btn.ghost{background:#fff;color:var(--ink);border:1.5px solid #D9CFBC;box-shadow:none}
+.row{display:flex;gap:8px}.row .btn{margin-top:10px}
+.meet{margin-top:12px;background:#F3EEE3;border-radius:12px;padding:10px 12px;font-size:14px}
+.meet b{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--rust);margin-bottom:2px}
+.locked{position:relative;opacity:.55;filter:grayscale(.3)}
+.lockmsg{display:flex;gap:10px;align-items:center;background:#FCE3C7;color:#7A3A10;border-radius:14px;padding:12px 14px;font-size:14px;font-weight:600;margin-bottom:12px}
+/* onboarding */
+.ring{display:flex;align-items:center;gap:14px;margin-top:16px}
+.ring svg{flex:none}
+.ring p{margin:0;color:#C9D3C3;font-size:14px;line-height:1.4}
+.steps{list-style:none;margin:0;padding:0}
+.step{display:flex;gap:14px;align-items:flex-start;padding:14px 4px;border-bottom:1px solid #EDE5D5}
+.step:last-child{border-bottom:0}
+.dot{flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;border:2px solid #D9CFBC;color:var(--mute);background:#fff}
+.step.done .dot{background:var(--ok);border-color:var(--ok);color:#fff}
+.step.now .dot{background:var(--rust);border-color:var(--rust);color:#fff;box-shadow:0 0 0 6px rgba(160,71,20,.14)}
+.st{font-weight:700}.sd{font-size:13.5px;color:var(--mute);margin-top:2px;line-height:1.45}
+.tag{font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;border-radius:999px;padding:3px 8px;margin-left:6px;vertical-align:2px}
+.tag.ok{background:#E6F0E6;color:var(--ok)}.tag.now{background:#FCE3C7;color:#7A3A10}.tag.wait{background:#EFEAE0;color:var(--mute)}
+.secure{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;color:var(--mute);margin-top:8px;line-height:1.45}
+/* sign in */
+.signin{min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;padding:0 18px 34px;color:var(--cream);position:relative;isolation:isolate}
+.signin .bg{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:45% 15%}
+.signin::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(16,30,21,.55) 0%,rgba(16,30,21,.25) 25%,rgba(16,30,21,.88) 55%,#14231A 100%)}
+.signin .logo{position:absolute;top:22px;left:20px;height:52px}
+.signin h1{font-family:Fraunces,serif;font-size:40px;line-height:1.02;margin:0 0 6px;text-shadow:0 2px 14px rgba(0,0,0,.4)}
+.signin p.sub{margin:0 0 18px;color:#D9E1D4;font-size:15px}
+.glass{background:rgba(246,241,231,.1);border:1px solid rgba(246,241,231,.22);border-radius:20px;padding:16px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.glass label{display:block;font-size:12.5px;font-weight:700;margin:0 0 6px}
+.glass input[type=email],.glass input[type=password]{width:100%;font:16px Inter;padding:14px;border-radius:12px;border:0;margin-bottom:12px;background:rgba(255,255,255,.95);color:var(--ink)}
+.toggle{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600;margin:2px 0 4px}
+.sw{width:46px;height:28px;border-radius:999px;background:var(--ok);position:relative}.sw::after{content:"";position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;top:3px;right:3px}
+.links{display:flex;justify-content:space-between;margin-top:14px;font-size:13.5px}.links a{color:var(--tan);font-weight:700;text-decoration:none}
+/* tab bar */
+.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:440px;display:grid;grid-template-columns:repeat(4,1fr);background:rgba(20,35,26,.96);backdrop-filter:blur(12px);padding:8px 8px calc(10px + env(safe-area-inset-bottom));border-top:1px solid rgba(246,241,231,.08);z-index:5}
+.tabs button{background:none;border:0;color:#9FB09F;font:700 11px Inter;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;cursor:pointer;border-radius:12px}
+.tabs button.on{color:var(--cream);background:rgba(246,241,231,.08)}
+.tabs svg{width:22px;height:22px}
+.tabs[hidden]{display:none}
+.mocknav{position:fixed;top:8px;right:8px;z-index:9;display:flex;gap:4px;flex-wrap:wrap;max-width:200px;justify-content:flex-end}
+.mocknav button{font:700 10px Inter;border:0;border-radius:999px;padding:5px 8px;background:#E8A06E;color:#14231A;cursor:pointer}
+
+.bar{display:grid;grid-template-columns:44px 1fr 44px;align-items:center}
+.bar>img{justify-self:center;height:46px}
+.avatar{width:42px;height:42px;border-radius:50%;padding:0;border:2px solid rgba(246,241,231,.7);overflow:hidden;cursor:pointer;background:#2A4A35;justify-self:end;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.avatar img{width:100%;height:100%;object-fit:cover;object-position:72% 8%;transform:scale(2.4);transform-origin:72% 12%}
+.hello,.cid{text-align:center}.stats{text-align:center}
+.pf{display:flex;flex-direction:column;align-items:center;margin-top:16px}
+.pf .big{width:104px;height:104px;border-radius:50%;overflow:hidden;border:3px solid #E8A06E;position:relative;box-shadow:0 10px 26px rgba(0,0,0,.35)}
+.pf .big img{width:100%;height:100%;object-fit:cover;object-position:72% 8%;transform:scale(2.4);transform-origin:72% 12%}
+.pf .cam{position:absolute;right:-2px;bottom:-2px;width:34px;height:34px;border-radius:50%;background:#A04714;border:3px solid #14231A;display:flex;align-items:center;justify-content:center}
+.pf small{margin-top:8px;color:#C9D3C3;font-size:12.5px}
+.field{display:block;margin-bottom:12px}
+.field span{display:block;font-size:12.5px;font-weight:700;color:var(--mute);margin-bottom:5px}
+.field input{width:100%;font:16px Inter;padding:13px 14px;border-radius:12px;border:1.5px solid #DDD3C0;background:#FBF8F2;color:var(--ink)}
+
+/* ===== GOD MODE THEME ===== */
+body{background:#070D09}
+.app{background:radial-gradient(90% 50% at 100% 0%,rgba(232,160,110,.10),transparent 60%),radial-gradient(80% 50% at 0% 40%,rgba(62,123,79,.14),transparent 60%),#0E1912;color:#F6F1E7}
+.top{background:none;padding:16px 18px 30px;isolation:isolate}
+.top .bar{margin-bottom:70px}
+.top::before{content:"";position:absolute;inset:0;z-index:-2;background:url("img/home-hero-junk-removal-kansas-city-800.jpg") 58% 0%/cover}
+.top::after{z-index:-1;inset:0;width:auto;height:auto;right:0;top:0;border-radius:0;background:linear-gradient(180deg,rgba(14,25,18,.55) 0%,rgba(14,25,18,.72) 55%,#0E1912 100%)}
+.hello{font-size:38px;text-shadow:0 2px 4px rgba(0,0,0,.5),0 8px 30px rgba(0,0,0,.45);margin-top:26px}
+.cid{text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.stat{background:rgba(14,25,18,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-color:rgba(246,241,231,.16)}
+h2{color:#F6F1E7;font-size:26px}
+.kick{color:#E8A06E}
+.card{background:linear-gradient(180deg,rgba(246,241,231,.07),rgba(246,241,231,.035));border:1px solid rgba(246,241,231,.12);box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06);color:#F6F1E7;border-radius:22px}
+.jt{font-size:17px}.jm,.sd{color:#B9C6B6}
+.date{background:linear-gradient(160deg,#A04714,#7C3410);box-shadow:0 8px 20px rgba(160,71,20,.35)}
+.date small{color:#FFD9BC}
+.pay{background:rgba(62,123,79,.22);color:#9FDCAE}
+.btn{background:linear-gradient(180deg,#B9561D,#A04714);box-shadow:0 10px 26px rgba(160,71,20,.45),inset 0 1px 0 rgba(255,255,255,.2);border-radius:16px;letter-spacing:.01em}
+.btn.dark{background:linear-gradient(180deg,#2C4A35,#1F3324);box-shadow:0 10px 24px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.1)}
+.btn.ghost{background:rgba(246,241,231,.06);color:#F6F1E7;border:1px solid rgba(246,241,231,.18)}
+.meet{background:rgba(232,160,110,.1);border:1px solid rgba(232,160,110,.25);color:#F6F1E7}
+.meet b{color:#E8A06E}
+.step{border-bottom-color:rgba(246,241,231,.08)}
+.dot{background:rgba(246,241,231,.06);border-color:rgba(246,241,231,.2);color:#B9C6B6}
+.step.done .dot{background:#3E7B4F;border-color:#3E7B4F}
+.step.now .dot{box-shadow:0 0 0 6px rgba(160,71,20,.25),0 0 22px rgba(232,160,110,.45)}
+.tag.ok{background:rgba(62,123,79,.25);color:#9FDCAE}.tag.now{background:rgba(232,160,110,.2);color:#FFC9A0}.tag.wait{background:rgba(246,241,231,.08);color:#B9C6B6}
+.lockmsg{background:rgba(232,160,110,.12);border:1px solid rgba(232,160,110,.3);color:#FFC9A0}
+.secure{color:#9FB09F}
+.field span{color:#B9C6B6}
+.field input{background:rgba(246,241,231,.06);border:1px solid rgba(246,241,231,.16);color:#F6F1E7}
+.field input::placeholder{color:#7F8F7E}
+.tabs{background:rgba(10,18,13,.82);border-top:1px solid rgba(246,241,231,.1)}
+.tabs button.on{color:#E8A06E;background:rgba(232,160,110,.12)}
+.card,.stat,.btn{transition:transform .15s ease}
+.btn:active{transform:scale(.98)}
+.screen.on{animation:fade .35s ease both}@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.signin .logo{position:static;display:block;height:44px;margin:0 0 14px;transform:none}.signin .bg{object-position:45% 0%}
+.app{padding-top:22px}
+</style>
+
+<style>
+.sheet{position:fixed;left:50%;transform:translate(-50%,100%);bottom:0;width:100%;max-width:440px;max-height:92svh;overflow:auto;background:#13221A;border-radius:24px 24px 0 0;border-top:1px solid rgba(246,241,231,.15);padding:18px 18px calc(24px + env(safe-area-inset-bottom));z-index:20;transition:transform .35s cubic-bezier(.2,.8,.2,1);color:#F6F1E7;box-shadow:0 -20px 60px rgba(0,0,0,.5)}
+.sheet.open{transform:translate(-50%,0)}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:15;opacity:0;pointer-events:none;transition:opacity .3s}
+.scrim.on{opacity:1;pointer-events:auto}
+.grab{width:44px;height:5px;border-radius:3px;background:rgba(246,241,231,.25);margin:0 auto 14px}
+.sheet h3{font-family:Fraunces,serif;font-size:26px;margin:0 0 6px}
+.sheet p{color:#B9C6B6;font-size:14px;line-height:1.5;margin:0 0 12px}
+.doc{max-height:180px;overflow:auto;background:rgba(246,241,231,.05);border:1px solid rgba(246,241,231,.12);border-radius:14px;padding:12px;font-size:13px;color:#C9D3C3;line-height:1.55;margin-bottom:12px}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:14px;margin:8px 0 12px}.check input{width:22px;height:22px;accent-color:#A04714;flex:none;margin-top:1px}
+.toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-140%);background:#3E7B4F;color:#fff;font:700 14px Inter;padding:12px 18px;border-radius:999px;z-index:30;transition:transform .35s;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.toast.on{transform:translate(-50%,0)}
+.demo{position:fixed;left:50%;transform:translateX(-50%);top:0;max-width:440px;width:100%;text-align:center;font:800 10px Inter;letter-spacing:.12em;text-transform:uppercase;background:#E8A06E;color:#14231A;padding:4px;z-index:25}
+.demo button:disabled{opacity:.35;cursor:default}
+.demo button{font:800 10px Inter;margin-left:8px;border:0;background:#14231A;color:#E8A06E;border-radius:999px;padding:2px 8px;cursor:pointer}
+.sw{cursor:pointer;transition:background .2s}.sw.off{background:rgba(246,241,231,.25)}.sw.off::after{right:auto;left:3px}
+.err{color:#FFB08A;font-size:13px;font-weight:600;min-height:18px}
+.empty2{text-align:center;color:#9FB09F;font-size:14px;padding:18px}
+
+.doc{max-height:46vh}
+.readhint{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;font-weight:700;color:#E8A06E;margin:-4px 0 12px}
+.readbar{flex:1;height:4px;border-radius:2px;background:rgba(246,241,231,.12);overflow:hidden}.readbar i{display:block;height:100%;width:0;background:#E8A06E;transition:width .15s}
+form.gated{position:relative}
+form.gated .check,form.gated .field,form.gated .btn,form.gated p{opacity:.4}
+form.gated input,form.gated button{pointer-events:none}
+.readmsg{display:none;background:rgba(232,160,110,.15);border:1px solid rgba(232,160,110,.4);color:#FFC9A0;border-radius:12px;padding:10px 12px;font-size:13.5px;font-weight:700;margin-bottom:10px}
+.readmsg.on{display:block;animation:shake .4s}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.doc.nudge{animation:shake .4s;border-color:#E8A06E}
+.field select{width:100%;font:16px Inter;padding:13px 14px;border-radius:12px;background:rgba(246,241,231,.06);border:1px solid rgba(246,241,231,.16);color:#F6F1E7}
+.field select option{color:#14231A}
+.radios{display:grid;gap:6px;margin:0 0 12px}.radios label{display:flex;gap:10px;align-items:center;font-size:14px;background:rgba(246,241,231,.04);border:1px solid rgba(246,241,231,.12);border-radius:12px;padding:10px 12px}
+.radios input{width:20px;height:20px;accent-color:#A04714}
+.sub2{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#E8A06E;margin:16px 0 8px}
+.cert{background:rgba(246,241,231,.05);border:1px solid rgba(246,241,231,.12);border-radius:14px;padding:12px;font-size:12.5px;color:#C9D3C3;line-height:1.55;margin-bottom:12px}
+.cert ol{margin:6px 0;padding-left:18px}
+.hint{font-size:12px;color:#9FB09F;margin:-6px 0 12px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
+[hidden]{display:none!important}
+.ifany{display:block;font-size:12px;color:#9FB09F;margin:-3px 0 5px}
+input.auto{background:none!important;border:0!important;padding:2px 0!important;font-weight:700;color:#F6F1E7!important;pointer-events:none}
+input[type=date]{color-scheme:dark;cursor:pointer;min-height:48px}
+input[type=date]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.9}
+.stamp{margin-top:12px;border:1.5px solid #3E7B4F;background:rgba(62,123,79,.14);border-radius:14px;padding:12px 14px;text-align:center;animation:fade .35s ease both}.stamp b{display:block;font-family:Fraunces,Georgia,serif;font-size:22px;font-style:italic;color:#F6F1E7}.stamp span{display:block;font-size:13.5px;color:#C9D3C3;margin-top:2px}.stamp small{display:block;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#9FDCAE;margin-top:6px}
+.slot{margin-top:10px;border-radius:12px;padding:10px 12px;font-weight:800;font-size:14px;text-align:center}.slot.on{background:rgba(62,123,79,.18);border:1.5px solid #3E7B4F;color:#9FDCAE}.slot.bk{background:rgba(232,160,110,.12);border:1.5px solid #E8A06E;color:#E8A06E}.slot small{display:block;font-weight:500;font-size:12.5px;color:#C9D3C3;margin-top:3px}
+button.stat{font:inherit;color:inherit;cursor:pointer;width:100%}button.stat:active{transform:scale(.97)}
+.demo-link{display:block;margin:10px auto 0;background:none;border:0;color:#9FB09F;font:600 12px Inter;text-decoration:underline;cursor:pointer}
+.card.flash{animation:flash 1.4s ease}@keyframes flash{0%,60%{box-shadow:0 0 0 3px #E8A06E}100%{box-shadow:none}}
+.field textarea{width:100%;font:16px Inter;padding:12px 14px;border-radius:12px;background:rgba(246,241,231,.06);border:1px solid rgba(246,241,231,.16);color:#F6F1E7;resize:vertical;box-sizing:border-box}
+#msgform .toggle{margin:4px 0 8px}
+.check.safe{align-items:flex-start;background:rgba(246,241,231,.04);border:1px solid rgba(246,241,231,.12);border-radius:12px;padding:12px;margin-bottom:8px}.check.safe span{font-size:13.5px;color:#C9D3C3;line-height:1.45}.check.safe b{display:block;color:#F6F1E7;font-size:15px;margin-bottom:2px}.check.safe:has(input:checked){border-color:#3E7B4F;background:rgba(62,123,79,.12)}
+#safebtn:disabled{opacity:.5}
+.tally{margin:6px 0 12px;padding:12px;border-radius:12px;background:rgba(62,123,79,.14);border:1px solid #3E7B4F;text-align:center;font-size:15px;color:#C9D3C3}.tally b{color:#F6F1E7}
+#tsov{position:fixed;inset:0;z-index:60;background:#070D09}#tsov iframe{width:100%;height:100%;border:0}#tsx{position:absolute;top:10px;right:12px;z-index:2;width:38px;height:38px;border-radius:50%;border:0;background:rgba(31,51,36,.85);color:#fff;font-size:22px;cursor:pointer}
+.loads{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.loads button{border:1px solid rgba(246,241,231,.16);background:rgba(246,241,231,.05);color:#F6F1E7;border-radius:12px;padding:10px 4px;font:600 13px Inter;cursor:pointer}.loads button b{display:block;font-size:16px;margin-top:2px}.loads button.on{background:linear-gradient(180deg,#B9561D,#A04714);border-color:#A04714}
+.stepr{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(246,241,231,.08);font-size:14.5px}.stepr small{color:#9FB09F}.stepr div{display:flex;align-items:center;gap:12px}.stepr button{width:36px;height:36px;border-radius:50%;border:1px solid rgba(246,241,231,.2);background:rgba(246,241,231,.06);color:#F6F1E7;font-size:20px;cursor:pointer}.stepr b{min-width:18px;text-align:center}
+.qline{display:flex;justify-content:space-between;padding:7px 0;font-size:15px;border-bottom:1px solid rgba(246,241,231,.08)}.qline.tot{border:0;font-size:18px;font-weight:800;padding-top:10px}
+#sigpad{width:100%;height:120px;background:rgba(246,241,231,.06);border:1px dashed rgba(246,241,231,.35);border-radius:12px;touch-action:none;display:block}
+.media{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.mbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:84px;border:1px dashed rgba(246,241,231,.3);border-radius:14px;background:rgba(246,241,231,.04);cursor:pointer;padding:8px}.mbtn b{font-size:14px}.mbtn span{font-size:11.5px;color:#9FB09F;margin-top:2px}.thumbs{display:flex;gap:3px;margin-top:6px}.thumbs img,.thumbs i{width:22px;height:22px;border-radius:5px;object-fit:cover;background:#2C4733;font-size:10px;display:flex;align-items:center;justify-content:center;font-style:normal}
+.loads button{position:relative}.loads button em{position:absolute;top:-6px;right:-6px;background:#F6F1E7;color:#A04714;font:800 12px Inter;font-style:normal;border-radius:999px;min-width:20px;height:20px;display:flex;align-items:center;justify-content:center}
+.llist{margin-top:10px}.lrow{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(246,241,231,.08);font-size:14.5px}.lrow small{color:#9FB09F}.lrow .hv{border:1px solid rgba(246,241,231,.2);background:none;color:#C9D3C3;border-radius:999px;padding:5px 10px;font:600 12px Inter;cursor:pointer;margin-right:8px}.lrow .hv.on{background:#E8A06E;border-color:#E8A06E;color:#14231A}.lrow .rmx{border:0;background:none;color:#9FB09F;font-size:22px;cursor:pointer}
+.card.est{padding:12px 14px;margin-top:8px}.estk{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#E8A06E;margin-bottom:4px}.estk span{font-weight:600;letter-spacing:0;text-transform:none;color:#9FB09F;font-size:12px}.estk button{border:0;background:none;color:#E8A06E;font-size:15px;cursor:pointer}
+.saved{font-size:12px;color:#9FB09F;text-align:center;margin-top:8px;min-height:16px}
+.eye{position:relative}.eye button{position:absolute;right:8px;top:30px;background:none;border:0;color:#E8A06E;font:700 12px Inter;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="demo"><button id="back" aria-label="Back">&#9664; Back</button> MOCK - not live · W-2 version · nothing is sent <button id="fwd" aria-label="Forward">Forward &#9654;</button> <button id="reset">Reset</button> <button id="existing">Existing crew</button> <button id="leadv">Lead view</button></div>
+<div class="app" id="app"></div>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"></div>
+<nav class="tabs" id="tabbar" hidden>
+  <button data-tab="jobs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18v12H3z"/><path d="M8 7V5h8v2"/></svg>Jobs</button>
+  <button data-tab="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="10" r="3"/><path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/></svg>My Jobs</button>
+  <button data-tab="hours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hours</button>
+  <button data-tab="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Me</button>
+</nav>
+<script>
+(function () {
+  var LOGO = 'img/logo-kc-junk-haulers-wide-cream.png';
+  var KEY = 'kcjh_crew_demo_w2';
+  var fresh = function () { return {
+    signedIn: false, stay: true, email: '', name: 'Tucker Eastwood', first: 'Tucker', id: 'KCJH-004', photo: '',
+    setup: { password: false, agreement: false, w4: false, i9: false, ach: false },
+    profile: { birthday: '', phone: '', email: '', emergency: '' },
+    open: [ { id: 'j1', dow: 'SAT', day: 12, area: 'Overland Park', start: '0900', need: 2, avail: 1 }, { id: 'j2', dow: 'SUN', day: 13, area: "Lee's Summit", start: '1300', need: 2, avail: 2 }, { id: 'j3', dow: 'TUE', day: 15, area: 'Shawnee', start: '0800', need: 3, avail: 0 } ],
+    mine: [], hours: [ { dow: 'WED', day: 9, hrs: 5, span: '0900–1430 · 30 min lunch', status: 'Approved' } ], tab: 'jobs'
+  }; };
+  var S; try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch (e) { S = fresh(); }
+  var H = [], HI = -1, nav = false;
+  var save = function () { localStorage.setItem(KEY, JSON.stringify(S)); if (!nav) { var j = JSON.stringify(S); if (H[HI] !== j) { H = H.slice(0, HI + 1); H.push(j); HI = H.length - 1; } } upd(); };
+  var upd = function () { var b = document.getElementById('back'), f = document.getElementById('fwd'); if (b) b.disabled = HI <= 0; if (f) f.disabled = false; };
+  var go = function (d) { var n = HI + d; if (n < 0 || n >= H.length) return; HI = n; nav = true; S = JSON.parse(H[HI]); localStorage.setItem(KEY, H[HI]); document.getElementById('sheet').classList.remove('open'); document.getElementById('scrim').classList.remove('on'); render(); scrollTo(0, 0); nav = false; upd(); };
+  var MOCK_EASY = true; // MOCK ONLY: W-4, I-9 + direct deposit sign with blank/any numbers. Live keeps every check.
+  var $ = function (q) { return document.querySelector(q); };
+  var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var done = function () { var s = S.setup; return s.password && s.agreement && s.w4 && s.i9 && s.ach; };
+  var count = function () { var s = S.setup; return [s.password, s.agreement, s.w4, s.i9, s.ach].filter(Boolean).length; };
+  var avatar = function (big) {
+    var img = S.photo ? '<img src="' + S.photo + '" alt="" style="transform:none;object-position:center">' : '<span style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;font:800 ' + (big ? 34 : 15) + 'px Inter;color:#F6F1E7">' + esc(S.first[0]) + '</span>';
+    return img;
+  };
+  function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove('on'); }, 2200); }
+  function top(title, sub, extra) {
+    return '<div class="top"><div class="bar"><span></span><img src="' + LOGO + '" alt="KC Junk Haulers"><button class="avatar" data-act="profile" aria-label="My profile">' + avatar() + '</button></div>' +
+      '<div class="hello">' + title + '</div><div class="cid">' + sub + '</div>' + (extra || '') + '</div>';
+  }
+  function spots(j) { var need = j.need || 2, have = j.avail || 0, left = Math.max(0, need - have); return need + ' crew needed · ' + (left ? left + (left === 1 ? ' spot' : ' spots') + ' left' : 'full, backups welcome'); }
+  function jobCard(j, mine) {
+    var on = mine && j.pos <= (j.need || 2);
+    var badge = !mine ? '' : on ? '<div class="slot on">You\'re #' + j.pos + ' of ' + (j.need || 2) + ' · You\'re on the crew</div>'
+      : '<div class="slot bk">You\'re #' + j.pos + ' · Backup #' + (j.pos - (j.need || 2)) + '<small>We\'ll text and email you right away if a spot opens.</small></div>';
+    return '<div class="card" id="job-' + j.id + '"><div class="job"><div class="date"><small>' + j.dow + '</small><b>' + j.day + '</b></div><div><div class="jt">' + esc(j.area) + '</div><div class="jm">' + j.start + ' start · ' + (mine ? (on ? (j.safe ? 'safety check done ✓' : 'safety check needed') : 'meet point shared if you\'re on') : spots(j)) + '</div><span class="pay">$20/hr</span></div></div>' + badge +
+      (mine ? (on ? '<button class="btn" data-act="jobopen" data-id="' + j.id + '">' + (j.safe ? 'Open Job Details' : 'Safety Check, Then Details') + '</button>'
+        : j.offer ? '<div class="slot on" style="margin-top:8px">A spot opened for you!<small>Tap I\'m In within 2 hours (30 min if the job is within a day) or it goes to the next backup.</small></div><button class="btn" data-act="takespot" data-id="' + j.id + '">I\'m In</button><button class="btn ghost" data-act="passspot" data-id="' + j.id + '">Can\'t Make It</button>'
+        : '<button class="demo-link" data-act="promote" data-id="' + j.id + '">Demo: a spot opens</button>')
+        : '<button class="btn" data-act="claim" data-id="' + j.id + '">I\'m Available</button>') + '</div>';
+  }
+  function render() {
+    var app = $('#app'), tabs = $('#tabbar');
+    if (!S.signedIn) { tabs.hidden = true; app.innerHTML = signin(); return; }
+    if (!done()) { tabs.hidden = true; app.innerHTML = onboard(); return; }
+    tabs.hidden = false;
+    document.querySelectorAll('.tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === S.tab); });
+    var hrs = S.hours.reduce(function (a, h) { return a + h.hrs; }, 0);
+    var html = '';
+    if (S.tab === 'jobs') html = top('Hi ' + esc(S.first), 'Crew member · ' + S.id, '<div class="stats"><button class="stat" data-act="gojobs"><b>' + S.open.length + '</b><span>Open jobs</span></button><button class="stat" data-act="gomine" data-k="on"><b>' + S.mine.filter(function (j) { return j.pos <= (j.need || 2); }).length + '</b><span>My jobs</span></button><button class="stat" data-act="gomine" data-k="bk"><b>' + S.mine.filter(function (j) { return j.pos > (j.need || 2); }).length + '</b><span>Backup</span></button></div>') +
+      '<div class="wrap"><p class="kick">Open jobs</p><h2>Tap I&#39;m Available. Spots fill in order.</h2>' + (S.open.length ? S.open.map(function (j) { return jobCard(j, false); }).join('') : '<div class="card empty2">No open jobs right now. We email you the moment one opens.</div>') + '</div>';
+    if (S.tab === 'mine') html = top('My jobs', S.mine.length ? 'Your spot number is on each job' : 'Nothing yet') + '<div class="wrap">' + (S.mine.length ? S.mine.map(function (j) { return jobCard(j, true); }).join('') : '<div class="card empty2">Tap I&#39;m Available on a job and it shows up here with your spot number.</div>') +
+      '<p class="hint" style="text-align:center;margin-top:14px">Tap a job for details. You&#39;ll do a quick safety check first, every job.</p></div>';
+    if (S.tab === 'hours') html = top('Hours &amp; pay', '$20 an hour · direct deposit within 3 business days', '<div class="stats"><div class="stat"><b>' + hrs + '</b><span>Hours logged</span></div><div class="stat"><b>$' + (hrs * 20) + '</b><span>At $20/hr</span></div><div class="stat"><b>3</b><span>Business days to pay</span></div></div>') +
+      '<div class="wrap"><button class="btn" data-act="log">Log My Hours</button><div class="card" style="margin-top:14px"><p class="kick" style="margin:0 0 6px">How pay works</p><div class="jm" style="margin:0">$20/hr. Crew: from job start on site. Crew lead: from trailer check. Ends when the crew lead releases you. Own-car driving unpaid. 30-min lunch unpaid. Paid by direct deposit through payroll on the regular payday, with taxes withheld.</div></div><p class="hint" style="margin-top:10px">Status: Submitted → Approved → Paid</p><p class="kick" style="margin-top:20px">Recent</p>' + S.hours.slice().reverse().map(function (h) { return '<div class="card"><div class="job"><div class="date"><small>' + h.dow + '</small><b>' + h.day + '</b></div><div><div class="jt">' + h.hrs + ' hrs · $' + (h.hrs * 20) + '</div><div class="jm">' + esc(h.span) + '</div><span class="pay"' + (h.status !== 'Approved' && h.status !== 'Paid' ? ' style="background:rgba(246,241,231,.1);color:#C9D3C3"' : '') + '>' + h.status + '</span></div></div></div>'; }).join('') + '</div>';
+    if (S.tab === 'profile') html = profile();
+    app.innerHTML = '<section class="screen on">' + html + '</section>';
+  }
+  function signin() {
+    return '<section class="screen on"><div class="signin"><img class="bg" src="img/prices-hero-garage-cleanout-kansas-city-800.jpg" alt=""><img class="logo" src="' + LOGO + '" alt="KC Junk Haulers"><h1>Crew sign in</h1><p class="sub">Jobs, hours and pay in one place.</p>' +
+      (S.linkSent
+        ? '<div class="glass"><h3 style="font-family:Fraunces,serif;font-size:24px;margin:0 0 6px">Check your email</h3><p style="color:#D9E1D4;margin:0 0 12px">We sent a sign-in link to <b>' + esc(S.email) + '</b>. It works for 15 minutes.</p><button class="btn" data-act="openlink">Open Link From Email (demo)</button><div class="links"><a href="#" data-act="back">Use a different email</a></div></div>'
+        : S.hasPw
+        ? '<form class="glass" id="signform"><label>Email</label><input type="email" id="em" name="username" autocomplete="username" value="' + esc(S.email) + '"><label>Password</label><input type="password" id="pw" name="password" autocomplete="current-password" placeholder="Your password"><div class="toggle"><span>Stay signed in</span><span class="sw' + (S.stay ? '' : ' off') + '" data-act="stay" role="switch" aria-checked="' + S.stay + '"></span></div><div class="err" id="err"></div><button class="btn" type="submit">Sign In</button><div class="links"><a href="#" data-act="forgot">Forgot password?</a><a href="#" data-act="emaillink">Email me a link instead</a></div></form>'
+        : '<form class="glass" id="emailform"><label>Your email</label><input type="email" id="em" name="username" autocomplete="username" placeholder="you@email.com" value="' + esc(S.email) + '"><div class="err" id="err"></div><button class="btn" type="submit">Email Me a Sign-In Link</button><div class="links"><a href="#" data-act="havepw">I have a password</a><a href="crew.html">Not on the crew? Apply</a></div></form>') +
+      '</div></section>';
+  }
+  function onboard() {
+    var s = S.setup, n = count(), off = 169.6 * (1 - n / 5);
+    var step = function (ok, now, num, title, desc, tag) { return '<li class="step' + (ok ? ' done' : now ? ' now' : '') + '"><span class="dot">' + (ok ? '✓' : num) + '</span><div><div class="st">' + title + '<span class="tag ' + (ok ? 'ok' : now ? 'now' : 'wait') + '">' + (ok ? 'Done' : now ? 'Next' : 'Locked') + '</span></div><div class="sd">' + desc + '</div></div></li>'; };
+    var next = !s.password ? 'password' : !s.agreement ? 'agreement' : !s.w4 ? 'w4' : !s.i9 ? 'i9' : 'ach';
+    var label = { password: 'Create Password', agreement: 'Read &amp; Sign Agreement', w4: 'Fill Out W-4', i9: 'Fill Out I-9', ach: 'Set Up Direct Deposit' }[next];
+    return '<section class="screen on">' + top((S.existing ? 'Welcome back, ' : 'Welcome, ') + esc(S.first), 'Crew member · ' + S.id, '<div class="ring"><svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="rgba(246,241,231,.15)" stroke-width="7"/><circle cx="32" cy="32" r="27" fill="none" stroke="#E8A06E" stroke-width="7" stroke-linecap="round" stroke-dasharray="169.6" stroke-dashoffset="' + off + '" transform="rotate(-90 32 32)" style="transition:stroke-dashoffset .6s"/><text x="32" y="37" text-anchor="middle" font-family="Fraunces" font-size="16" font-weight="700" fill="#F6F1E7">' + n + '/5</text></svg><p>' + (S.existing ? 'Your direct deposit is on file. You are now an on-call employee, so sign the new agreement, W-4 and I-9.' : 'Finish setup to unlock jobs. About 5 minutes.') + '</p></div>') +
+      '<div class="wrap"><p class="kick">Get set up</p><div class="card"><ol class="steps">' +
+      step(s.password, next === 'password', 1, 'Create your password', 'So you can sign in anytime.') +
+      step(s.agreement, next === 'agreement', 2, 'Agreement + safety', S.existing ? 'On file from your onboarding packet.' : 'Job description, on-call employee agreement and safety rules.') +
+      step(s.w4, next === 'w4', 3, 'W-4 + state form', 'Tax withholding for your paycheck. Federal W-4 plus MO W-4 or KS K-4. A few minutes.') +
+      step(s.i9, next === 'i9', 4, 'I-9', 'Proof you can work in the U.S. Fill out Section 1, then bring your ID in person.') +
+      step(s.ach, next === 'ach', 5, 'Direct deposit', S.existing ? 'On file from your onboarding packet.' : 'Where we send your pay.') +
+      '</ol><button class="btn" data-act="setup" data-step="' + next + '">' + label + '</button><div class="secure"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>Your SSN is collected securely at go-live, not in this mock. Bank details go straight to our locked, private folder. Never stored on the website.</span></div></div>' +
+      '<div class="card" style="font-size:14px;color:#C9D3C3">Your first job is a ride-along with Matthew or Andrew.</div>' + (S.existing ? '' : '') + '<div class="lockmsg"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Open jobs unlock when setup is complete.</div>' +
+      '<div class="card job locked"><div class="date"><small>SAT</small><b>12</b></div><div><div class="jt">Overland Park</div><div class="jm">0900 start</div><span class="pay">$20/hr</span></div></div></div></section>';
+  }
+  function profile() {
+    var p = S.profile;
+    return '<div class="top"><div class="bar"><button class="avatar" data-tab="jobs" aria-label="Back" style="justify-self:start;background:rgba(246,241,231,.1);display:flex;align-items:center;justify-content:center;color:#F6F1E7;font:700 20px Inter">&#8249;</button><img src="' + LOGO + '" alt="KC Junk Haulers"><span></span></div>' +
+      '<div class="pf"><label class="big" style="cursor:pointer;display:block">' + avatar(true) + '<span class="cam"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><input type="file" accept="image/*" id="photo" hidden></label><small>Tap to add your face photo</small></div>' +
+      '<div class="hello" style="margin-top:10px">' + esc(S.first) + '</div><div class="cid">Crew member · ' + S.id + '</div></div>' +
+      '<div class="wrap"><p class="kick">My info</p><form class="card" id="pform">' +
+      '<label class="field"><span>Full legal name</span><input type="text" id="pn" autocomplete="name" value="' + esc(p.name || (S.carry && S.carry.legal) || S.name) + '"></label>' +
+      '<label class="field"><span>Birthday</span><input type="date" id="bd" value="' + esc(p.birthday) + '"></label>' +
+      '<label class="field"><span>Mobile phone</span><input type="tel" id="ph" value="' + esc(p.phone) + '" placeholder="(816) 555-0123"></label>' +
+      '<label class="field"><span>Email</span><input type="email" id="pe" value="' + esc(p.email || S.email) + '"></label>' +
+      '<label class="field"><span>Emergency contact</span><input type="text" id="ec" value="' + esc(p.emergency) + '" placeholder="Name and phone"></label>' +
+      '<button class="btn dark" type="submit">Save Changes</button></form>' +
+      '<p class="kick">Message us</p><form class="card" id="msgform"><div class="jm" style="margin:0 0 10px">Questions, ideas or anything on your mind about a job, your pay or your paperwork. Goes to Matthew and Andrew.</div>' +
+      '<label class="field"><span id="msglbl">Your message</span><textarea id="msg" rows="4" maxlength="2000" placeholder="Type here…" required></textarea></label>' +
+      '<div class="toggle"><span>Send anonymously</span><span class="sw off" data-act="anon" role="switch" aria-checked="false"></span></div>' +
+      '<div class="hint" id="anonhint" hidden>Your name, email and crew ID are not attached and not saved anywhere. We can&#39;t reply to an anonymous message. With a small crew, details you write may still hint at who you are.</div>' +
+      '<div class="hint" id="namehint">We&#39;ll see this came from ' + esc(S.first) + '.</div><div class="err" id="merr"></div><button class="btn" type="submit" id="msgbtn">Send Message</button></form>' +
+      '<p class="kick">My paperwork</p><div class="card"><ol class="steps"><li class="step done"><span class="dot">✓</span><div style="flex:1"><div class="st">Agreement + safety<span class="tag ok">Signed</span></div>' + (S.sig ? '<div class="sd">Signed by ' + esc(S.sig.name) + ' · ' + esc(S.sig.at) + '</div><button class="btn ghost" data-act="dl" style="min-height:44px;font-size:14px">Download My Signed Agreement</button>' : S.existing ? '<div class="sd">Signed in your onboarding packet.</div>' : '') + '</div></li><li class="step done"><span class="dot">✓</span><div><div class="st">W-4 + state form<span class="tag ok">On file</span></div></div></li><li class="step done"><span class="dot">✓</span><div><div class="st">I-9<span class="tag ok">Section 1 done</span></div><div class="sd">ID check in person with Matthew or Andrew.</div></div></li><li class="step done"><span class="dot">✓</span><div><div class="st">Direct deposit<span class="tag ok">On file</span></div></div></li></ol></div>' +
+      '<button class="btn ghost" data-act="chpw">Change password</button><button class="btn ghost" data-act="signout">Sign out</button></div>';
+  }
+  var openKey = null;
+  function sheet(html, key) { openKey = key || null; sessionStorage.setItem('kcjh_sheet', openKey || ''); $('#sheet').innerHTML = '<div class="grab"></div>' + html; $('#sheet').classList.add('open'); $('#scrim').classList.add('on'); var df = $('#sheet form'); if (df) draftLoad(df); }
+  function prefill() {
+    var today = new Date().toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'long', day: 'numeric', year: 'numeric' });
+    var set = function (id, v) { var el = document.getElementById(id); if (el && !el.value) el.value = v; };
+    var c = S.carry || {}, pr = S.profile || {};
+    set('w_name', c.legal || ''); set('a_name', c.legal || ''); set('a_holder', c.legal || ''); set('a_phone', c.phone || pr.phone || ''); set('a_email', pr.email || '');
+    ['addr', 'apt', 'city', 'state', 'zip'].forEach(function (k) { set('w_' + k, c[k] || ''); set('i_' + k, c[k] || ''); set('a_' + k, c[k] || ''); });
+    set('pwuser', S.email); set('w_first', S.first); set('w_last', S.name.split(' ').slice(1).join(' ')); set('i_first', S.first); set('i_last', S.name.split(' ').slice(1).join(' ')); set('w_name', S.name); set('a_name', S.name); set('a_holder', S.name); set('a_email', S.email);
+  }
+  // Sign stamp (W-4, I-9, direct deposit): the Sign button turns into the signature (name, date and time, then "Signed electronically" below)
+  function w9Signed(f, name, done) {
+    name = name || (S.carry && S.carry.legal) || S.name;
+    var d = new Date(), date = d.toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'long', day: 'numeric', year: 'numeric' }), time = d.toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' }) + ' CT';
+    var b = f.querySelector('button.btn:not([type=button])'), st = document.createElement('div');
+    st.className = 'stamp'; st.innerHTML = '<b>' + esc(name) + '</b><span>' + esc(date) + ' · ' + esc(time) + '</span><small>Signed electronically</small>';
+    b.replaceWith(st); var later = f.querySelector('.later'); if (later) later.parentNode.hidden = true;
+    setTimeout(done, 1600);
+  }
+  function carry(o) { S.carry = S.carry || {}; Object.keys(o).forEach(function (k) { if (o[k]) S.carry[k] = o[k]; }); }
+  function carryAddr(p) { var g = function (k) { var el = document.getElementById(p + '_' + k); return el ? el.value.trim() : ''; }; carry({ addr: g('addr'), apt: g('apt'), city: g('city'), state: g('state'), zip: g('zip') }); }
+  var SAFETY = [
+    ['Gear on, the whole job', 'Safety vest, gloves, safety glasses and closed-toe boots. N95 for dust, mold or hoarding. I&#39;ll return the gear after the job.'],
+    ['Lift and load smart', 'Two people on anything over about 50 lb. Dolly and straps for appliances. Loads strapped, traffic laws followed.'],
+    ['No hazardous materials', 'I won&#39;t touch paint, chemicals, propane, asbestos, needles or biohazards.'],
+    ['Sober', 'No alcohol, drugs or impairment on the job or driving to it.'],
+    ['Speak up', 'Don&#39;t feel safe? I stop and call my crew lead. I report any injury, near miss or damage right away.'],
+    ['Respect their home', 'Phone away, protect walls and floors, sweep up. Restroom before and after the job, not at the house unless your crew lead offers it. Every door stays open while we work. Nothing goes home with me.']
+  ];
+  function jobOpen(j) {
+    if (!j.safe) return sheet('<h3>Safety check</h3><p>' + esc(j.area) + ' · ' + j.dow + ' ' + j.day + '. Check each one to see the job details.</p><form id="f_safety" data-id="' + j.id + '">' +
+      SAFETY.map(function (x, i) { return '<label class="check safe"><input type="checkbox" required><span><b>' + (i + 1) + '. ' + x[0] + '</b>' + x[1] + '</span></label>'; }).join('') +
+      '<div class="err" id="ferr"></div><button class="btn" id="safebtn" disabled>Check All 6 to Continue</button></form>', 'job');
+    sheet('<h3>' + esc(j.area) + '</h3><p>' + j.dow + ' ' + j.day + ' · ' + j.start + ' start · $20/hr · You&#39;re #' + j.pos + ' of ' + (j.need || 2) + '</p>' +
+      '<div class="meet"><b>Meet point</b>McCoy\'s house or a pickup spot on the way [exact spot + time: needs your input]</div>' +
+      '<div class="meet"><b>Job notes</b>What we&#39;re hauling and anything to know on site [from Jobber: needs your input]</div>' +
+      '<div class="row"><a class="btn dark" href="https://maps.google.com/?q=Kansas+City" target="_blank">Directions</a><button class="btn ghost" data-act="cal">Add to Calendar</button></div>' +
+      '<p class="kick" style="margin-top:16px">Photos + videos</p><div class="media">' + [['before', 'Before'], ['after', 'After'], ['issue', 'Damage / issue']].map(function (m) { var n = (j.media && j.media[m[0]]) || []; return '<label class="mbtn"><input type="file" accept="image/*,video/*" capture="environment" multiple hidden data-media="' + m[0] + '" data-id="' + j.id + '"><b>' + m[1] + '</b><span>' + (n.length ? n.length + ' added' : 'Tap to shoot') + '</span>' + (n.length ? '<div class="thumbs">' + n.slice(-4).map(function (u) { return /^data:video|\.mov|\.mp4/i.test(u.t) ? '<i>▶</i>' : '<img src="' + u.u + '" alt="">'; }).join('') + '</div>' : '') + '</label>'; }).join('') + '</div>' +
+      '<p class="hint" style="margin-top:6px">Goes to this job in Jobber. No faces, house numbers or mail in shots.</p>' +
+      (isLead() ? '<p class="kick" style="margin-top:16px">Crew lead</p><button class="btn dark" data-act="calc" data-id="' + j.id + '">Job Calculator</button>' : '') +
+      '<p class="kick" style="margin-top:16px">Time sheet</p><div class="jm" style="margin:0 0 8px">Log your hours for this job when you&#39;re released.</div><button class="btn" data-act="log" data-id="' + j.id + '">Log My Hours for This Job</button>' + (j.logged ? '<p class="hint" style="text-align:center;margin-top:8px">Submitted: ' + j.logged + '</p>' : '') + '' +
+      '<p class="hint" style="text-align:center;margin-top:12px">✓ Safety check done ' + esc(j.safe) + '</p>', 'job');
+  }
+  function paidHrs() { var a = ($('#ls').value || '').split(':'), b = ($('#le').value || '').split(':'); if (a.length < 2 || b.length < 2) return 0;
+    var m = (+b[0] * 60 + +b[1]) - (+a[0] * 60 + +a[1]); if (m < 0) m += 1440; m -= (+$('#lb').value || 0) + Math.round((+$('#la').value || 0) * 60); return Math.max(0, Math.round(m / 15) / 4); }
+  function tally() { var t = $('#tally'); if (!t) return; var h = paidHrs(); t.innerHTML = '<b>' + h + ' paid hrs</b> · $' + (h * 20).toFixed(2) + ' at $20/hr'; }
+  // Our real timesheet app (same screens + math), opened inside the crew app
+  function openLog(jobId) {
+    var jj = S.mine.filter(function (x) { return x.id === jobId; })[0];
+    var q = '?name=' + encodeURIComponent(S.name) + '&id=' + S.id + (jj ? '&date=2026-12-' + ('0' + jj.day).slice(-2) + '&job=' + encodeURIComponent(jj.dow + ' ' + jj.day + ' · ' + jj.area) + '&jobid=' + jj.id + '&start=' + jj.start + '&area=' + encodeURIComponent(jj.area) + '&spot=' + encodeURIComponent('#' + jj.pos + ' of ' + (jj.need || 2)) + '&lead=' + encodeURIComponent('Andrew') + '&meet=' + encodeURIComponent('McCoy\'s house or a pickup spot on the way [needs your input]') + '&notes=' + encodeURIComponent('What we\'re hauling + anything to know on site [from Jobber]') : '');
+    close(); var ov = document.createElement('div'); ov.id = 'tsov'; ov.innerHTML = '<button id="tsx" aria-label="Close">×</button><iframe src="_timesheet-mock.html' + q + '" title="Time sheet"></iframe>'; document.body.appendChild(ov);
+    $('#tsx').onclick = function () { ov.remove(); };
+  }
+  window.addEventListener('message', function (e) {
+    var d = e.data || {};
+    if (d.kcjhTimesheetClose) { var o = $('#tsov'); if (o) o.remove(); return; }
+    if (!d.kcjhTimesheet) return; var r = d.kcjhTimesheet, lj = S.mine.filter(function (x) { return x.id === d.job; })[0];
+    r.days.forEach(function (x) { var dt = new Date(x.date + 'T12:00'); S.hours.push({ dow: dt.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase(), day: dt.getDate(), hrs: x.hrs, span: (lj ? lj.area + ' · ' : '') + x.start.replace(':', '') + '–' + x.end.replace(':', '') + (x.lunch ? ' · 30 min lunch' : '') + (x.away ? ' · left and came back' : ''), status: 'Submitted' }); });
+    if (lj) lj.logged = r.hrs + ' hrs · $' + r.pay; save(); render();
+  });
+  /* ---- Crew lead (Andrew McCoy, always): in-job calculator -> updates the Jobber quote -> client reviews, signs, accepts ---- */
+  // Jobber list read live 12/7 + new items added 12/7 (Heavy material $150, Hazardous condition +30%, Demolition). Live app pulls prices from Jobber.
+  var LOADS = [['Single item (min)', 150], ['Quarter', 225], ['Half', 350], ['3/4', 500], ['Full', 650]];
+  var HEAVY_FEE = 150;   // per load of rocks, concrete, dirt, brick, shingles (heavy loads max half truck)
+  var HAZ_PCT = 30;      // hazardous condition: hoarding, mold, animal waste, soiled items
+  var ADDS = [['Fridge, freezer or AC (Freon)', 50], ['Mattress, box spring or sleeper sofa', 50], ['TV or tire', 25], ['Stairs (per flight)', 25], ['Long carry (over 50 ft)', 40], ['Hot tub', 450], ['Piano', 350]]; // = Jobber Products & Services as read 12/7 1740 (trip fees left out: already set on the quote)
+  var isLead = function () { return S.id === 'KCJH-002'; };
+  // Each crew-app job is linked to its Jobber quote. Live: on open, read that quote's line items from Jobber (always fresh);
+  // the calculator only ADDS on-site lines; before saving it re-reads the quote and stops if the office changed it.
+  var JOBBER_EST = { j1: { quote: 'Quote #12', lines: [['Truck Half', 1, 350], ['Stairs (per flight)', 1, 25]] }, j2: { quote: 'Quote #13', lines: [['Truck - Quarter', 1, 225]] }, j3: { quote: 'Quote #14', lines: [['Truck Full', 1, 650], ['Fridge, freezer or AC (Freon) add-on', 1, 50]] } };
+  function estTotal(c) { return c.base.reduce(function (t, l) { return t + l[1] * l[2]; }, 0); }
+  function calcState(j) {
+    if (!j.calc || !j.calc.base) { var e = JOBBER_EST[j.id] || { quote: 'Quote #—', lines: [] }; j.calc = { base: e.lines.slice(), quote: e.quote, list: [], adds: {}, disc: 0 }; }
+    var c = j.calc; c.est = estTotal(c); c.synced = c.synced || new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); return c;
+  }
+  function loadsTotal(c) { return c.list.reduce(function (t, x) { return t + LOADS[x.i != null ? x.i : x][1] + (x.h ? HEAVY_FEE : 0); }, 0); }
+  function calcBase(c) { var t = estTotal(c) + loadsTotal(c) + (+c.demo || 0); ADDS.forEach(function (a, i) { t += (c.adds[i] || 0) * a[1]; }); return t; }
+  function calcHaz(c) { return c.haz ? Math.round(calcBase(c) * HAZ_PCT / 100) : 0; }
+  function calcSub(c) { return calcBase(c) + calcHaz(c); }
+  function calcOff(c) { return Math.round(calcSub(c) * Math.min(100, Math.max(0, +c.disc || 0)) / 100); }
+  function calcTotal(c) { return Math.round((calcSub(c) - calcOff(c)) * 100) / 100; }
+  function li(x) { return x.i != null ? x : { i: x, h: false }; }
+  function calcLines(c) {
+    var L = c.base.map(function (l) { return [l[0], l[1], l[2]]; }).concat(c.list.map(function (x) { x = li(x); return [LOADS[x.i][0] + ' load' + (x.h ? ' (heavy material)' : ''), 1, LOADS[x.i][1] + (x.h ? HEAVY_FEE : 0)]; }));
+    ADDS.forEach(function (a, i) { if (c.adds[i]) L.push([a[0], c.adds[i], a[1]]); });
+    if (+c.demo) L.push(['Demolition' + (c.demonote ? ': ' + c.demonote : ''), 1, +c.demo]);
+    if (c.haz) L.push(['Hazardous condition +' + HAZ_PCT + '%' + (c.haznote ? ' (' + c.haznote + ')' : ''), 1, calcHaz(c)]);
+    if (+c.disc) L.push(['Discount ' + c.disc + '%' + (c.dnote ? ' (' + c.dnote + ')' : ''), 1, -calcOff(c)]);
+    return L;
+  }
+  function calcOpen(j) {
+    var c = calcState(j), tot = calcTotal(c), diff = tot - c.est, id = j.id;
+    sheet('<h3>Job calculator</h3><p>' + esc(j.area) + ' · ' + c.quote + '</p>' +
+      '<div class="card est"><div class="estk">Jobber estimate <span>synced ' + c.synced + ' <button type="button" data-act="csync" data-id="' + id + '">↻</button></span></div>' + c.base.map(function (l) { return '<div class="qline"><span>' + esc(l[0]) + (l[1] > 1 ? ' × ' + l[1] : '') + '</span><b>$' + l[1] * l[2] + '</b></div>'; }).join('') + '<div class="qline tot"><span>Estimate</span><b>$' + c.est + '</b></div><p class="hint" style="margin:6px 0 0">Locked. On-site charges below add to it.</p></div>' +
+      '<p class="kick" style="margin-top:14px">On-site additions</p>' +
+      '<p class="sub2">Extra loads</p><p class="hint" style="margin:-4px 0 10px">Only if there&#39;s more than the estimate. Tap Full once for each extra full truck, then one smaller size if the last load is partial.</p><div class="loads">' + LOADS.map(function (l, i) { var n = c.list.filter(function (x) { return li(x).i === i; }).length; return '<button type="button" class="' + (n ? 'on' : '') + '" data-act="cload" data-i="' + i + '" data-id="' + id + '">' + l[0] + '<b>$' + l[1] + '</b>' + (n ? '<em>' + n + '</em>' : '') + '</button>'; }).join('') + '</div>' +
+      '<p class="hint" style="margin:12px 0 6px">Tap <b>Heavy</b> on any load of rocks, concrete, dirt, brick or shingles: adds $' + HEAVY_FEE + ' to that load. Max half truck per heavy load.</p><div class="llist">' + (c.list.length ? c.list.map(function (x, k) { x = li(x); return '<div class="lrow"><span>' + (k + 1) + '. ' + LOADS[x.i][0] + ' load <small>$' + LOADS[x.i][1] + (x.h ? ' + $' + HEAVY_FEE + ' heavy' : '') + '</small></span><span><button type="button" class="hv' + (x.h ? ' on' : '') + '" data-act="cheavy" data-k="' + k + '" data-id="' + id + '">Heavy' + (x.h ? ' ✓' : '') + '</button><button type="button" class="rmx" data-act="crm" data-k="' + k + '" data-id="' + id + '" aria-label="Remove">×</button></span></div>'; }).join('') : '<p class="hint">None yet.</p>') + '</div>' +
+      
+      '<p class="sub2">Add-ons</p>' + ADDS.map(function (a, i) { var n = c.adds[i] || 0; return '<div class="stepr"><span>' + a[0] + ' <small>$' + a[1] + '</small></span><div><button type="button" data-act="cstep" data-d="-1" data-i="' + i + '" data-id="' + id + '">−</button><b>' + n + '</b><button type="button" data-act="cstep" data-d="1" data-i="' + i + '" data-id="' + id + '">+</button></div></div>'; }).join('') +
+      '<div class="toggle" style="margin-top:12px"><span>Hazardous condition +' + HAZ_PCT + '%<br><small style="color:#9FB09F">Hoarding, black mold, animal waste, soiled items</small></span><span class="sw' + (c.haz ? '' : ' off') + '" data-act="chaz" data-id="' + id + '" role="switch" aria-checked="' + !!c.haz + '"></span></div>' +
+      (c.haz ? '<label class="field"><span>What (shows on the quote)</span><input type="text" id="chaznote" data-id="' + id + '" value="' + esc(c.haznote || '') + '" placeholder="e.g. black mold in basement, hoarding"></label>' : '') +
+      '<p class="sub2">Demolition · your price</p><div class="pair" style="grid-template-columns:1fr 2fr"><label class="field"><span>Price ($)</span><input type="number" min="0" inputmode="numeric" id="cdemo" data-id="' + id + '" value="' + (c.demo || '') + '" placeholder="0"></label><label class="field"><span>What</span><input type="text" id="cdemonote" data-id="' + id + '" value="' + esc(c.demonote || '') + '" placeholder="e.g. shed, deck, hot tub cut-up"></label></div>' +
+      '<p class="sub2">Discount</p><div class="pair" style="grid-template-columns:1fr 2fr"><label class="field"><span>Discount %</span><input type="number" min="0" max="100" inputmode="numeric" id="cdisc" data-id="' + id + '" value="' + (c.disc || '') + '" placeholder="0"></label><label class="field"><span>Reason' + (+c.disc ? ' (required)' : '') + '</span><input type="text" id="cdnote" data-id="' + id + '" value="' + esc(c.dnote || '') + '" placeholder="e.g. veteran, repeat customer"></label></div>' +
+      (+c.disc ? '<p class="hint">' + c.disc + '% off = −$' + calcOff(c) + '</p>' : '') +
+      '<div class="tally"><b>New total $' + tot + '</b><br><span style="font-size:13px">' + (diff === 0 ? 'Same as the Jobber estimate' : (diff > 0 ? '+' : '−') + '$' + Math.abs(Math.round(diff * 100) / 100) + ' on site, added to the $' + c.est + ' estimate') + '</span></div>' +
+      '<button class="btn" data-act="cpush" data-id="' + id + '">Update Jobber Estimate</button>' +
+      (c.pushed ? '<button class="btn dark" data-act="creview" data-id="' + id + '">Hand Phone to Client to Sign</button><p class="hint" style="text-align:center;margin-top:8px">Or Jobber texts them the link to approve online.</p>' : '') +
+      (c.signed ? '<div class="stamp"><b>' + esc(c.signed.name) + '</b><span>' + esc(c.signed.at) + ' · $' + c.signed.total + '</span><small>Client approved + signed in Jobber</small></div>' : ''), 'calc');
+  }
+  function clientReview(j) {
+    var c = calcState(j), L = calcLines(c);
+    sheet('<h3>Review your price</h3><p>KC Junk Haulers · ' + esc(j.area) + ' · ' + c.quote + '</p>' +
+      '<div class="card" style="padding:12px 14px">' + L.map(function (l) { return '<div class="qline"><span>' + esc(l[0]) + (l[1] > 1 ? ' × ' + l[1] : '') + '</span><b>' + (l[2] < 0 ? '−$' + (-l[2]) : '$' + l[1] * l[2]) + '</b></div>'; }).join('') + '<div class="qline tot"><span>Total</span><b>$' + calcTotal(c) + '</b></div></div>' +
+      '<p class="hint">Hauled items become ours to donate, recycle or resell. Payment is due when the job is done.</p>' +
+      '<form id="f_client" data-id="' + j.id + '"><label class="field"><span>Your full name</span><input type="text" id="cname" required autocomplete="off"></label>' +
+      '<label class="field"><span>Sign here</span><canvas id="sigpad" width="600" height="180"></canvas></label><button type="button" class="demo-link" data-act="sigclear">Clear signature</button>' +
+      '<label class="check"><input type="checkbox" required><span>I approve this price and the work.</span></label>' +
+      '<div class="err" id="ferr"></div><button class="btn">Accept + Sign</button></form>', 'client');
+    var cv = $('#sigpad'), cx = cv.getContext('2d'), down = false, inked = false; cx.lineWidth = 4; cx.lineCap = 'round'; cx.strokeStyle = '#F6F1E7';
+    var pt = function (e) { var r = cv.getBoundingClientRect(), p = e.touches ? e.touches[0] : e; return [(p.clientX - r.left) * cv.width / r.width, (p.clientY - r.top) * cv.height / r.height]; };
+    var st = function (e) { down = true; var p = pt(e); cx.beginPath(); cx.moveTo(p[0], p[1]); e.preventDefault(); };
+    var mv = function (e) { if (!down) return; var p = pt(e); cx.lineTo(p[0], p[1]); cx.stroke(); inked = true; e.preventDefault(); };
+    var up = function () { down = false; };
+    cv.addEventListener('mousedown', st); cv.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
+    cv.addEventListener('touchstart', st, { passive: false }); cv.addEventListener('touchmove', mv, { passive: false }); cv.addEventListener('touchend', up);
+    cv.inked = function () { return inked; }; cv.clear = function () { cx.clearRect(0, 0, cv.width, cv.height); inked = false; };
+  }
+  function abaOk(r) { if (!/^\d{9}$/.test(r)) return false; var d = r.split('').map(Number); return (3 * (d[0] + d[3] + d[6]) + 7 * (d[1] + d[4] + d[7]) + (d[2] + d[5] + d[8])) % 10 === 0; }
+  function close() { saveOpen && saveOpen(); openKey = null; sessionStorage.removeItem('kcjh_sheet'); $('#sheet').classList.remove('open'); $('#scrim').classList.remove('on'); }
+  var LOCK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
+  var SHEETS = {
+    password: '<h3>Create your password</h3><p>Tap the password box and your phone will suggest a strong password and save it with your email for kcjunkhaulers.com.</p><form id="f_password" autocomplete="on"><label class="field"><span>Email</span><input type="email" name="username" autocomplete="username" id="pwuser" readonly></label><label class="field"><span>New password</span><input type="password" name="new-password" id="np" autocomplete="new-password" passwordrules="minlength: 10; required: lower; required: upper; required: digit;" minlength="8" required></label><label class="check"><input type="checkbox" id="stay2" checked><span>Stay signed in on this phone</span></label><div class="err" id="ferr"></div><button class="btn">Save Password</button></form>',
+    agreement: "<h3>On-Call Employee Agreement</h3><p>Please read all sections, then initial and sign. (MOCK: adapted from the KCJH Independent Contractor Agreement, template 11/2026. Attorney review needed before go-live.)</p><div class=\"readhint\"><span id=\"readtxt\">Read the document</span><span class=\"readbar\"><i id=\"readbar\"></i></span></div><div class=\"doc\" id=\"agrdoc\"><h4>1. The relationship</h4><p>You (&quot;Employee&quot;) are an on-call, part-time employee of KC Junk Haulers LLC (&quot;KCJH&quot;). Work is offered as jobs come up and you choose which jobs to take. There are no set or guaranteed hours. Your job is at will: either side can end it at any time. You are free to hold other jobs.</p><h4>2. The work and pay</h4><p>KCJH offers jobs one at a time. The job, location, time and pay are agreed before you start (a text is fine). You are paid $20 per hour for time worked, by direct deposit through payroll on the regular payday. KCJH withholds taxes from each paycheck and gives you a Form W-2 each year. A completed Form W-4, state withholding form and Form I-9 are required before your first paycheck. Tips a customer gives for your work are yours unless agreed otherwise.</p><h4>3. Risks of this work (please read)</h4><p>Junk removal is physical work with real risks, including: Lifting and carrying heavy, awkward items: furniture, appliances, mattresses, debris. Risk of back, shoulder and knee strain or injury. Sharp and broken items: glass, nails, metal edges, broken furniture. Risk of cuts and punctures. Dust, mold, pests and unknown materials in garages, basements, attics and storage units. Stairs, ladders, uneven ground, ice and weather. Risk of slips, trips and falls. Vehicles, trailers, loading and dump sites, including tra\ufb03c and heavy equipment. You understand these risks, accept them for the work you choose to do, and agree to work carefully. If anything looks unsafe, you can and should stop and call the crew lead. You will never be penalized for stopping over safety.</p><h4>4. Safety rules you agree to follow</h4><p>Wear the gear provided or required: gloves, closed-toe work boots, safety glasses, and an N95 mask for dust or mold. Team-lift anything over about 50 lb. Use the dolly and straps for appliances. No alcohol, drugs or impairment on the job or while driving for a job. Do not handle hazardous materials (paint, chemicals, propane, asbestos, needles, biohazards). Stop and call the crew lead. Follow tra\ufb03c laws and load trailers safely and strapped. Report any injury, near miss or property damage to the crew lead right away.</p><h4>5. Insurance and injuries</h4><p>KCJH carries workers&#x27; compensation insurance for employees (MOCK: policy not bound yet). If you are injured at work, get care first, then tell the crew lead the same day so we can file the report.</p><h4>6. Release and indemnity</h4><p>MOCK: the contractor release and indemnity does not fit employees. Work injuries are handled through workers&#x27; compensation. Attorney to advise what, if anything, replaces this section.</p><h4>7. Customers and their property</h4><p>Treat customers and their homes with respect: protect floors, walls and doorways, and clean up when done. Report any damage immediately. Do not try to hide or fix it yourself. Do not take, keep or sell any customer item unless the crew lead says it is OK. Once hauled, items belong to KCJH. Personal items found (photos, documents, jewelry, cash, keepsakes) go to the crew lead, never into the trailer or your pocket. Do not ask customers for payment, tips or side work. Do not post customer homes, faces or addresses online.</p><h4>8. Tools, vehicles and conduct</h4><p>KCJH equipment stays with KCJH and is returned in good shape. Report anything broken. If you drive your own vehicle for a job, you must have a valid license and insurance, and you are responsible for it. No harassment, threats or discrimination toward anyone. Phones away in front of customers. Arrive on time or let the crew lead know as early as you can.</p><h4>9. Confidentiality</h4><p>Customer names, addresses, phone numbers, prices and KCJH business information stay private, during and after your work with KCJH.</p><h4>10. Ending this agreement</h4><p>Either side can end this at any time, for any reason, with notice by text or email. KCJH pays all wages you earned on the next regular payday.</p><h4>11. Other terms</h4><p>You must be at least 18. This is the full agreement between you and KCJH about this work and replaces earlier understandings. Changes must be in writing (text or email is fine). Missouri law applies. If any part is not enforceable, the rest still applies. Electronic signatures count the same as handwritten ones.</p></div><div class=\"readmsg\" id=\"readmsg\">Read the document</div><form id=\"f_agreement\" class=\"gated\"><p style=\"margin:6px 0 4px;color:#E8A06E;font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase\">Initial each to show you read and understand</p><label class=\"check\"><input type=\"checkbox\" required><span>I agree to use electronic records and signatures with KC Junk Haulers (agreement, W-4, state withholding form, I-9 Section 1, direct deposit). I can ask for a paper copy or withdraw this consent anytime at hello@kcjunkhaulers.com.</span></label><label class=\"check\"><input type=\"checkbox\" required><span>I understand the risks of this work (Section 3).</span></label><label class=\"check\"><input type=\"checkbox\" required><span>I will follow the safety rules (Section 4).</span></label><label class=\"check\"><input type=\"checkbox\" required><span>I understand how pay, tax withholding and injury reporting work (Sections 2 and 5).</span></label><label class=\"field\"><span>Employee full legal name</span><input type=\"text\" required></label><label class=\"field\"><span>Start date</span><input type=\"date\" required></label><label class=\"field\"><span>Phone</span><input type=\"tel\" required></label><p style=\"font-size:13px;color:#C9D3C3\">By signing, you confirm you are 18 or older, you have read all 3 pages, and you agree to this On-Call Employee Agreement.</p><label class=\"field\"><span>Employee signature (or type full name)</span><input type=\"text\" required></label><button class=\"btn\">Sign Agreement</button></form>",
+    w4: '<h3>Form W-4 (2026)</h3><p>Employee&#39;s Withholding Certificate. Tells us how much federal tax to take out of each paycheck. Steps 2 to 4 only if they apply to you. Source: irs.gov/pub/irs-pdf/fw4.pdf</p>' +
+      '<form id="f_w4" novalidate autocomplete="off">' +
+      '<p class="sub2">Step 1. Personal information</p>' +
+      '<div class="pair"><label class="field"><span>(a) First name and middle initial</span><input type="text" id="w_first" required></label><label class="field"><span>Last name</span><input type="text" id="w_last" required></label></div>' +
+'<label class="field"><span>Social security number</span><input type="text" value="" placeholder="•••-••-••••" disabled aria-describedby="w_ssnnote"></label>' +
+      '<p class="hint" id="w_ssnnote">Collected securely at go-live. This mock never asks for your SSN digits.</p>' +
+      '<label class="field"><span>Street address</span><input type="text" id="w_addr" autocomplete="address-line1" required></label>' +
+      '<label class="field"><span>Apt, suite or unit (optional)</span><input type="text" id="w_apt" autocomplete="address-line2"></label>' +
+      '<label class="field"><span>City</span><input type="text" id="w_city" autocomplete="address-level2" required></label>' +
+      '<div class="pair"><label class="field"><span>State you live in</span><select id="w_state" autocomplete="address-level1" required><option value="">Choose</option><option>AL</option><option>AK</option><option>AZ</option><option>AR</option><option>CA</option><option>CO</option><option>CT</option><option>DE</option><option>DC</option><option>FL</option><option>GA</option><option>HI</option><option>ID</option><option>IL</option><option>IN</option><option>IA</option><option>KS</option><option>KY</option><option>LA</option><option>ME</option><option>MD</option><option>MA</option><option>MI</option><option>MN</option><option>MS</option><option>MO</option><option>MT</option><option>NE</option><option>NV</option><option>NH</option><option>NJ</option><option>NM</option><option>NY</option><option>NC</option><option>ND</option><option>OH</option><option>OK</option><option>OR</option><option>PA</option><option>RI</option><option>SC</option><option>SD</option><option>TN</option><option>TX</option><option>UT</option><option>VT</option><option>VA</option><option>WA</option><option>WV</option><option>WI</option><option>WY</option></select></label><label class="field"><span>ZIP code</span><input type="text" id="w_zip" inputmode="numeric" maxlength="5" pattern="\\d{5}" autocomplete="postal-code" required></label></div>' +
+      '<p class="sub2">(c) Filing status</p><div class="radios"><label><input type="radio" name="w_fs" value="s" checked>Single or Married filing separately</label><label><input type="radio" name="w_fs" value="mfj">Married filing jointly or Qualifying surviving spouse</label><label><input type="radio" name="w_fs" value="hoh">Head of household</label></div>' +
+      '<p class="sub2">Step 2. Multiple jobs or spouse works</p>' +
+      '<label class="check"><input type="checkbox" id="w_2c"><span>2(c) There are only two jobs total (you and/or your spouse). Check the same box on the W-4 for the other job.</span></label>' +
+      '<p class="hint">More than two jobs? Use the IRS estimator at irs.gov/W4App and put the result in 4(c).</p>' +
+      '<p class="sub2">Step 3. Dependents and other credits</p><p class="hint">Only if your total income will be $200,000 or less ($400,000 or less if married filing jointly).</p>' +
+      '<div class="pair"><label class="field"><span>Qualifying children under 17 (number)</span><input type="number" id="w_kids" min="0" step="1" inputmode="numeric" placeholder="0"></label><label class="field"><span>Other dependents (number)</span><input type="number" id="w_deps" min="0" step="1" inputmode="numeric" placeholder="0"></label></div>' +
+      '<label class="field"><span>Other credits ($)</span><input type="number" id="w_oc" min="0" step="1" inputmode="numeric" placeholder="$0"></label>' +
+      '<p class="hint" id="w_s3">Step 3 total: $0 (children x $2,200 + other dependents x $500 + other credits)</p>' +
+      '<p class="sub2">Step 4. Other adjustments (optional)</p>' +
+      '<label class="field"><span>4(a) Other income, not from jobs ($ per year)</span><input type="number" id="w_4a" min="0" step="1" inputmode="numeric" placeholder="$0"></label>' +
+      '<label class="field"><span>4(b) Deductions from the IRS Deductions Worksheet ($)</span><input type="number" id="w_4b" min="0" step="1" inputmode="numeric" placeholder="$0"></label>' +
+      '<label class="field"><span>4(c) Extra withholding each pay period ($)</span><input type="number" id="w_4c" min="0" step="1" inputmode="numeric" placeholder="$0"></label>' +
+      '<label class="check"><input type="checkbox" id="w_ex"><span>Exempt from withholding for 2026. I meet both conditions on page 2 of the W-4 and will file a new W-4 for 2027.</span></label>' +
+      '<p class="sub2">State withholding</p><div class="cert" id="w_stbox">Pick the state you live in above and the right state form shows here.</div>' +
+      '<div id="w_mo" hidden><p class="hint">Form MO W-4 (Missouri). Source: dor.mo.gov/forms/MO W-4.pdf</p><div class="radios"><label><input type="radio" name="mo_fs" value="s" checked>Single or Married spouse works or Married filing separate</label><label><input type="radio" name="mo_fs" value="m">Married (spouse does not work)</label><label><input type="radio" name="mo_fs" value="hoh">Head of household</label></div>' +
+      '<label class="field"><span>2. Additional withholding each pay period ($)</span><input type="number" id="mo_add" min="0" step="1" inputmode="numeric" placeholder="$0"></label>' +
+      '<label class="field"><span>3. Reduced withholding: withhold only this amount ($, optional)</span><input type="number" id="mo_red" min="0" step="1" inputmode="numeric" placeholder="$0"></label>' +
+      '<label class="check"><input type="checkbox" id="mo_ex"><span>4. Exempt (only for one of the reasons listed on the MO W-4)</span></label></div>' +
+      '<div id="w_ks" hidden><p class="hint">Form K-4 (Kansas). Source: ksrevenue.gov/pdf/k-4.pdf</p><div class="radios"><label><input type="radio" name="ks_rate" value="s" checked>3. Single</label><label><input type="radio" name="ks_rate" value="j">3. Joint</label></div>' +
+      '<label class="field"><span>4. Total allowances (from the K-4 worksheet, line F)</span><input type="number" id="ks_allow" min="0" step="1" inputmode="numeric" placeholder="0"></label>' +
+      '<label class="field"><span>5. Additional amount each paycheck ($, optional)</span><input type="number" id="ks_add" min="0" step="1" inputmode="numeric" placeholder="$0"></label>' +
+      '<label class="check"><input type="checkbox" id="ks_ex"><span>6. Exempt (only if you meet the K-4 exemption conditions)</span></label></div>' +
+      '<div id="w_other" hidden><p class="hint">You live outside Missouri and Kansas. We will send you the right state form. Matthew will follow up.</p></div>' +
+      '<p class="sub2">Step 5. Sign</p><div class="cert">Under penalties of perjury, I declare that this certificate, to the best of my knowledge and belief, is true, correct, and complete. The same signature applies to my state withholding form.</div>' +
+      '<label class="check"><input type="checkbox" required><span>I agree.</span></label>' +
+      '<label class="field"><span>Employee signature (type full name)</span><input type="text" id="w_sig" required></label>' +
+      '<div class="err" id="ferr"></div><button class="btn">Sign W-4</button><div class="secure">' + LOCK + '<span>Goes straight to our locked, private folder and payroll as a signed PDF. Never stored on the website. Demo: nothing is saved.</span></div></form>',
+    i9: '<h3>Form I-9, Section 1</h3><p>Employment Eligibility Verification. Every new employee fills this out by their first day of work. Source: uscis.gov/i-9</p>' +
+      '<form id="f_i9" novalidate autocomplete="off">' +
+      '<div class="pair"><label class="field"><span>Last name (family name)</span><input type="text" id="i_last" required></label><label class="field"><span>First name (given name)</span><input type="text" id="i_first" required></label></div>' +
+      '<div class="pair"><label class="field"><span>Middle initial (if any)</span><input type="text" maxlength="1"></label><label class="field"><span>Other last names used (if any)</span><input type="text"></label></div>' +
+      '<label class="field"><span>Street address</span><input type="text" id="i_addr" autocomplete="address-line1" required></label>' +
+      '<label class="field"><span>Apt number (if any)</span><input type="text" id="i_apt" autocomplete="address-line2"></label>' +
+      '<label class="field"><span>City or town</span><input type="text" id="i_city" autocomplete="address-level2" required></label>' +
+      '<div class="pair"><label class="field"><span>State</span><select id="i_state" autocomplete="address-level1" required><option value="">Choose</option><option>AL</option><option>AK</option><option>AZ</option><option>AR</option><option>CA</option><option>CO</option><option>CT</option><option>DE</option><option>DC</option><option>FL</option><option>GA</option><option>HI</option><option>ID</option><option>IL</option><option>IN</option><option>IA</option><option>KS</option><option>KY</option><option>LA</option><option>ME</option><option>MD</option><option>MA</option><option>MI</option><option>MN</option><option>MS</option><option>MO</option><option>MT</option><option>NE</option><option>NV</option><option>NH</option><option>NJ</option><option>NM</option><option>NY</option><option>NC</option><option>ND</option><option>OH</option><option>OK</option><option>OR</option><option>PA</option><option>RI</option><option>SC</option><option>SD</option><option>TN</option><option>TX</option><option>UT</option><option>VT</option><option>VA</option><option>WA</option><option>WV</option><option>WI</option><option>WY</option></select></label><label class="field"><span>ZIP code</span><input type="text" id="i_zip" inputmode="numeric" maxlength="5" pattern="\\d{5}" autocomplete="postal-code" required></label></div>' +
+      '<label class="field"><span>Date of birth</span><input type="date" required></label>' +
+'<label class="field"><span>Social security number</span><input type="text" value="" placeholder="•••-••-••••" disabled aria-describedby="i_ssnnote"></label>' +
+      '<p class="hint" id="i_ssnnote">Collected securely at go-live. This mock never asks for your SSN digits.</p>' +
+      '<div class="pair"><label class="field"><span>Email (optional)</span><input type="email" id="i_email"></label><label class="field"><span>Phone (optional)</span><input type="tel" id="i_phone"></label></div>' +
+      '<p class="sub2">I attest, under penalty of perjury, that I am (check one)</p><div class="radios">' +
+      '<label><input type="radio" name="i_st" value="1" checked>1. A citizen of the United States</label><label><input type="radio" name="i_st" value="2">2. A noncitizen national of the United States</label><label><input type="radio" name="i_st" value="3">3. A lawful permanent resident</label><label><input type="radio" name="i_st" value="4">4. A noncitizen (other than 2 and 3) authorized to work</label></div>' +
+      '<label class="field" id="i_anum" hidden><span>USCIS A-Number</span><input type="text" placeholder="A-"></label>' +
+      '<div id="i_n4" hidden><label class="field"><span>Work authorization expires (if any)</span><input type="date"></label><p class="hint">Give one: USCIS A-Number, Form I-94 admission number, or foreign passport number and country. We collect these at go-live.</p></div>' +
+      '<div class="cert">I am aware that federal law provides for imprisonment and/or fines for false statements, or the use of false documents, in connection with the completion of this form. I attest, under penalty of perjury, that this information is true and correct.</div>' +
+      '<label class="check"><input type="checkbox" required><span>I agree.</span></label>' +
+      '<label class="field"><span>Employee signature (type full name)</span><input type="text" id="i_sig" required></label>' +
+      '<div class="cert"><b>Bring your ID in person.</b> On or before your first day, show Matthew or Andrew your original documents: one from List A (like a U.S. passport), or one from List B (like a driver&#39;s license) plus one from List C (like a Social Security card or birth certificate). No photocopies. We look at them within 3 business days of your first day. Full list: uscis.gov/i-9-central/form-i-9-acceptable-documents</div>' +
+      '<div class="err" id="ferr"></div><button class="btn">Sign I-9 Section 1</button><div class="secure">' + LOCK + '<span>Goes straight to our locked, private folder. Never stored on the website. Demo: nothing is saved.</span></div></form>',
+    ach: '<h3>Direct deposit</h3><p>Employee Direct Deposit Authorization. Where we send your paycheck.</p>' +
+      '<form id="f_ach" novalidate autocomplete="off"><p class="sub2">1. Employee (on-call)</p>' +
+      '<label class="field"><span>Full legal name</span><input type="text" id="a_name" required></label>' +
+      '<div class="pair"><label class="field"><span>Phone</span><input type="tel" id="a_phone" required></label><label class="field"><span>Email</span><input type="email" id="a_email" required></label></div>' +
+      '<p class="sub2" style="margin-top:4px">Mailing address</p>' +
+      '<label class="field"><span>Street address or PO box</span><input type="text" id="a_addr" autocomplete="address-line1" required></label>' +
+      '<label class="field"><span>Apt, suite or unit (optional)</span><input type="text" id="a_apt" autocomplete="address-line2"></label>' +
+      '<label class="field"><span>City</span><input type="text" id="a_city" autocomplete="address-level2" required></label>' +
+      '<div class="pair"><label class="field"><span>State</span><select id="a_state" autocomplete="address-level1" required><option value="">Choose</option><option>AL</option><option>AK</option><option>AZ</option><option>AR</option><option>CA</option><option>CO</option><option>CT</option><option>DE</option><option>DC</option><option>FL</option><option>GA</option><option>HI</option><option>ID</option><option>IL</option><option>IN</option><option>IA</option><option>KS</option><option>KY</option><option>LA</option><option>ME</option><option>MD</option><option>MA</option><option>MI</option><option>MN</option><option>MS</option><option>MO</option><option>MT</option><option>NE</option><option>NV</option><option>NH</option><option>NJ</option><option>NM</option><option>NY</option><option>NC</option><option>ND</option><option>OH</option><option>OK</option><option>OR</option><option>PA</option><option>RI</option><option>SC</option><option>SD</option><option>TN</option><option>TX</option><option>UT</option><option>VT</option><option>VA</option><option>WA</option><option>WV</option><option>WI</option><option>WY</option></select></label><label class="field"><span>ZIP code</span><input type="text" id="a_zip" inputmode="numeric" maxlength="5" pattern="\\d{5}" autocomplete="postal-code" required></label></div>' +
+      '<p class="sub2">2. Bank account</p>' +
+      '<label class="field"><span>Bank name</span><input type="text" required></label>' +
+      '<label class="field"><span>Name on account</span><input type="text" id="a_holder" required></label>' +
+      '<label class="field"><span>Account type</span><select id="a_type" required><option value="">Choose</option><option>Personal checking</option><option>Personal savings</option><option>Business checking</option><option>Business savings</option></select></label>' +
+      '<label class="field"><span>Routing number (9 digits)</span><input type="text" id="a_rt" inputmode="numeric" maxlength="9" required></label>' +
+      '<label class="field eye"><span>Account number (up to 17 digits)</span><input type="password" id="a_ac" inputmode="numeric" maxlength="17" required><button type="button" data-act="eye">Show</button></label>' +
+      '<label class="field"><span>Confirm account number</span><input type="password" id="a_ac2" inputmode="numeric" maxlength="17" required></label>' +
+      '<p class="sub2">3. Authorization</p><div class="cert">I authorize KC Junk Haulers LLC to deposit my net pay into the account above. If a deposit is made in error, I authorize KC Junk Haulers LLC to reverse it. This authorization stays in effect until I cancel it in writing. I understand I am an employee (on-call) and that taxes are withheld from my pay and reported on Form W-2.</div>' +
+      '<label class="check"><input type="checkbox" required><span>I agree to this authorization.</span></label>' +
+      '<label class="field"><span>Signature (type full name)</span><input type="text" id="a_sig" required></label>' +
+      '<div class="err" id="ferr"></div><button class="btn">Sign Direct Deposit</button><div class="secure">' + LOCK + '<span>Goes straight to our locked, private folder as a signed PDF. Never stored on the website. Demo: nothing is saved.</span></div></form>',
+    log: '<h3>Time sheet</h3><p id="logfor">Log your hours. Goes to Matthew + Andrew for approval, then direct deposit within 3 business days.</p><form id="f_log">' +
+      '<label class="field"><span>Job</span><select id="ljob"></select></label>' +
+      '<label class="field"><span>Date</span><input type="date" id="ld" required></label>' +
+      '<div class="pair"><label class="field"><span>Started</span><input type="time" id="ls" required></label><label class="field"><span>Completed</span><input type="time" id="le" required></label></div>' +
+      '<p class="hint" style="margin-top:-4px">Crew: from job start on site. Crew lead: from trailer check. Ends when the crew lead releases you.</p>' +
+      '<div class="pair"><label class="field"><span>Lunch</span><select id="lb"><option value="0">No lunch</option><option value="30" selected>30 min (unpaid)</option><option value="60">60 min (unpaid)</option></select></label><label class="field"><span>Time away (hrs)</span><input type="number" id="la" min="0" step="0.25" value="0" inputmode="decimal"></label></div>' +
+      '<label class="field"><span>Notes (optional)</span><input type="text" id="ln" placeholder="Anything we should know"></label>' +
+      '<div class="tally" id="tally">0 hrs · $0</div>' +
+      '<div class="err" id="ferr"></div><button class="btn">Submit Hours</button></form>',
+  };
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-act],[data-tab]'); if (!t) { if (e.target.id === 'scrim') close(); return; }
+    if (t.hasAttribute('data-tab')) { S.tab = t.getAttribute('data-tab'); save(); render(); scrollTo(0, 0); return; }
+    var a = t.getAttribute('data-act'); e.preventDefault();
+    if (a === 'stay') { S.stay = !S.stay; save(); render(); }
+    if (a === 'openlink') { S.linkSent = false; S.signedIn = true; save(); render(); setTimeout(function () { sheet(SHEETS.password, 'password'); prefill(); }, 300); }
+    if (a === 'back') { S.linkSent = false; save(); render(); }
+    if (a === 'havepw') { S.hasPw = true; save(); render(); }
+    if (a === 'emaillink') { S.hasPw = false; save(); render(); }
+    if (a === 'forgot') toast('Reset link sent to your email');
+    if (a === 'first') { S.email = ($('#em') || {}).value || ''; S.signedIn = true; save(); render(); toast('Welcome! Let\'s get you set up'); }
+    if (a === 'setup') { sheet(SHEETS[t.getAttribute('data-step')], t.getAttribute('data-step')); prefill(); }
+    if (a === 'claim') { var id = t.getAttribute('data-id'); var j = S.open.filter(function (x) { return x.id === id; })[0]; S.open = S.open.filter(function (x) { return x.id !== id; });
+      j.need = j.need || 2; j.pos = (j.avail || 0) + 1; S.mine.push(j); save(); render();
+      toast(j.pos <= j.need ? 'You\'re #' + j.pos + ' of ' + j.need + '. You\'re on!' : 'You\'re #' + j.pos + ', backup #' + (j.pos - j.need) + '. We\'ll notify you if a spot opens.'); }
+    if (a === 'promote') { var pj = S.mine.filter(function (x) { return x.id === t.getAttribute('data-id'); })[0]; pj.offer = true; save(); render(); toast('Text + email: a spot opened. Tap I\'m In.'); }
+    if (a === 'takespot' || a === 'passspot') { var sj = S.mine.filter(function (x) { return x.id === t.getAttribute('data-id'); })[0]; sj.offer = false;
+      if (a === 'takespot') { sj.pos = sj.need; toast('You\'re on the crew! Meet point is below.'); } else { S.mine = S.mine.filter(function (x) { return x !== sj; }); toast('No problem. The next backup gets the spot.'); }
+      save(); render(); }
+    if (a === 'gojobs') { var oj = document.querySelector('.wrap .kick'); if (oj) oj.scrollIntoView({ behavior: 'smooth' }); }
+    if (a === 'gomine') { var want = t.getAttribute('data-k'), list = S.mine.filter(function (x) { return (x.pos <= (x.need || 2)) === (want === 'on'); });
+      if (!list.length) { toast(want === 'on' ? 'No jobs yet. Tap I\'m Available on one.' : 'You\'re not a backup on any job.'); return; }
+      S.tab = 'mine'; save(); render(); scrollTo(0, 0); setTimeout(function () { var el = document.getElementById('job-' + list[0].id); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('flash'); } }, 80); }
+    if (a === 'cal') toast('Added to your calendar');
+    var cj = t.getAttribute('data-id') && S.mine.filter(function (x) { return x.id === t.getAttribute('data-id'); })[0];
+    if (a === 'calc') { calcOpen(cj); return; }
+    if (a === 'cload') { var lc = calcState(cj), ni = +t.getAttribute('data-i'), FULL = LOADS.length - 1;
+      // Only Full stacks. One partial load max (a new truck only starts after a full one): tapping a partial replaces the current partial.
+      if (ni !== FULL) { var pi = -1; lc.list.forEach(function (x, k) { if (li(x).i !== FULL) pi = k; }); if (pi >= 0) { lc.list[pi] = { i: ni, h: li(lc.list[pi]).h }; } else lc.list.push({ i: ni, h: false }); }
+      else lc.list.splice(lc.list.filter(function (x) { return li(x).i === FULL; }).length, 0, { i: ni, h: false }); calcState(cj).pushed = false; save(); calcOpen(cj); return; }
+    if (a === 'csync') { var sc = calcState(cj); sc.synced = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); save(); calcOpen(cj); toast('Estimate re-synced from ' + sc.quote + ' in Jobber'); return; }
+    if (a === 'cheavy') { var hc = calcState(cj), hk = +t.getAttribute('data-k'); hc.list[hk] = li(hc.list[hk]); hc.list[hk].h = !hc.list[hk].h; hc.pushed = false; save(); calcOpen(cj); return; }
+    if (a === 'crm') { var rc = calcState(cj); rc.list.splice(+t.getAttribute('data-k'), 1); rc.pushed = false; save(); calcOpen(cj); return; }
+    if (a === 'chaz') { var zc = calcState(cj); zc.haz = !zc.haz; zc.pushed = false; save(); calcOpen(cj); return; }
+    if (a === 'cstep') { var cc = calcState(cj), ci = +t.getAttribute('data-i'); cc.adds[ci] = Math.max(0, (cc.adds[ci] || 0) + +t.getAttribute('data-d')); cc.pushed = false; save(); calcOpen(cj); return; }
+    if (a === 'cpush') { var cp = calcState(cj); cp.disc = Math.min(100, +($('#cdisc').value || 0)); cp.dnote = $('#cdnote').value.trim(); if (cp.disc && !cp.dnote) { toast('Add a reason for the discount'); $('#cdnote').focus(); return; } cp.pushed = true; cp.signed = null; save(); calcOpen(cj); toast('Checked ' + cp.quote + ' is unchanged, added the on-site lines: $' + calcTotal(cp)); return; }
+    if (a === 'creview') { clientReview(cj); return; }
+    if (a === 'sigclear') { $('#sigpad').clear(); return; }
+    if (a === 'jobopen') { jobOpen(S.mine.filter(function (x) { return x.id === t.getAttribute('data-id'); })[0]); return; }
+    if (a === 'savedraft') { draftSave(t.form || t.closest('form')); close(); toast('Saved. Pick up where you left off anytime.'); return; }
+    if (a === 'anon') { var onA = t.getAttribute('aria-checked') !== 'true'; t.setAttribute('aria-checked', onA); t.classList.toggle('off', !onA); $('#anonhint').hidden = !onA; $('#namehint').hidden = onA; $('#msgbtn').textContent = onA ? 'Send Anonymously' : 'Send Message'; $('#msglbl').textContent = onA ? 'Your message (anonymous)' : 'Your message'; return; }
+    if (a === 'eye') { var inp = t.parentNode.querySelector('input'); inp.type = inp.type === 'password' ? 'text' : 'password'; t.textContent = inp.type === 'password' ? 'Show' : 'Hide'; }
+    if (a === 'dl') { var docEl = document.createElement('div'); docEl.innerHTML = SHEETS.agreement; var txt = docEl.querySelector('.doc').innerHTML;
+      var html = '<!doctype html><meta charset="utf-8"><title>Signed Agreement</title><body style="font-family:Georgia,serif;max-width:720px;margin:40px auto;line-height:1.55;color:#1F3324"><h1>KC Junk Haulers LLC · On-Call Employee Agreement</h1>' + txt +
+        '<h3>Initials</h3><p>✓ Risks (Section 3) · ✓ Safety rules (Section 4) · ✓ Insurance and taxes (Sections 2 and 5) · ✓ Release and indemnity (Section 6)</p><h3>Signature</h3><p>Electronically signed by <b>' + esc(S.sig.name) + '</b> (legal name: ' + esc(S.sig.legal) + ')<br>Crew member ' + S.id + '<br>Signed ' + esc(S.sig.at) + '</p></body>';
+      var a2 = document.createElement('a'); a2.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a2.download = 'KCJH Signed Agreement - ' + S.sig.name + '.html'; a2.click(); toast('Downloaded'); }
+    if (a === 'log') { openLog(t.getAttribute('data-id')); return; }
+    if (a === 'profile') { if (!done()) { toast('Finish setup first, then your profile opens'); return; } S.tab = 'profile'; save(); render(); scrollTo(0, 0); }
+    if (a === 'chpw') sheet(SHEETS.password.replace('Create your password', 'Change password'));
+    if (a === 'signout') { S.signedIn = false; S.tab = 'jobs'; S.hasPw = !!S.setup.password; save(); render(); }
+  });
+  document.addEventListener('submit', function (e) {
+    e.preventDefault(); var f = e.target;
+    if (f.id === 'emailform') { var e1 = $('#em').value.trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e1)) { $('#err').textContent = 'Enter your email.'; return; } S.email = e1; S.linkSent = true; save(); render(); toast('Sign-in link sent'); }
+    if (f.id === 'signform') { var em = $('#em').value.trim(), pw = $('#pw').value; if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em) || pw.length < 1) { $('#err').textContent = 'Enter your email and password.'; return; } S.email = em; S.signedIn = true; save(); render(); toast('Signed in' + (S.stay ? ' · stays signed in' : '')); }
+    if (f.id === 'f_password') { if ($('#np').value.length < 8) { $('#ferr').textContent = 'Use at least 8 characters.'; return; } S.setup.password = true; S.hasPw = true; S.stay = $('#stay2') ? $('#stay2').checked : true; save(); close(); render(); toast('Password saved to your phone'); }
+    if (f.id === 'f_agreement') { var ins = f.querySelectorAll('input[type=text]'); carry({ legal: ins[0].value.trim(), phone: (f.querySelector('input[type=tel]') || {}).value }); S.sig = { name: ins[ins.length - 1].value, legal: ins[0].value, at: new Date().toLocaleString('en-US', { timeZone: 'America/Chicago', dateStyle: 'long', timeStyle: 'short' }) + ' CT' }; S.setup.agreement = true; save(); close(); render(); toast('Signed. Next: W-4'); }
+    if (f.id === 'f_w4') {
+      if (!MOCK_EASY) if (!$('#w_state').value) { $('#ferr').textContent = 'Pick the state you live in.'; return; }
+      carry({ legal: ($('#w_first').value.trim() + ' ' + $('#w_last').value.trim()).trim() }); carryAddr('w');
+      w9Signed(f, $('#w_sig').value.trim(), function () { f.reset(); S.setup.w4 = true; localStorage.removeItem('kcjh_draft2_f_w4'); save(); close(); render(); toast('W-4 signed. Next: I-9'); }); }
+    if (f.id === 'f_i9') {
+      carryAddr('i');
+      w9Signed(f, $('#i_sig').value.trim(), function () { f.reset(); S.setup.i9 = true; localStorage.removeItem('kcjh_draft2_f_i9'); save(); close(); render(); toast('I-9 Section 1 signed. Bring your ID in person. Next: direct deposit'); }); }
+    if (f.id === 'f_ach') {
+      if (!MOCK_EASY) if (!abaOk($('#a_rt').value)) { $('#ferr').textContent = 'That routing number isn\'t valid. Check the 9 digits.'; return; }
+      if (!MOCK_EASY) if ($('#a_ac').value.replace(/\D/g, '').length < 4 || $('#a_ac').value !== $('#a_ac2').value) { $('#ferr').textContent = 'The account numbers don\'t match.'; return; }
+      if (!MOCK_EASY) if ($('#a_ac').value === $('#a_rt').value) { $('#ferr').textContent = 'That\'s your routing number. Enter your account number.'; return; }
+      carry({ phone: $('#a_phone').value.trim() }); carryAddr('a');
+      w9Signed(f, $('#a_sig').value.trim(), function () { f.reset(); S.setup.ach = true; localStorage.removeItem('kcjh_draft2_f_ach'); save(); close(); render(); toast("You're all set. Jobs unlocked!"); }); }
+    if (f.id === 'f_log') { var ph = paidHrs(); if (!$('#ls').value || !$('#le').value || !ph) { $('#ferr').textContent = 'Enter when you started and finished.'; return; }
+      var dd = new Date($('#ld').value + 'T12:00'), jid = $('#ljob').value, lj = S.mine.filter(function (x) { return x.id === jid; })[0];
+      S.hours.push({ dow: dd.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase(), day: dd.getDate(), hrs: ph, span: (lj ? lj.area + ' · ' : '') + $('#ls').value.replace(':', '') + '–' + $('#le').value.replace(':', '') + (+$('#lb').value ? ' · ' + $('#lb').value + ' min lunch' : '') + (+$('#la').value ? ' · ' + $('#la').value + ' hr away' : ''), status: 'Submitted' });
+      if (lj) lj.logged = ph + ' hrs · $' + (ph * 20).toFixed(2);
+      save(); close(); render(); toast('Sent for approval: ' + ph + ' hrs, $' + (ph * 20).toFixed(2) + '. Receipt emailed.'); }
+    if (f.id === 'f_safety') { var sj2 = S.mine.filter(function (x) { return x.id === f.getAttribute('data-id'); })[0];
+      if ([].some.call(f.querySelectorAll('input[type=checkbox]'), function (c) { return !c.checked; })) { $('#ferr').textContent = 'Check all 6 to see the job.'; return; }
+      sj2.safe = new Date().toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); save(); render(); jobOpen(sj2); toast('Safety check done. Here are your job details.'); return; }
+    if (f.id === 'f_client') { var kj = S.mine.filter(function (x) { return x.id === f.getAttribute('data-id'); })[0], kc = calcState(kj);
+      if (!$('#sigpad').inked()) { $('#ferr').textContent = 'Please sign in the box.'; return; }
+      kc.signed = { name: $('#cname').value.trim(), total: calcTotal(kc), at: new Date().toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT' };
+      save(); calcOpen(kj); toast('Approved and signed. Saved to ' + kc.quote + ' in Jobber.'); return; }
+    if (f.id === 'msgform') { var mv = $('#msg').value.trim(); if (!mv) { $('#merr').textContent = 'Type a message first.'; return; } var an = $('[data-act=anon]').getAttribute('aria-checked') === 'true';
+      $('#msg').value = ''; toast(an ? 'Sent as Anonymous. No name attached.' : 'Sent to Matthew + Andrew from ' + S.first + '. We\'ll reply soon.'); return; }
+    if (f.id === 'pform') { S.profile = { name: $('#pn').value.trim(), birthday: $('#bd').value, phone: $('#ph').value, email: $('#pe').value, emergency: $('#ec').value }; save(); toast('Saved'); }
+  });
+  document.addEventListener('change', function (e) {
+    if (e.target.form && e.target.form.id === 'f_log') tally();
+    if (e.target.form && e.target.form.id === 'f_safety') { var cs = e.target.form.querySelectorAll('input[type=checkbox]'), n = [].filter.call(cs, function (c) { return c.checked; }).length, sb = $('#safebtn'); sb.disabled = n < cs.length; sb.textContent = n < cs.length ? 'Check All ' + cs.length + ' to Continue (' + n + '/' + cs.length + ')' : 'See Job Details'; }
+    if (e.target.id === 'w_state') { var sv = e.target.value; $('#w_mo').hidden = sv !== 'MO'; $('#w_ks').hidden = sv !== 'KS'; $('#w_other').hidden = !sv || sv === 'MO' || sv === 'KS'; $('#w_stbox').textContent = sv === 'MO' ? 'You live in Missouri: fill out the MO W-4 below.' : sv === 'KS' ? 'You live in Kansas: fill out the K-4 below.' : sv ? 'We will send the right state form.' : 'Pick the state you live in above and the right state form shows here.'; }
+    if (e.target.name === 'i_st') { var iv = e.target.value; $('#i_anum').hidden = iv !== '3'; $('#i_n4').hidden = iv !== '4'; }
+    if (e.target.id === 'photo' && e.target.files[0]) { var r = new FileReader(); r.onload = function () { S.photo = r.result; save(); render(); toast('Photo updated'); }; r.readAsDataURL(e.target.files[0]); } });
+  /* ---- Drafts: Save for Later + autosave (every keystroke, and when the window closes).
+     SSN/EIN, routing and account numbers are NEVER saved; people re-enter those. ---- */
+  var DRAFT_FORMS = { f_agreement: 'agreement', f_w4: 'w4', f_i9: 'i9', f_ach: 'ach' };
+  document.addEventListener('input', function (e) { if (!/^w_(kids|deps|oc)$/.test(e.target.id || '')) return; var n = function (id) { var el = document.getElementById(id); return el ? Math.max(0, +el.value || 0) : 0; }; var tot = n('w_kids') * 2200 + n('w_deps') * 500 + n('w_oc'); var h = document.getElementById('w_s3'); if (h) h.textContent = 'Step 3 total: $' + tot.toLocaleString('en-US') + ' (children x $2,200 + other dependents x $500 + other credits)'; });
+  var SECRET = { a_rt: 1, a_ac: 1, a_ac2: 1 };
+  var dkey = function (id) { return 'kcjh_draft2_' + id; }; // v2: keyed by field, not position
+  ['f_agreement', 'f_w4', 'f_i9', 'f_ach'].forEach(function (k) { localStorage.removeItem('kcjh_draft_' + k); }); // drop old position-based drafts
+  function fkey(el) {
+    if (el.type === 'radio') return 'r:' + el.name + ':' + el.value;
+    if (el.id) return 'id:' + el.id;
+    var l = el.closest('label'), sp = l && l.querySelector('span');
+    return sp ? 't:' + sp.textContent.trim() : null;
+  }
+  function draftSave(f, quiet) {
+    if (!f || !DRAFT_FORMS[f.id]) return;
+    var vals = {};
+    [].forEach.call(f.elements, function (el) {
+      if (SECRET[el.id] || el.type === 'password' || el.readOnly || el.tagName === 'BUTTON' || el.type === 'button' || el.type === 'submit') return;
+      var k = fkey(el); if (!k) return;
+      vals[k] = (el.type === 'checkbox' || el.type === 'radio') ? { c: el.checked } : { v: el.value };
+    });
+    var read = f.id === 'f_agreement' && !f.classList.contains('gated');
+    localStorage.setItem(dkey(f.id), JSON.stringify({ vals: vals, read: read, at: Date.now() }));
+    var st = f.querySelector('.saved'); if (st) st.textContent = 'Saved ' + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  }
+  function draftLoad(f) {
+    if (!f || !DRAFT_FORMS[f.id]) return;
+    if (!f.querySelector('.later')) {
+      var b = document.createElement('div');
+      b.innerHTML = '<button type="button" class="btn ghost later" data-act="savedraft">Save for Later</button><div class="saved"></div>';
+      var main = f.querySelector('button.btn:not([type=button])'); main.parentNode.insertBefore(b, main.nextSibling);
+    }
+    var d; try { d = JSON.parse(localStorage.getItem(dkey(f.id)) || 'null'); } catch (e) { d = null; }
+    if (!d) return;
+    [].forEach.call(f.elements, function (el) {
+      var k = fkey(el), v = k && d.vals && d.vals[k]; if (!v) return;
+      if ('c' in v) el.checked = v.c; else if (v.v !== undefined && v.v !== '') el.value = v.v;
+      if (el.type === 'radio' && el.checked) el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    if (d.read) { f.classList.remove('gated'); var rt = $('#readtxt'); if (rt) rt.textContent = '✓ You read the full agreement'; var rb = $('#readbar'); if (rb) rb.style.width = '100%'; }
+    var st = f.querySelector('.saved'); if (st) st.textContent = 'Draft restored from ' + new Date(d.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  }
+  document.addEventListener('input', function (e) { if (e.target.form && e.target.form.id === 'f_log') tally(); });
+  document.addEventListener('change', function (e) {
+    var k = e.target.getAttribute && e.target.getAttribute('data-media'); if (!k) return;
+    var mj = S.mine.filter(function (x) { return x.id === e.target.getAttribute('data-id'); })[0]; mj.media = mj.media || {}; mj.media[k] = mj.media[k] || [];
+    [].forEach.call(e.target.files, function (f) { mj.media[k].push({ u: f.type.indexOf('image') === 0 ? URL.createObjectURL(f) : '', t: f.type.indexOf('video') === 0 ? 'x.mp4' : f.name }); });
+    save(); jobOpen(mj); toast(e.target.files.length + ' added to ' + { before: 'Before', after: 'After', issue: 'Damage / issue' }[k] + '. Uploads to Jobber.');
+  });
+  document.addEventListener('change', function (e) { if (e.target.id === 'cdemo' || e.target.id === 'cdemonote' || e.target.id === 'chaznote') { var xj = S.mine.filter(function (x) { return x.id === e.target.getAttribute('data-id'); })[0], xc = calcState(xj);
+      if (e.target.id === 'cdemo') { xc.demo = +e.target.value || 0; xc.pushed = false; save(); calcOpen(xj); } else { xc[e.target.id === 'cdemonote' ? 'demonote' : 'haznote'] = e.target.value.trim(); save(); } return; }
+    if (e.target.id === 'cdnote') { var nj = S.mine.filter(function (x) { return x.id === e.target.getAttribute('data-id'); })[0]; calcState(nj).dnote = e.target.value.trim(); calcState(nj).pushed = false; save(); return; }
+    if (e.target.id === 'cdisc') { var dj = S.mine.filter(function (x) { return x.id === e.target.getAttribute('data-id'); })[0]; calcState(dj).disc = Math.min(100, +e.target.value || 0); calcState(dj).dnote = ($('#cdnote') || {}).value || calcState(dj).dnote; calcState(dj).pushed = false; save(); calcOpen(dj); } });
+  document.addEventListener('input', function (e) { var f = e.target.form; if (f) draftSave(f, true); });
+  document.addEventListener('change', function (e) { var f = e.target.form; if (f) draftSave(f, true); });
+  var saveOpen = function () { var f = document.querySelector('#sheet.open form'); if (f) draftSave(f, true); };
+  window.addEventListener('pagehide', saveOpen);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) saveOpen(); });
+  // after a successful submit, the draft is no longer needed
+  document.addEventListener('submit', function (e) {
+    var f = e.target, step = DRAFT_FORMS[f.id]; if (!step) return;
+    setTimeout(function () { if (S.setup[step]) localStorage.removeItem(dkey(f.id)); }, 0);
+  });
+  $('#scrim').addEventListener('click', close);
+  document.addEventListener('scroll', function (e) {
+    var d = e.target; if (!d || d.id !== 'agrdoc') return;
+    var pct = Math.min(1, (d.scrollTop + d.clientHeight) / d.scrollHeight); var bar = $('#readbar'); if (bar) bar.style.width = Math.round(pct * 100) + '%';
+    if (d.scrollTop + d.clientHeight >= d.scrollHeight - 8) { var f = $('#f_agreement'); if (f && f.classList.contains('gated')) { f.classList.remove('gated'); $('#readtxt').textContent = '✓ You read the full agreement'; var m = $('#readmsg'); if (m) m.classList.remove('on'); } }
+  }, true);
+  document.addEventListener('pointerdown', function (e) {
+    var f = e.target.closest && e.target.closest('form.gated'); if (!f) return;
+    e.preventDefault(); var m = $('#readmsg'); m.classList.remove('on'); void m.offsetWidth; m.classList.add('on');
+    var d = $('#agrdoc'); d.classList.remove('nudge'); void d.offsetWidth; d.classList.add('nudge'); d.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, true);
+  $('#reset').addEventListener('click', function () { ['f_agreement','f_w4','f_i9','f_ach'].forEach(function (k) { localStorage.removeItem('kcjh_draft_' + k); localStorage.removeItem('kcjh_draft2_' + k); }); S = fresh(); save(); close(); render(); toast('Demo reset'); });
+  $('#leadv').addEventListener('click', function () { S = fresh(); S.name = 'Andrew McCoy'; S.first = 'Andrew'; S.id = 'KCJH-002'; S.email = 'a.mccoy@kcjunkhaulers.com'; S.signedIn = true; S.setup = { password: true, agreement: true, w4: true, i9: true, ach: true };
+    var j = S.open.shift(); j.pos = 1; j.need = j.need || 2; j.safe = 'Dec 7'; S.mine.push(j); S.tab = 'mine'; save(); close(); render(); toast('Crew lead view: Andrew. Open the job, then Job Calculator.'); });
+  $('#existing').addEventListener('click', function () { S = fresh(); S.existing = true; S.email = 'tucker@example.com'; S.signedIn = true; S.setup = { password: false, agreement: false, w4: false, i9: false, ach: true }; save(); close(); render(); setTimeout(function () { sheet(SHEETS.password, 'password'); prefill(); }, 300); toast('Existing crew: set-password link opened'); });
+  $('#back').addEventListener('click', function () { go(-1); });
+  // Forward: redo if there's history ahead; otherwise skip the next step with demo data (no typing)
+  $('#fwd').addEventListener('click', function () {
+    if (HI < H.length - 1) return go(1);
+    close();
+    if (!S.signedIn) { S.signedIn = true; S.email = S.email || 'tucker@example.com'; save(); render(); toast('Skipped: signed in'); return; }
+    var order = ['password', 'agreement', 'w4', 'i9', 'ach'], nx = order.filter(function (k) { return !S.setup[k]; })[0];
+    if (!nx) { toast('Setup is done. Use the tabs to look around.'); return; }
+    S.carry = S.carry || { legal: 'William Tucker Eastwood', phone: '(816) 555-0100', addr: '1 Main St', city: 'Kansas City', state: 'MO', zip: '64112' };
+    if (nx === 'agreement') S.sig = { name: 'William Tucker Eastwood', legal: 'William Tucker Eastwood', at: new Date().toLocaleString('en-US', { timeZone: 'America/Chicago', dateStyle: 'long', timeStyle: 'short' }) + ' CT' };
+    S.setup[nx] = true; localStorage.removeItem('kcjh_draft2_f_' + nx);
+    save(); render(); toast('Skipped: ' + { password: 'password', agreement: 'agreement', w4: 'W-4', i9: 'I-9', ach: 'direct deposit' }[nx] + (done() ? '. Jobs unlocked!' : ''));
+  });
+  H = [JSON.stringify(S)]; HI = 0; upd();
+  render();
+  // Auto-reload when the file changes (preview only)
+  var last = null; setInterval(function () { fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }).then(function (r) { var m = r.headers.get('Last-Modified'); if (last && m && m !== last) { var d = document.getElementById('agrdoc'); sessionStorage.setItem('kcjh_pos', JSON.stringify({ y: scrollY, sy: document.getElementById('sheet').scrollTop, dy: d ? d.scrollTop : 0 })); location.reload(); } last = m; }).catch(function () {}); }, 1500);
+  // restore place after an auto-refresh
+  var k = sessionStorage.getItem('kcjh_sheet'); if (k && SHEETS[k]) { sheet(SHEETS[k], k); var u = document.getElementById('pwuser'); if (u) u.value = S.email; }
+  try { var pos = JSON.parse(sessionStorage.getItem('kcjh_pos') || 'null'); if (pos) { scrollTo(0, pos.y); document.getElementById('sheet').scrollTop = pos.sy; var d2 = document.getElementById('agrdoc'); if (d2) { d2.scrollTop = pos.dy; d2.dispatchEvent(new Event('scroll', { bubbles: true })); } sessionStorage.removeItem('kcjh_pos'); } } catch (e) {}
+})();
+</script>
+</body>
+</html>

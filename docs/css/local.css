@@ -18,3 +18,4 @@
 .local .links a,.local .hub a{color:#1F3324;font-weight:600}
 .local .links a{display:inline-block;margin:0 14px 8px 0}
 .local .hub{columns:2;padding-left:20px}
+.local .hub.one-col{columns:1}
