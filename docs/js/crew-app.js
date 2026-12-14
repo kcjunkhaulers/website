@@ -150,6 +150,8 @@
           h += '<div class="sec">Today</div>' + (jobs.length ? jobs.map(jrow).join('') : '<div class="empty">No scheduled jobs today.</div>');
           h += '<div class="sec">Requests: Thumbtack + website</div>' + (reqs.length ? reqs.map(jrow).join('') : '<div class="empty">No requests in the last 30 days.</div>');
           h += '<button type="button" class="row" data-item="other"><span><b>Not listed</b><small>Price it, then type their first name</small></span><span class="r">›</span></button>';
+          var sh = T.shifts || [];
+          h += '<div class="sec">Meet points: crew see this after they claim</div>' + (sh.length ? sh.map(meetCard).join('') : '<div class="empty">No crew shifts posted.</div>');
         }
       }
       var mine = (D.mine || []), open = (D.open || []);
@@ -233,6 +235,23 @@
     var sub = x.kind === 'job' ? hhmm(x.time).t + ' ' + hhmm(x.time).ap + ' · job #' + x.num : x.src + ' · ' + x.date;
     return '<button type="button" class="row" data-item="' + esc(x.id) + '"><span><b>' + esc(x.first + (x.city ? ' · ' + x.city : '')) + '</b><small>' + esc(sub) + '</small></span><span class="r">' + stat(x) + '</span></button>';
   }
+  var MEDIT = null, MHOME = false;
+  function meetCard(j) {
+    var h = '<div class="card shift"><b>' + esc(j.date + ' · ' + j.start) + '</b><small style="display:block;color:var(--mute);font-size:13px">' + esc(j.area + ' · ' + (j.crew ? j.crew + ' crew on it' : 'no crew yet')) + '<br>Meet point: ' + esc(j.meet || 'not set') + '</small>';
+    if (MEDIT !== j.id) return h + '<div class="btns"><button type="button" class="cta2" data-meet="' + esc(j.id) + '">' + (j.meet ? 'Change' : 'Set Meet Point') + '</button></div></div>';
+    return h + '<div class="btns"><button type="button" class="cta2' + (MHOME ? ' on' : '') + '" data-meethome="1" aria-pressed="' + MHOME + '">McCoy\'s</button><button type="button" class="cta2' + (MHOME ? '' : ' on') + '" data-meethome="0" aria-pressed="' + !MHOME + '">Near the job</button></div>' +
+      '<label class="fld">' + (MHOME ? 'McCoy\'s address' : 'Spot near the job (not their address)') + '<input id="cmeet" type="text" maxlength="140" placeholder="' + (MHOME ? 'Street, city' : 'e.g. QuikTrip, 75th & Metcalf') + '" value="' + esc(MHOME ? (T.home || '') : (j.meet && j.meet !== T.home ? j.meet : '')) + '"></label>' +
+      '<div class="btns"><button type="button" class="cta" data-meetsave="' + esc(j.id) + '">Save' + (j.crew ? ' + Tell Crew' : '') + '</button><button type="button" class="cta2" data-meet="">Cancel</button></div></div>';
+  }
+  function saveMeet(b, id) {
+    var v = ($('cmeet') && $('cmeet').value || '').trim(); if (!v) { $('cmeet').focus(); return; }
+    b.disabled = true; b.textContent = 'Saving…';
+    api({ type: 'crew_meet', id: id, meet: v, home: MHOME }).then(function (r) {
+      if (r && r.auth === false) return signedOut();
+      if (r && r.ok) { (T.shifts || []).forEach(function (x) { if (x.id === id) x.meet = r.meet; }); if (MHOME) T.home = r.meet; MEDIT = null; keep(); }
+      else { b.disabled = false; b.textContent = (r && r.error) || 'Try again'; }
+    });
+  }
   function shift(j, mine) {
     return '<div class="card shift" data-id="' + esc(j.id) + '"><b>' + esc(j.date + ' · ' + j.start) + '</b><small style="display:block;color:var(--mute);font-size:13px">' + esc(j.area + (j.pay ? ' · ' + j.pay : '')) + (mine && j.meet ? '<br>Meet point: ' + esc(j.meet) : '') + '</small><div class="btns">' +
       (mine ? '<button type="button" class="cta2" data-drop="' + esc(j.id) + '">Can\'t Make It</button>' : '<button type="button" class="cta" data-claim="' + esc(j.id) + '">Claim It</button><button type="button" class="cta2" data-pass="' + esc(j.id) + '">Pass</button>') + '</div></div>';
@@ -281,6 +300,9 @@
     if (g('data-go')) { if (g('data-go') === 'pay' && b.disabled) return; return go(g('data-go')); }
     if (g('data-item')) return openItem(g('data-item'));
     if (g('data-hours')) return openHours();
+    if (g('data-meet') != null) { MEDIT = g('data-meet') || null; MHOME = !!(T && T.home); return keep(); }
+    if (g('data-meethome') != null) { MHOME = g('data-meethome') === '1'; return keep(); }
+    if (g('data-meetsave')) return saveMeet(b, g('data-meetsave'));
     if (g('data-claim')) return claim(b, g('data-claim'));
     if (g('data-pass')) return pass(b, g('data-pass'), false);
     if (g('data-drop')) return ask('Drop this job?', 'We\'ll offer it to the rest of the crew and let Matthew know.', 'Yes, Drop It', function () { pass(b, g('data-drop'), true); });
@@ -347,14 +369,14 @@
   });
 
   /* ---------- sign-in, profile, data ---------- */
-  var LEADS = ['KCJH-001', 'KCJH-002', 'TEST-LEAD']; // server checks again
+  var LEADS = ['KCJH-001', 'KCJH-002', 'TESTCREW-LEAD', 'TEST-LEAD']; // server checks again
   var initials = function (n) { return String(n || '').trim().split(/\s+/).map(function (w) { return w.charAt(0); }).slice(0, 2).join('').toUpperCase() || '?'; };
   function signedOut() { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); show('out'); }
   function refreshToday() {
     if (!LEAD) return;
     api({ type: 'crew_today' }).then(function (r) {
       if (r && r.auth === false) return signedOut();
-      T = r && r.ok ? { jobs: r.jobs || [], reqs: r.reqs || [], err: r.err } : { jobs: [], reqs: [], err: 1 };
+      T = r && r.ok ? { jobs: r.jobs || [], reqs: r.reqs || [], shifts: r.shifts || [], home: r.home || '', err: r.err } : { jobs: [], reqs: [], shifts: [], home: '', err: 1 };
       if (/today|jobs/.test(V)) keep();
     });
   }
