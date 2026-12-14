@@ -16,7 +16,7 @@
   var TRIPS = [[0, 'No trip fee (in the free zone)'], [F.trip20to30, 'Trip fee 20-30 miles'], [F.trip30to40, 'Trip fee 30-40 miles']];
   var KEY = 'kcjh_calc';
   var LEADS = ['KCJH-001', 'KCJH-002', 'TEST-LEAD']; // server checks again (TEST-LEAD = test address only)
-  var root = null, s = null, api = null, today = null, busy = false, done = null;
+  var root = null, s = null, api = null, today = null, todayReqs = null, busy = false, done = null;
 
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var money = function (n) { n = Math.round(n * 100) / 100; return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
@@ -82,15 +82,22 @@
     if (done) return '<div class="tile calc cdone" role="status"><h3>' + (done.invoice ? 'Invoice #' + esc(done.invoice) + ' made' : 'Recorded') + '</h3><p><b>' + money(done.total) + '</b> ' +
       (done.method === 'card' ? (done.emailed ? 'by card. The pay link is in their email. To take the card now, open the invoice in the Jobber app and tap Tap to Pay.' : 'by card. Open the invoice in the Jobber app and tap Tap to Pay.') : done.method === 'check' ? 'by check. Snap a photo of the check. It goes to Matthew.' : 'cash. It goes to Matthew.') +
       '</p>' + (done.invoice ? '' : '<p class="chint">Matthew will finish the invoice.</p>') + '<button type="button" class="btn" id="cnew">Start the Next Job</button></div>';
-    var jobs = today || [];
+    var jobs = today || [], reqs = todayReqs || [];
     var pick = s.pick || '';
-    var opts = '<option value="">' + (today === null ? 'Loading today\'s jobs...' : jobs.length ? 'Pick the job' : 'No jobs found for today') + '</option>' +
-      jobs.map(function (j) { return '<option value="' + esc(j.num) + '"' + (pick === j.num ? ' selected' : '') + '>' + esc(j.time + '  ' + j.first + (j.city ? ', ' + j.city : '') + '  (#' + j.num + ')') + '</option>'; }).join('') +
+    var mo = function (n) { return n == null ? '' : '$' + Math.round(n); };
+    var opts = '<option value="">' + (today === null ? 'Loading jobs...' : jobs.length || reqs.length ? 'Pick the job' : 'No jobs found') + '</option>' +
+      (jobs.length ? '<optgroup label="Today">' + jobs.map(function (j) { return '<option value="' + esc(j.num) + '"' + (pick === j.num ? ' selected' : '') + '>' + esc(j.time + '  ' + j.first + (j.city ? ', ' + j.city : '') + '  (#' + j.num + ')') + '</option>'; }).join('') + '</optgroup>' : '') +
+      (reqs.length ? '<optgroup label="Requests (Thumbtack + website)">' + reqs.map(function (r) {
+        return '<option value="r:' + esc(r.rid) + '"' + (pick === 'r:' + r.rid ? ' selected' : '') + '>' + esc(r.first + (r.city ? ', ' + r.city : '') + ' · ' + r.src + ' ' + r.date +
+          (r.inv ? ' · Invoice #' + r.inv.num + ' ' + mo(r.inv.total) + (/paid/i.test(r.inv.status) ? ' PAID' : ' sent') : r.quote != null ? ' · Quoted ' + mo(r.quote) : '')) + '</option>';
+      }).join('') + '</optgroup>' : '') +
       '<option value="other"' + (pick === 'other' ? ' selected' : '') + '>Not listed</option>';
+    var pr = pick.indexOf('r:') === 0 ? reqs.filter(function (r) { return 'r:' + r.rid === pick; })[0] : null;
     var ready = ls.length && (pick && pick !== 'other' || (pick === 'other' && s.cust)) && s.pay && (s.pay !== 'check' || s.chk);
     var pb = function (k, t, sub) { return '<button type="button" class="cbtn' + (s.pay === k ? ' on' : '') + '" data-pay="' + k + '" aria-pressed="' + (s.pay === k) + '">' + t + '<small>' + sub + '</small></button>'; };
     return '<div class="tile calc"><h3>4. Finish and get paid</h3>' +
       '<label class="cfield">Job<select id="cpick">' + opts + '</select></label>' +
+      (pr && pr.inv ? '<p class="chint">Invoice #' + esc(pr.inv.num) + ' already went to them' + (pr.inv.total != null ? ' (' + money(pr.inv.total) + ')' : '') + (/paid/i.test(pr.inv.status) ? ' and it\'s PAID. Nothing to collect.' : '. Finish records how they paid; no second invoice.') + '</p>' : '') +
       (pick === 'other' ? '<label class="cfield">Customer first name<input id="ccust" type="text" maxlength="40" autocomplete="off" value="' + esc(s.cust) + '"></label>' : '') +
       '<p class="chint" style="margin-top:10px">How are they paying? Ask for cash or check first.</p>' +
       '<div class="cloads cpay">' + pb('cash', 'Cash', 'no fee') + pb('check', 'Check', 'to KC Junk Haulers LLC') + pb('card', 'Card', 'only if they ask') + '</div>' +
@@ -135,15 +142,16 @@
   function paint() { var y = window.scrollY, f = document.activeElement && document.activeElement.id; render(); window.scrollTo(0, y); if (f && document.getElementById(f) && /^(ccust|cchk)$/.test(f)) document.getElementById(f).focus(); }
   function loadToday() {
     if (!api) return;
-    api({ type: 'crew_today' }).then(function (r) { today = (r && r.ok && r.jobs) || []; paint(); }, function () { today = []; paint(); });
+    api({ type: 'crew_today' }).then(function (r) { today = (r && r.ok && r.jobs) || []; todayReqs = (r && r.ok && r.reqs) || []; paint(); }, function () { today = []; todayReqs = []; paint(); });
   }
   function finish() {
     var ls = lines(), tot = total(ls), err = document.getElementById('cferr');
     var j = s.pick === 'other' ? null : (today || []).filter(function (x) { return x.num === s.pick; })[0];
-    var who = j ? j.first : s.cust;
+    var rq = (todayReqs || []).filter(function (x) { return 'r:' + x.rid === s.pick; })[0];
+    var who = j ? j.first : rq ? rq.first : s.cust;
     if (!window.confirm('Finish ' + (who || 'this job') + ' for ' + money(tot) + ' paid by ' + s.pay + '?')) return;
     busy = true; paint();
-    api({ type: 'crew_finish', job: j ? j.num : '', customer: who, lines: ls, method: s.pay, check: s.chk }).then(function (r) {
+    api({ type: 'crew_finish', job: j ? j.num : '', req: rq ? rq.rid : '', customer: who, lines: ls, method: s.pay, check: s.chk }).then(function (r) {
       busy = false;
       if (r && r.ok) { done = { total: r.total, method: r.method, invoice: r.invoice || '', emailed: !!r.emailed }; s = fresh(); save(); paint(); window.scrollTo(0, root.getBoundingClientRect().top + window.scrollY - 10); return; }
       paint(); var e2 = document.getElementById('cferr'); if (e2) e2.textContent = r && r.auth === false ? 'You were signed out. Sign in again; your numbers are saved.' : 'That didn\'t go through. Your numbers are saved. Try again, or text Matthew the total.';

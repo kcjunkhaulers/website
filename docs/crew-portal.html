@@ -2,262 +2,80 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Crew Page | KC Junk Haulers</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="description" content="Sign in to the KC Junk Haulers crew page.">
-<meta name="theme-color" content="#1F3324">
+<meta name="theme-color" content="#F6F1E7">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
-<link rel="stylesheet" href="css/site.css?v=26">
-<link rel="stylesheet" href="css/crew.css?v=7">
+<link rel="stylesheet" href="css/crew-app.css?v=1">
 </head>
 <body>
-<header class="site-header dark-header">
-  <a href="index.html"><img src="img/logo-kc-junk-haulers-wide-cream.png" alt="KC Junk Haulers logo" width="161" height="80"></a>
-  <span class="hero-chip">Veteran owned · Kansas City</span>
-</header>
+<header class="top"><a href="index.html"><img src="img/logo-kc-junk-haulers-wide.png" alt="KC Junk Haulers home" width="120" height="60"></a><button class="av" id="me" type="button" aria-label="My profile" hidden><span id="ini"></span></button></header>
 
-<main class="portal">
+<main id="main">
+  <p id="loading" class="sub" role="status">Loading…</p>
+
   <!-- Signed out -->
   <section id="out" hidden>
     <h1>Crew sign in</h1>
-    <form class="crew-card" id="login" novalidate>
-      <label class="field">Email<input id="lemail" type="email" autocomplete="username" inputmode="email" autocapitalize="off" required maxlength="120"></label>
-      <label class="field">Password<input id="lpw" type="password" autocomplete="current-password" required maxlength="100"></label>
-      <label class="stay"><input id="lstay" type="checkbox" checked> Stay signed in today <small>(signs you out at midnight)</small></label>
-      <p class="field-error" id="lerr" role="alert" hidden></p>
-      <button class="btn btn-block" id="lgo" type="submit">Sign In</button>
-      <button class="linkbtn" id="lforgot" type="button">First time, or forgot your password? Email me a link to set it.</button>
-      <div class="done" id="lsent" role="status" hidden><strong>Check your email.</strong><span>If you're on the crew, a link to set your password is on its way. It works once and expires in 15 minutes.</span></div>
-      <p class="form-note">Not on the crew yet? <a href="crew.html">Join the crew</a></p>
+    <form class="card" id="login" novalidate>
+      <label class="fld">Email<input id="lemail" type="email" autocomplete="username" inputmode="email" autocapitalize="off" required maxlength="120"></label>
+      <label class="fld">Password<input id="lpw" type="password" autocomplete="current-password" required maxlength="100"></label>
+      <label class="tick"><input id="lstay" type="checkbox" checked> Stay signed in today <small>(until midnight)</small></label>
+      <p class="err" id="lerr" role="alert" hidden></p>
+      <button class="cta wide" id="lgo" type="submit">Sign In</button>
+      <button class="lnk" id="lforgot" type="button">First time or forgot it? Email me a link.</button>
+      <div class="note pd" id="lsent" role="status" hidden><strong>Check your email.</strong> If you're on the crew, a link is on its way. It works once and expires in 15 minutes.</div>
     </form>
+    <p class="sub center">Not on the crew yet? <a href="crew.html">Join the crew</a></p>
   </section>
 
-  <!-- Set password (after an email link, or from the signed-in page) -->
+  <!-- Set password -->
   <section id="setpw" hidden>
     <h1>Set your password</h1>
-    <form class="crew-card" id="pwform" novalidate>
+    <form class="card" id="pwform" novalidate>
       <input type="email" id="pwuser" autocomplete="username" hidden>
-      <label class="field">New password<input id="pw1" type="password" autocomplete="new-password" minlength="8" maxlength="100" required></label>
-      <label class="field">Type it again<input id="pw2" type="password" autocomplete="new-password" minlength="8" maxlength="100" required></label>
-      <p class="form-note">At least 8 characters. Your phone can save it for you.</p>
-      <p class="field-error" id="pwerr" role="alert" hidden></p>
-      <button class="btn btn-block" id="pwgo" type="submit">Save Password</button>
+      <label class="fld">New password<input id="pw1" type="password" autocomplete="new-password" minlength="8" maxlength="100" required></label>
+      <label class="fld">Type it again<input id="pw2" type="password" autocomplete="new-password" minlength="8" maxlength="100" required></label>
+      <p class="sub">At least 8 characters. Your phone can save it.</p>
+      <p class="err" id="pwerr" role="alert" hidden></p>
+      <button class="cta wide" id="pwgo" type="submit">Save Password</button>
     </form>
   </section>
 
-  <p id="loading">Loading…</p>
+  <!-- Signed in: one view at a time, picked by the tab bar -->
+  <section id="in" hidden><div id="view"></div></section>
 
-  <!-- Signed in -->
-  <section id="in" class="panel" hidden>
-    <div class="ihead"><h1 id="hi">Hi there</h1><button class="avatar" id="me" type="button" aria-label="My profile"><span id="ini"></span></button></div>
-    <div class="tabs" role="tablist">
-      <button role="tab" data-tab="jobs" aria-selected="true">Jobs</button>
-      <button role="tab" data-tab="calc" aria-selected="false" hidden>Calculator</button>
-      <button role="tab" data-tab="hours" aria-selected="false">Hours</button>
-      <button role="tab" data-tab="rules" aria-selected="false">Rules</button>
-    </div>
-    <div class="panel" data-panel="jobs"><h2 class="sec">My jobs</h2><div class="panel" id="mine"></div><h2 class="sec">Open jobs</h2><div class="panel" id="open"></div></div>
-    <div class="panel" data-panel="calc" hidden></div>
-    <div class="panel" data-panel="hours" hidden>
-      <button class="btn btn-block btn-big" id="logHours" type="button">Log My Hours</button>
-      <h2 class="sec">My hours</h2><div class="panel" id="hlog"><div class="empty">Loading your hours…</div></div>
-      <div class="tile"><h3>How pay works</h3><p>$20/hr from job start on site (crew lead: from trailer check) until the crew lead releases you. The 30-min lunch and driving your own car are unpaid. Direct deposit within 3 business days.</p></div>
-    </div>
-    <div class="panel" data-panel="rules" hidden>
-      <div class="tile"><h3>Crew rules (Agreement, Section 4)</h3><ul>
-        <li>Wear the gear: gloves, closed-toe work boots, safety glasses, and an N95 mask for dust or mold.</li>
-        <li>Phone away in front of customers. Be careful with walls and floors, and sweep up at the end.</li>
-        <li>Team-lift anything over about 50 lb. Use the dolly and straps for appliances.</li>
-        <li>No alcohol, drugs or impairment on the job or while driving for a job.</li>
-        <li>Don't handle hazardous materials (paint, chemicals, propane, asbestos, needles, biohazards). Stop and call the crew lead.</li>
-        <li>Never take items home without asking. Once we haul it, it's the company's.</li>
-        <li>Follow traffic laws. Load trailers safely and strapped.</li>
-        <li>Report any injury, near miss or property damage to the crew lead right away.</li>
-      </ul></div>
-    </div>
-  </section>
-  <!-- Profile (the circle at the top) -->
-  <section id="prof" class="panel" hidden>
-    <button class="linkbtn" id="profBack" type="button">&lsaquo; Back</button>
-    <div class="profhead"><span class="avatar big" aria-hidden="true"><span id="ini2"></span></span><div><h1 id="pname"></h1><p class="crew-id" id="pid"></p></div></div>
-    <div class="tile"><dl class="pdl"><dt>Email</dt><dd id="pemail"></dd><dt>Phone</dt><dd id="pphone"></dd><dt>Onboarding</dt><dd id="pob"></dd></dl>
-      <p class="chint">From your onboarding paperwork. Something wrong? Text Matthew.</p></div>
+  <!-- Profile -->
+  <section id="prof" hidden>
+    <button class="back" id="profBack" type="button">‹ Back</button>
+    <div class="profhead"><span class="av big" aria-hidden="true"><span id="ini2"></span></span><div><h1 id="pname"></h1><p class="cid" id="pid"></p></div></div>
+    <div class="card"><dl class="pdl"><dt>Email</dt><dd id="pemail"></dd><dt>Phone</dt><dd id="pphone"></dd><dt>Onboarding</dt><dd id="pob"></dd></dl>
+      <p class="sub">From your onboarding paperwork. Something wrong? Text Matthew.</p></div>
     <p id="obBtn"></p>
-    <button class="btn btn-ghost btn-block" id="chpw" type="button">Change Password</button>
-    <button class="btn btn-ghost btn-block" id="signout" type="button">Sign Out</button>
+    <button class="cta2 wide" id="chpw" type="button">Change Password</button>
+    <button class="cta2 wide" id="signout" type="button">Sign Out</button>
   </section>
-  <div class="ov" id="hoursOv" hidden><iframe id="hoursFr" title="Log your hours"></iframe></div>
+  <p class="foot"><a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>
 </main>
 
-<footer class="site-footer">
-  <div class="inner footer-3">
-    <div class="f-left">
-      <span>Junk removal for the greater Kansas City metro</span>
-      <span>7 days a week, 7 AM to 7 PM</span>
-    </div>
-    <a href="index.html" class="footer-logo"><img src="img/logo-kc-junk-haulers-wide-cream.png" alt="KC Junk Haulers" width="161" height="80" loading="lazy"></a>
-    <div class="f-right">
-      <a href="mailto:hello@kcjunkhaulers.com">hello@kcjunkhaulers.com</a>
-      <span class="f-links"><a href="service-areas.html">Areas &amp; Services</a><a href="news.html">News</a><a href="crew.html">Join the Crew</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://www.instagram.com/kcjunkhaulers/" rel="noopener" target="_blank">Instagram</a></span>
-    </div>
-  </div>
-</footer>
+<div class="dock" id="dock" hidden><div class="act" id="act"></div>
+  <nav class="tabs" aria-label="Crew page">
+    <button type="button" data-tab="today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Today</button>
+    <button type="button" data-tab="jobs"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Jobs</button>
+    <button type="button" data-tab="hours"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hours</button>
+    <button type="button" data-tab="rules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Rules</button>
+  </nav>
+</div>
+<div class="sheet" id="sheet" hidden><div class="in" role="dialog" aria-modal="true" aria-labelledby="shh"><h3 id="shh"></h3><p id="shp"></p><button class="cta wide" id="shy" type="button">Yes</button><button class="cta2 wide" id="shn" type="button">Go Back</button></div></div>
+<div class="ov" id="hoursOv" hidden><iframe id="hoursFr" title="Log your hours"></iframe></div>
 
 <script src="js/config.js?v=7"></script>
 <script src="js/prices.js?v=4"></script>
-<script src="js/crew-calc.js?v=3"></script>
-<script>
-(function () {
-  var $ = function (id) { return document.getElementById(id); };
-  var KEY = 'kcjh_crew';
-  function getS() { return localStorage.getItem(KEY) || sessionStorage.getItem(KEY); }
-  function putS(v, stay) { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); (stay ? localStorage : sessionStorage).setItem(KEY, v); }
-  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  function post(d) {
-    return fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(d) })
-      .then(function (r) { return r.json(); }).catch(function () { return { ok: false }; });
-  }
-  function show(id) { ['out', 'in', 'loading', 'setpw', 'prof'].forEach(function (x) { $(x).hidden = x !== id; }); }
-  function signedOut() { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); show('out'); }
-
-  function calLink(j) {
-    if (!j.iso) return '';
-    var hm = String(j.start || '').replace(/\D/g, ''); if (hm.length === 3) hm = '0' + hm;
-    var t = hm.length === 4 ? 'T' + hm + '00' : '';
-    var dates = t ? j.iso + t + '/' + j.iso + t : j.iso + '/' + j.iso;
-    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('KCJH job: ' + j.area) +
-      '&dates=' + dates + '&ctz=America/Chicago&details=' + encodeURIComponent('Meet point: ' + (j.meet || 'we will text you') + (j.notes ? '\n' + j.notes : ''));
-  }
-  var ME = null;
-  function initials(n) { return String(n || '').trim().split(/\s+/).map(function (w) { return w.charAt(0); }).slice(0, 2).join('').toUpperCase() || '?'; }
-  function render(d) {
-    ME = d.profile || { name: d.first };
-    $('hi').textContent = 'Hi ' + (d.first || 'there');
-    $('ini').textContent = $('ini2').textContent = initials(ME.name);
-    $('pname').textContent = ME.name || d.first || '';
-    $('pid').textContent = d.kcjhId ? 'Crew ' + d.kcjhId : ''; $('pid').hidden = !d.kcjhId;
-    $('pemail').textContent = ME.email || '-'; $('pphone').textContent = ME.phone || '-';
-    $('pob').textContent = ME.onboarded ? 'Complete' : 'Not finished yet';
-    $('obBtn').innerHTML = !ME.onboarded && d.onboarding ? '<a class="btn btn-block" target="_blank" rel="noopener" href="' + esc(d.onboarding) + '">Finish Onboarding</a>' : '';
-    $('mine').innerHTML = d.mine.length ? d.mine.map(function (j) {
-      return '<div class="job" data-id="' + esc(j.id) + '"><div><div class="when">' + esc(j.date) + ' · ' + esc(j.start) + '</div><div class="meta">Meet point: <strong>' + esc(j.meet || 'we\'ll text you') + '</strong><br>' + esc(j.area) + ' · ' + esc(j.pay) + (j.notes ? '<br>' + esc(j.notes) : '') + '</div></div>' +
-        '<div class="job-btns">' + (calLink(j) ? '<a class="btn btn-forest" target="_blank" rel="noopener" href="' + esc(calLink(j)) + '">Add to Calendar</a>' : '') +
-        '<button class="btn btn-ghost pass" type="button" data-drop="1">Can\'t Make It</button></div></div>';
-    }).join('') : '<div class="empty">No upcoming jobs yet. Claim one below.</div>';
-    $('open').innerHTML = d.open.length ? d.open.map(function (j) {
-      return '<div class="job" data-id="' + esc(j.id) + '"><div><div class="when">' + esc(j.date) + ' · ' + esc(j.start) + '</div><div class="meta">' + esc(j.area) + ' · ' + esc(j.pay) + '</div></div><div class="job-btns"><button class="btn claim" type="button">Claim This Job</button><button class="btn btn-ghost pass" type="button">Can\'t Make It</button></div></div>';
-    }).join('') : '<div class="empty">No open jobs right now. We email the crew the moment one opens.</div>';
-    if (window.KCJH_CALC) window.KCJH_CALC.show(d.kcjhId, function (x) { x.s = getS(); return post(x); });
-    show('in');
-  }
-  function load() {
-    var s = getS(); if (!s) return signedOut();
-    post({ type: 'crew_data', s: s }).then(function (d) { if (!d || !d.ok) return signedOut(); render(d); });
-  }
-
-  // tabs
-  [].slice.call(document.querySelectorAll('[role="tab"]')).forEach(function (b) {
-    b.addEventListener('click', function () {
-      document.querySelectorAll('[role="tab"]').forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
-      document.querySelectorAll('[data-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== b.getAttribute('data-tab'); });
-    });
-  });
-  // claim
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('.claim'); if (!b) return;
-    var card = b.closest('.job'); b.disabled = true; b.textContent = 'Claiming…';
-    post({ type: 'crew_claim', s: getS(), id: card.getAttribute('data-id') }).then(function (r) {
-      if (r && r.ok) { b.textContent = 'You\'re on! Check My Jobs'; setTimeout(load, 1200); }
-      else if (r && r.auth === false) signedOut();
-      else { card.classList.add('taken'); b.textContent = 'Taken'; }
-    });
-  });
-  // pass on an open job, or drop one you claimed (we reopen it for the crew and tell Matthew)
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('.pass'); if (!b) return;
-    var card = b.closest('.job'), drop = b.getAttribute('data-drop') === '1';
-    if (drop && !window.confirm('Drop this job? We\'ll offer it to the rest of the crew.')) return;
-    b.disabled = true; b.textContent = drop ? 'Dropping…' : 'Saving…';
-    post({ type: 'crew_decline', s: getS(), id: card.getAttribute('data-id') }).then(function (r) {
-      if (r && r.auth === false) return signedOut();
-      card.classList.add('taken'); b.textContent = drop ? 'Dropped' : 'Got it, skipped'; setTimeout(load, 1200);
-    });
-  });
-  function err(id, m) { $(id).textContent = m || ''; $(id).hidden = !m; }
-  var okEmail = function (v) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v); };
-  $('login').addEventListener('submit', function (e) {
-    e.preventDefault(); err('lerr');
-    var email = $('lemail').value.trim(), pw = $('lpw').value;
-    if (!okEmail(email)) return err('lerr', 'Enter your email.');
-    if (!pw) return err('lerr', 'Enter your password.');
-    $('lgo').disabled = true; $('lgo').textContent = 'Signing in…';
-    post({ type: 'crew_pwlogin', email: email, pw: pw }).then(function (r) {
-      $('lgo').disabled = false; $('lgo').textContent = 'Sign In';
-      if (r && r.ok && r.session) { putS(r.session, $('lstay').checked); $('lpw').value = ''; show('loading'); load(); return; }
-      err('lerr', r && r.error === 'locked' ? 'Too many tries. Wait 15 minutes, or tap the link below to reset your password.' : (r && r.error === 'bad' ? 'That email and password don\'t match. First time? Tap the link below to set your password.' : 'Couldn\'t reach the server. Check your signal and try again.'));
-    });
-  });
-  $('lforgot').addEventListener('click', function () {
-    err('lerr'); var email = $('lemail').value.trim();
-    if (!okEmail(email)) { $('lemail').focus(); return err('lerr', 'Enter your email first, then tap the link again.'); }
-    $('lforgot').disabled = true;
-    post({ type: 'crew_login', email: email }).then(function () { $('lforgot').hidden = true; $('lsent').hidden = false; });
-  });
-  $('pwform').addEventListener('submit', function (e) {
-    e.preventDefault(); err('pwerr');
-    var a = $('pw1').value, b = $('pw2').value;
-    if (a.length < 8) return err('pwerr', 'Use at least 8 characters.');
-    if (a !== b) return err('pwerr', 'The two passwords don\'t match.');
-    $('pwgo').disabled = true; $('pwgo').textContent = 'Saving…';
-    post({ type: 'crew_setpw', s: getS(), pw: a }).then(function (r) {
-      $('pwgo').disabled = false; $('pwgo').textContent = 'Save Password';
-      if (r && r.auth === false) return signedOut();
-      if (!r || !r.ok) return err('pwerr', 'Couldn\'t save it. Try again.');
-      $('pw1').value = $('pw2').value = ''; show('loading'); load();
-    });
-  });
-  $('chpw').addEventListener('click', function () { show('setpw'); $('pw1').focus(); });
-  $('signout').addEventListener('click', signedOut);
-  $('me').addEventListener('click', function () { show('prof'); window.scrollTo(0, 0); });
-  $('profBack').addEventListener('click', function () { show('in'); });
-  // Hours: our own timesheet page (same look as the timesheet app), opened over the crew page
-  $('logHours').addEventListener('click', function () {
-    $('hoursFr').src = 'crew-hours.html?name=' + encodeURIComponent((ME && ME.name) || '');
-    $('hoursOv').hidden = false; document.body.style.overflow = 'hidden';
-  });
-  window.addEventListener('message', function (e) {
-    if (e.origin !== location.origin || !e.data || !e.data.kcjhTimesheetClose) return;
-    $('hoursOv').hidden = true; $('hoursFr').src = 'about:blank'; document.body.style.overflow = '';
-    if (e.data.refresh) loadHours();
-  });
-  // My hours: history by week, from the same Hours sheet that payroll uses
-  function loadHours() {
-    post({ type: 'crew_hourslog', s: getS() }).then(function (r) {
-      if (r && r.auth === false) return signedOut();
-      if (!r || !r.ok) { $('hlog').innerHTML = '<div class="empty">Couldn\'t load your hours. Pull down to refresh.</div>'; return; }
-      $('hlog').innerHTML = r.weeks.length ? r.weeks.map(function (w) {
-        return '<details class="wk"' + (w === r.weeks[0] ? ' open' : '') + '><summary><span><b>' + esc(w.label) + '</b><small>' + w.hrs + ' hrs</small></span><span class="wkr"><b>$' + esc(w.pay) + '</b><em class="' + (w.paid ? 'pd' : 'pn') + '">' + (w.paid ? 'Paid' : 'Pending') + '</em></span></summary>' +
-          w.days.map(function (x) { return '<div class="wkd"><span>' + esc(x.label) + (x.time ? '<small>' + esc(x.time) + '</small>' : '') + '</span><span>' + x.hrs + ' hrs · $' + esc(x.pay) + '</span></div>'; }).join('') + '</details>';
-      }).join('') : '<div class="empty">No hours logged yet. Tap Log My Hours after each job.</div>';
-    });
-  }
-  document.querySelector('[data-tab="hours"]').addEventListener('click', loadHours);
-
-  // one-time sign-in link: #t=TOKEN
-  var m = /(?:^#|&)t=([A-Za-z0-9]{24,64})/.exec(location.hash || '');
-  if (m) {
-    history.replaceState(null, '', location.pathname);
-    post({ type: 'crew_session', t: m[1] }).then(function (r) {
-      if (r && r.ok && r.session) { putS(r.session, true); if (r.needPw) { show('setpw'); $('pw1').focus(); } else load(); }
-      else { signedOut(); $('lsent').hidden = false; $('lsent').innerHTML = '<strong>That link expired or was already used.</strong><span>Enter your email and tap the link for a new one.</span>'; }
-    });
-  } else load();
-})();
-</script>
-<script src="js/fx.js?v=1" defer></script>
+<script src="js/crew-app.js?v=1"></script>
 </body>
 </html>

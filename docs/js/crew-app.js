@@ -1,0 +1,424 @@
+/* KC Junk Haulers crew page, "god mode" phone layout (2026-12-14).
+ * Today first: the job, where, when and one big next step in the bottom bar.
+ * Crew lead path: Today → Price it (starts from their quote) → Get paid → Finish → Hours.
+ * Crew path: Today (meet point + directions) → Jobs (claim / can't make it) → Hours.
+ * Talks to the Apps Script backend (FORM_ENDPOINT). Prices = js/prices.js (master price book).
+ * Crew never see a customer address, only the meet point (crew rule 12/7). */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var money = function (n) { n = Math.round((+n || 0) * 100) / 100; return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
+  var KEY = 'kcjh_crew', CKEY = 'kcjh_calc2', FKEY = 'kcjh_finished';
+  function getS() { return localStorage.getItem(KEY) || sessionStorage.getItem(KEY); }
+  function putS(v, stay) { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); (stay ? localStorage : sessionStorage).setItem(KEY, v); }
+  function post(d) {
+    return fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(d) })
+      .then(function (r) { return r.json(); }).catch(function () { return { ok: false, net: true }; });
+  }
+  var api = function (d) { d.s = getS(); return post(d); };
+
+  /* ---------- prices (master price book) ---------- */
+  var P = window.KCJH_PRICES || {};
+  var L = P.loads || { s: 150, q: 225, h: 350, t: 500, f: 650 };
+  var A = P.addons || { mat: 50, fr: 50, tv: 25, st: 25, carry: 40 };
+  var O = P.onsite || { heavyPerLoad: 150, hazardousPct: 30, hotTub: 450, piano: 350 };
+  var F = P.fees || { trip20to30: 25, trip30to40: 50 };
+  var LOADS = [['s', 'Single item', L.s], ['q', '1/4 trailer', L.q, 'pickup load'], ['h', '1/2 trailer', L.h], ['t', '3/4 trailer', L.t], ['f', 'Full trailer', L.f]];
+  var ADDS = [['mat', 'Mattress or box spring', A.mat], ['fr', 'Freon item', A.fr, 'fridge, freezer, AC'], ['tv', 'Electronics or tire', A.tv],
+    ['st', 'Stairs', A.st, 'per flight'], ['carry', 'Long carry', A.carry, 'over 50 ft'], ['tub', 'Hot tub', O.hotTub], ['piano', 'Piano', O.piano]];
+  var TRIPS = [[0, 'None (free zone or already in their quote)'], [F.trip20to30, 'Trip fee 20-30 miles'], [F.trip30to40, 'Trip fee 30-40 miles']];
+  var ld = function (k) { for (var i = 0; i < LOADS.length; i++) if (LOADS[i][0] === k) return LOADS[i]; return LOADS[1]; };
+
+  /* ---------- state ---------- */
+  var D = null;            // crew_data
+  var LEAD = false;
+  var T = null;            // crew_today { jobs, reqs }
+  var V = 'today';         // view
+  var DONE = null;         // last finish result
+  var busy = false;
+  var c = null;            // calculator state (saved on this phone)
+  function freshCalc(key) { return { key: key || '', loads: [], extra: [], adds: {}, trip: 0, haz: false, haznote: '', demo: 0, demonote: '', disc: 0, dnote: '', pay: '', chk: '', cust: '' }; }
+  function loadCalc() { try { c = JSON.parse(localStorage.getItem(CKEY) || 'null'); } catch (e) { c = null; } if (!c || !Array.isArray(c.loads)) c = freshCalc(); }
+  function saveCalc() { try { localStorage.setItem(CKEY, JSON.stringify(c)); } catch (e) {} }
+  function finishedToday() { try { var f = JSON.parse(localStorage.getItem(FKEY) || '{}'); return f.day === dayKey() ? f.ids || [] : []; } catch (e) { return []; } }
+  function markFinished(id) { var ids = finishedToday(); ids.push(id); try { localStorage.setItem(FKEY, JSON.stringify({ day: dayKey(), ids: ids })); } catch (e) {} }
+  function dayKey() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+
+  /* ---------- jobs the lead can finish (Jobber jobs today + Thumbtack/website requests) ---------- */
+  function items() {
+    if (!T) return [];
+    var a = (T.jobs || []).map(function (j) { return { id: 'j:' + j.num, kind: 'job', num: j.num, first: j.first, city: j.city, addr: j.addr || '', time: j.time, quote: j.quote != null ? j.quote : j.total, qlines: j.qlines || [], inv: j.inv || null }; });
+    var b = (T.reqs || []).map(function (r) { return { id: 'r:' + r.rid, kind: 'req', rid: r.rid, first: r.first, city: r.city, addr: r.addr || '', src: r.src, date: r.date, quote: r.quote, qlines: r.qlines || [], inv: r.inv || null }; });
+    return a.concat(b);
+  }
+  var byId = function (id) { return items().filter(function (x) { return x.id === id; })[0] || null; };
+  var isPaid = function (x) { return !!(x && x.inv && (x.inv.paid || /paid/i.test(String(x.inv.status || '')))); };
+  function nextJob() { var done = finishedToday(); return (T && T.jobs || []).map(function (j) { return byId('j:' + j.num); }).filter(function (x) { return x && done.indexOf(x.id) < 0 && !isPaid(x); })[0] || null; }
+  function hhmm(t) { var s = String(t || '').replace(/\D/g, ''); if (s.length < 3) return { t: t || '', ap: '' }; if (s.length === 3) s = '0' + s; var h = +s.slice(0, 2), m = s.slice(2); return { t: ((h % 12) || 12) + ':' + m, ap: h < 12 ? 'AM' : 'PM' }; }
+  function mapUrl(q) { return 'https://maps.google.com/?q=' + encodeURIComponent(q); }
+  function stat(x) {
+    if (x.inv) return isPaid(x) ? '<span class="chip pd">Paid</span>' : '<span class="chip wn">Invoice sent</span>';
+    return x.quote != null ? '<span class="chip">Quoted ' + money(x.quote) + '</span>' : '';
+  }
+
+  /* ---------- calculator ---------- */
+  // Start from their quote: map the quote's lines back onto the calculator buttons. Anything else stays as its own line.
+  function seed(x) {
+    c = freshCalc(x ? x.id : 'other');
+    (x && x.qlines || []).forEach(function (l) {
+      var n = String(l[0] || ''), q = +l[1] || 1, p = +l[2] || 0, k = null;
+      LOADS.forEach(function (lo) { if (lo[1].toLowerCase() === n.toLowerCase()) k = lo[0]; });
+      if (k) { for (var i = 0; i < q; i++) c.loads.push({ k: k, h: false }); return; }
+      if (/^(mattress|box spring)$/i.test(n)) { c.adds.mat = (c.adds.mat || 0) + q; return; }
+      if (/^freon/i.test(n)) { c.adds.fr = (c.adds.fr || 0) + q; return; }
+      if (/^electronics/i.test(n)) { c.adds.tv = (c.adds.tv || 0) + q; return; }
+      if (/^stairs/i.test(n)) { c.adds.st = (c.adds.st || 0) + q; return; }
+      if (/^trip fee/i.test(n) && p > 0) { c.trip = p; return; }
+      if (p > 0) c.extra.push([n, q, p]); // e.g. "Mattress pickup" $99, "1.75 trailers"
+    });
+    c.loads.sort(function (a, b) { return (b.k === 'f') - (a.k === 'f'); });
+    saveCalc();
+  }
+  function lines() {
+    var out = c.extra.slice();
+    c.loads.forEach(function (x) { var l = ld(x.k); out.push([l[1], 1, l[2]]); if (x.h) out.push(['Heavy material (' + l[1] + ')', 1, O.heavyPerLoad]); });
+    ADDS.forEach(function (a) { var n = +c.adds[a[0]] || 0; if (n > 0) out.push([a[0] === 'st' ? 'Stairs (per flight)' : a[1], n, a[2]]); });
+    if (+c.demo > 0) out.push(['Demolition' + (c.demonote ? ': ' + c.demonote : ''), 1, +c.demo]);
+    var base = out.reduce(function (t, l) { return t + l[1] * l[2]; }, 0);
+    if (c.haz && base > 0) out.push(['Hazardous condition +' + O.hazardousPct + '%' + (c.haznote ? ' (' + c.haznote + ')' : ''), 1, Math.round(base * O.hazardousPct / 100)]);
+    var sub = out.reduce(function (t, l) { return t + l[1] * l[2]; }, 0);
+    var pct = Math.min(100, Math.max(0, +c.disc || 0));
+    if (pct > 0 && sub > 0) out.push(['Discount ' + pct + '%' + (c.dnote ? ' (' + c.dnote + ')' : ''), 1, -Math.round(sub * pct) / 100]);
+    if (+c.trip > 0) { var t = TRIPS.filter(function (x) { return x[0] === +c.trip; })[0]; out.push([t ? t[1] : 'Trip fee', 1, +c.trip]); }
+    return out;
+  }
+  var total = function (ls) { return Math.round((ls || lines()).reduce(function (t, l) { return t + l[1] * l[2]; }, 0) * 100) / 100; };
+  function cur() { return c.key && c.key !== 'other' ? byId(c.key) : null; }
+
+  /* ---------- views ---------- */
+  function show(id) { ['out', 'in', 'loading', 'setpw', 'prof'].forEach(function (x) { $(x).hidden = x !== id; }); $('dock').hidden = id !== 'in'; $('me').hidden = !(id === 'in' || id === 'prof'); }
+  function tabOf(v) { return { price: 'today', pay: 'today', done: 'today' }[v] || v; }
+  function go(v) { V = v; draw(); window.scrollTo(0, 0); }
+  function keep() { var y = window.scrollY, f = document.activeElement && document.activeElement.id, op = document.querySelector('details.more[open]'); draw(); window.scrollTo(0, y); if (op && document.querySelector('details.more')) document.querySelector('details.more').open = true; if (f && $(f) && /INPUT|SELECT/.test($(f).tagName)) $(f).focus(); }
+
+  function draw() {
+    document.querySelectorAll('.tabs [data-tab]').forEach(function (b) { if (b.getAttribute('data-tab') === tabOf(V)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    var r = (VIEWS[V] || VIEWS.today)();
+    $('view').innerHTML = r[0]; $('act').innerHTML = r[1] || '';
+  }
+  var first = function () { return (D && D.first) || 'there'; };
+  var VIEWS = {
+    today: function () {
+      if (LEAD) {
+        if (T === null) return ['<h1>Hi ' + esc(first()) + '</h1><div class="empty">Loading today\'s jobs…</div>'];
+        var j = nextJob();
+        var later = items().filter(function (x) { return (!j || x.id !== j.id) && !isPaid(x) && finishedToday().indexOf(x.id) < 0; }).slice(0, 3);
+        var h = '<h1>Hi ' + esc(first()) + '</h1>';
+        if (j) {
+          var t = hhmm(j.time);
+          h += '<div class="card today"><div class="lbl">Next job · #' + esc(j.num) + '</div><div class="time">' + esc(t.t) + ' <small>' + esc(t.ap) + '</small></div>' +
+            '<div class="who">' + esc(j.first) + (j.city ? ' · ' + esc(j.city) : '') + '</div>' +
+            (j.addr ? '<a class="addr" target="_blank" rel="noopener" href="' + esc(mapUrl(j.addr + (j.city ? ', ' + j.city : ''))) + '"><span><small>Address</small><b>' + esc(j.addr) + '</b></span><span class="go">Map ›</span></a>' : '') +
+            '<div class="chips">' + stat(j) + '</div></div>';
+        } else {
+          h += '<div class="card today"><div class="lbl">Today</div><p style="margin:8px 0 0;font-size:17px">' + (T.err ? 'Couldn\'t reach the job list. Pull down to refresh.' : 'Nothing else scheduled today.') + '</p>' +
+            (later.length ? '<p class="sub" style="margin:6px 0 0">Doing one of these? Tap it below.</p>' : '') + '</div>';
+        }
+        if (later.length) h += '<div class="card"><div class="lbl">Also open</div>' + later.map(function (x) { return '<button type="button" class="later" data-item="' + esc(x.id) + '"><span><b>' + esc(x.first + (x.city ? ' · ' + x.city : '')) + '</b><small>' + esc(x.kind === 'job' ? hhmm(x.time).t + ' ' + hhmm(x.time).ap + ' today' : x.src + ' · ' + x.date) + '</small></span>' + stat(x) + '</button>'; }).join('') + '</div>';
+        if (j) return [h, '<button type="button" class="cta" data-item="' + esc(j.id) + '">Price This Job</button>'];
+        return [h, '<button type="button" class="cta2" data-go="jobs">All Jobs</button><button type="button" class="cta" data-item="other">Price a Job</button>'];
+      }
+      var m = (D.mine || [])[0], h2 = '<h1>Hi ' + esc(first()) + '</h1>';
+      if (!m) return [h2 + '<div class="card today"><div class="lbl">Your next job</div><p style="margin:8px 0 0;font-size:17px">None yet. Open jobs go first come, first served.</p></div>', '<button type="button" class="cta" data-go="jobs">See Open Jobs' + (D.open && D.open.length ? ' (' + D.open.length + ')' : '') + '</button>'];
+      h2 += '<div class="card today"><div class="lbl">Your next job · ' + esc(m.date) + '</div><div class="time">' + esc(m.start) + '</div><div class="who">' + esc(m.area) + (m.pay ? ' · ' + esc(m.pay) : '') + '</div>' +
+        '<a class="addr" target="_blank" rel="noopener" href="' + esc(m.meet ? mapUrl(m.meet) : '#') + '"' + (m.meet ? '' : ' aria-disabled="true"') + '><span><small>Meet point</small><b>' + esc(m.meet || 'We\'ll text it to you') + '</b></span>' + (m.meet ? '<span class="go">Map ›</span>' : '') + '</a>' +
+        (m.notes ? '<p class="sub" style="margin:10px 0 0">' + esc(m.notes) + '</p>' : '') +
+        '<div class="chips"><span class="chip">Bring gloves, boots, glasses</span></div></div>' +
+        (calLink(m) ? '<a class="cta2 wide" target="_blank" rel="noopener" href="' + esc(calLink(m)) + '">Add to Calendar</a>' : '') +
+        '<button type="button" class="cta2 wide" data-drop="' + esc(m.id) + '">Can\'t Make It</button>';
+      return [h2, m.meet ? '<a class="cta" target="_blank" rel="noopener" href="' + esc(mapUrl(m.meet)) + '">Directions to Meet Point</a>' : '<button type="button" class="cta" data-go="hours">Log My Hours</button>'];
+    },
+    jobs: function () {
+      var h = '<h1>Jobs</h1>';
+      if (LEAD) {
+        var it = items();
+        h += '<p class="sub">Tap one to price it and get paid.</p>';
+        var jobs = it.filter(function (x) { return x.kind === 'job'; }), reqs = it.filter(function (x) { return x.kind === 'req'; });
+        if (T === null) h += '<div class="empty">Loading…</div>';
+        else {
+          h += '<div class="sec">Today</div>' + (jobs.length ? jobs.map(jrow).join('') : '<div class="empty">No scheduled jobs today.</div>');
+          h += '<div class="sec">Requests: Thumbtack + website</div>' + (reqs.length ? reqs.map(jrow).join('') : '<div class="empty">No requests in the last 30 days.</div>');
+          h += '<button type="button" class="row" data-item="other"><span><b>Not listed</b><small>Price it, then type their first name</small></span><span class="r">›</span></button>';
+        }
+      }
+      var mine = (D.mine || []), open = (D.open || []);
+      h += '<div class="sec">My shifts</div>' + (mine.length ? mine.map(function (j) { return shift(j, true); }).join('') : '<div class="empty">No shifts yet.</div>');
+      h += '<div class="sec">Open shifts: first tap gets it</div>' + (open.length ? open.map(function (j) { return shift(j, false); }).join('') : '<div class="empty">None right now. We email the crew the moment one opens.</div>');
+      return [h];
+    },
+    price: function () {
+      var x = cur(), ls = lines(), warn = +c.disc > 0 && !String(c.dnote).trim();
+      var h = '<button type="button" class="back" data-go="' + (x && x.kind === 'job' ? 'today' : 'jobs') + '">‹ Back</button><h1>Price it' + (x ? ': ' + esc(x.first) : '') + '</h1>' +
+        (x && x.quote != null ? '<p class="from">Started from their quote (' + money(x.quote) + '). Change what you see on site.</p>' : '<p class="from">Tap what you\'re hauling.</p>');
+      if (!x) h += '<div class="card"><label class="fld">Customer first name<input id="ccust" type="text" maxlength="40" autocomplete="off" value="' + esc(c.cust) + '"></label></div>';
+      h += '<div class="card"><div class="lbl">Loads</div><div class="grid">' + LOADS.map(function (l) { return '<button type="button" class="big' + (l[0] === 'f' ? ' full' : '') + '" data-load="' + l[0] + '">' + esc(l[1]) + (l[3] ? '<small>' + l[3] + '</small>' : '') + '<b>' + money(l[2]) + '</b></button>'; }).join('') + '</div>' +
+        c.extra.map(function (e, i) { return '<div class="ld"><span>' + esc(e[0]) + (e[1] > 1 ? ' × ' + e[1] : '') + ' ' + money(e[1] * e[2]) + '</span><span class="bt"><button type="button" class="sm" data-xrm="' + i + '" aria-label="Remove ' + esc(e[0]) + '">✕</button></span></div>'; }).join('') +
+        c.loads.map(function (o, i) { var l = ld(o.k); return '<div class="ld"><span>' + esc(l[1]) + (o.h ? ' + heavy' : '') + '</span><span class="bt"><button type="button" class="sm' + (o.h ? ' on' : '') + '" data-heavy="' + i + '" aria-pressed="' + !!o.h + '">Heavy</button><button type="button" class="sm" data-rm="' + i + '" aria-label="Remove ' + esc(l[1]) + '">✕</button></span></div>'; }).join('') +
+        '<p class="sub" style="margin:10px 0 0">Full trailers stack. A smaller size replaces the last partial load. Heavy = rocks, concrete, dirt, brick: +' + money(O.heavyPerLoad) + ' per load.</p></div>' +
+        '<div class="card"><div class="lbl">Add-ons</div>' + ADDS.map(function (a) { var n = +c.adds[a[0]] || 0; return '<div class="step"><span>' + esc(a[1]) + '<small>' + money(a[2]) + (a[3] ? ' · ' + a[3] : '') + '</small></span><span class="n"><button type="button" class="sm" data-add="' + a[0] + '" data-d="-1" aria-label="One less ' + esc(a[1]) + '">−</button><b aria-live="polite">' + n + '</b><button type="button" class="sm" data-add="' + a[0] + '" data-d="1" aria-label="One more ' + esc(a[1]) + '">+</button></span></div>'; }).join('') + '</div>' +
+        '<details class="card more"' + (c.trip || c.disc || c.haz || c.demo ? ' open' : '') + '><summary>Trip fee, discount, special</summary>' +
+        '<label class="fld">Trip fee<select id="ctrip">' + TRIPS.map(function (t) { return '<option value="' + t[0] + '"' + (+c.trip === t[0] ? ' selected' : '') + '>' + esc(t[1]) + (t[0] ? ' · ' + money(t[0]) : '') + '</option>'; }).join('') + '</select></label>' +
+        '<div class="pair"><label class="fld">Discount %<input id="cdisc" type="number" inputmode="numeric" min="0" max="100" value="' + (+c.disc || '') + '"></label><label class="fld">Reason' + (+c.disc ? ' (required)' : '') + '<input id="cdnote" type="text" maxlength="60" placeholder="e.g. Veteran" value="' + esc(c.dnote) + '"' + (warn ? ' aria-invalid="true"' : '') + '></label></div>' +
+        (warn ? '<p class="err" role="alert" style="margin-top:8px">Add a reason for the discount.</p>' : '') +
+        '<label class="step" style="cursor:pointer;margin-top:6px"><span>Hazardous condition +' + O.hazardousPct + '%<small>hoarding, black mold, animal waste, soiled items</small></span><input type="checkbox" id="chaz"' + (c.haz ? ' checked' : '') + '></label>' +
+        (c.haz ? '<label class="fld">What (shows on the invoice)<input id="chaznote" type="text" maxlength="60" value="' + esc(c.haznote) + '"></label>' : '') +
+        '<div class="pair"><label class="fld">Demolition $<input id="cdemo" type="number" inputmode="numeric" min="0" value="' + (+c.demo || '') + '"></label><label class="fld">What<input id="cdemonote" type="text" maxlength="60" value="' + esc(c.demonote) + '"></label></div>' +
+        '<p class="sub" style="margin:10px 0 0">Needles, bodily fluids or a crime scene: stop. We refer those out.</p></details>' +
+        (ls.length ? '<button type="button" class="lnk" data-reset="1">Start over</button>' : '');
+      var ok = ls.length && total(ls) > 0 && !warn && (x || c.cust);
+      return [h, '<div class="tot"><small>Tell them before you load</small><b>' + money(total(ls)) + '</b></div><button type="button" class="cta" data-go="pay"' + (ok ? '' : ' disabled') + '>Next: Payment</button>'];
+    },
+    pay: function () {
+      var x = cur(), ls = lines(), paid = isPaid(x), who = x ? x.first : c.cust;
+      var h = '<button type="button" class="back" data-go="price">‹ Price</button><h1>Get paid</h1>' +
+        '<div class="card"><div class="lbl">' + esc(who) + (x && x.city ? ' · ' + esc(x.city) : '') + '</div><ul class="lines">' +
+        ls.map(function (l) { return '<li><span>' + esc(l[0]) + (l[1] > 1 ? ' × ' + l[1] : '') + '</span><b>' + money(l[1] * l[2]) + '</b></li>'; }).join('') + '<li><b>Total</b><b>' + money(total(ls)) + '</b></li></ul>' +
+        (x && x.inv ? (paid ? '<div class="note pd">Invoice #' + esc(x.inv.num) + ' is <b>PAID</b>. Nothing to collect, and we leave it alone.</div>'
+          : '<div class="note wn">Invoice #' + esc(x.inv.num) + (x.inv.total != null ? ' (' + money(x.inv.total) + ')' : '') + ' isn\'t paid yet. Finishing <b>replaces its lines</b> with these, so they get one updated invoice.</div>')
+          : '<div class="note">Finishing makes the invoice' + (x && c.pay === 'card' ? ' and emails ' + esc(x.first) + ' the pay link' : '') + '.</div>') + '</div>';
+      if (paid) return [h, '<button type="button" class="cta" data-go="today">Done</button>'];
+      var pb = function (k, t, s) { return '<button type="button" class="big' + (c.pay === k ? ' on' : '') + '" data-pay="' + k + '" aria-pressed="' + (c.pay === k) + '">' + t + '<small>' + s + '</small></button>'; };
+      h += '<div class="card"><div class="lbl">How are they paying?</div><p class="sub" style="margin:4px 0 10px">Ask for cash or check first.</p><div class="pay3">' +
+        pb('cash', 'Cash', 'no fee') + pb('check', 'Check', 'to KC Junk Haulers LLC') + pb('card', 'Card', 'only if they ask') + '</div>' +
+        (c.pay === 'check' ? '<label class="fld" style="margin-top:10px">Check number<input id="cchk" type="text" inputmode="numeric" maxlength="20" autocomplete="off" value="' + esc(c.chk) + '"></label>' : '') +
+        (c.pay === 'card' ? '<div class="note">They get a pay link by email. No card fee for them, ever.</div>' : '') +
+        '<p class="sub" style="margin:10px 0 0">No Zelle, Venmo or Cash App.</p></div><p class="err" id="ferr" role="alert"></p>';
+      var ok = c.pay && (c.pay !== 'check' || c.chk) && !busy;
+      return [h, '<button type="button" class="cta o" id="fin"' + (ok ? '' : ' disabled') + '>' + (busy ? 'Sending…' : 'Finish Job · ' + money(total(ls))) + '</button>'];
+    },
+    done: function () {
+      var d = DONE || {};
+      var h = '<div class="card done"><div class="ck"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' +
+        '<p>' + esc(d.who || '') + (d.invoice ? ' · invoice #' + esc(d.invoice) + (d.rebuilt ? ' updated' : ' sent') : ' · recorded') + '</p><h2>' + money(d.total) + '</h2>' +
+        (d.method === 'card' ? (d.emailed ? '<p>Pay link emailed to ' + esc(d.who) + '.</p>' : '<p>No email on file, so take the card now.</p>') +
+          (d.invoice ? '<p><b>Taking the card now?</b></p><ol class="tap"><li>Open the Jobber app</li><li>Invoices › #' + esc(d.invoice) + '</li><li>Collect payment › Tap to Pay</li></ol>' : '')
+          : d.method === 'check' ? '<p>Check #' + esc(d.chk) + ' recorded. Hand it to Matthew for the bank.</p>' : '<p>Cash recorded. Hand it to Matthew for the bank.</p>') +
+        (d.invoice ? '' : '<p class="sub">Matthew will finish the invoice.</p>') + '<p class="sub" style="margin-top:14px">Your hours next. About 20 seconds.</p></div>';
+      return [h, '<button type="button" class="cta2" data-go="today">Today</button><button type="button" class="cta" data-hours="1">Log My Hours</button>'];
+    },
+    hours: function () {
+      var w = HOURS && HOURS[0];
+      var h = '<h1>Hours</h1>' + (w ? '<div class="card"><div class="lbl">' + esc(w.label) + '</div><p class="big-n">$' + esc(w.pay) + '</p><p class="sub" style="margin:2px 0 0">' + esc(w.hrs) + ' hrs · ' + (w.paid ? 'Paid' : 'Pending, paid by direct deposit') + '</p></div>' : '') +
+        '<div class="card"><div class="lbl">History</div>' + (HOURS === null ? '<p class="sub" style="margin:8px 0 0">Loading your hours…</p>' : HOURS === false ? '<p class="sub" style="margin:8px 0 0">Couldn\'t load your hours. Try again in a minute.</p>' : !HOURS.length ? '<p class="sub" style="margin:8px 0 0">No hours yet. Tap Log My Hours after each job.</p>' :
+          HOURS.map(function (x) { return '<details class="wk"><summary><span><b>' + esc(x.label) + '</b><small>' + esc(x.hrs) + ' hrs</small></span><span class="r"><b>$' + esc(x.pay) + '</b><span class="chip ' + (x.paid ? 'pd">Paid' : 'wn">Pending') + '</span></span></summary>' +
+            x.days.map(function (y) { return '<div class="wkd"><span>' + esc(y.label) + (y.time ? '<small>' + esc(y.time) + '</small>' : '') + '</span><span>' + esc(y.hrs) + ' hrs · $' + esc(y.pay) + '</span></div>'; }).join('') + '</details>'; }).join('')) + '</div>' +
+        '<p class="sub">$20/hr from job start on site (crew lead: from trailer check) until the crew lead releases you. The 30-min lunch and driving your own car are unpaid. Direct deposit within 3 business days.</p>';
+      return [h, '<button type="button" class="cta" data-hours="1">Log My Hours</button>'];
+    },
+    rules: function () {
+      return ['<h1>Rules</h1><div class="card"><ol class="rules">' +
+        '<li>Wear the gear: gloves, closed-toe work boots, safety glasses, and an N95 mask for dust or mold.</li>' +
+        '<li>Phone away in front of customers. Careful with walls and floors, and sweep up at the end.</li>' +
+        '<li>Team-lift anything over about 50 lb. Dolly and straps for appliances.</li>' +
+        '<li>No alcohol, drugs or impairment on the job or while driving for a job.</li>' +
+        '<li>No hazardous materials (paint, chemicals, propane, asbestos, needles, biohazards). Stop and call the crew lead.</li>' +
+        '<li>Never take items home without asking. Once we haul it, it\'s the company\'s.</li>' +
+        '<li>Follow traffic laws. Load trailers safely and strapped.</li>' +
+        '<li>Report any injury, near miss or property damage to the crew lead right away.</li></ol></div>' +
+        '<p class="sub">From the Contractor Agreement, Section 4.</p>'];
+    }
+  };
+  function jrow(x) {
+    var sub = x.kind === 'job' ? hhmm(x.time).t + ' ' + hhmm(x.time).ap + ' · job #' + x.num : x.src + ' · ' + x.date;
+    return '<button type="button" class="row" data-item="' + esc(x.id) + '"><span><b>' + esc(x.first + (x.city ? ' · ' + x.city : '')) + '</b><small>' + esc(sub) + '</small></span><span class="r">' + stat(x) + '</span></button>';
+  }
+  function shift(j, mine) {
+    return '<div class="card shift" data-id="' + esc(j.id) + '"><b>' + esc(j.date + ' · ' + j.start) + '</b><small style="display:block;color:var(--mute);font-size:13px">' + esc(j.area + (j.pay ? ' · ' + j.pay : '')) + (mine && j.meet ? '<br>Meet point: ' + esc(j.meet) : '') + '</small><div class="btns">' +
+      (mine ? '<button type="button" class="cta2" data-drop="' + esc(j.id) + '">Can\'t Make It</button>' : '<button type="button" class="cta" data-claim="' + esc(j.id) + '">Claim It</button><button type="button" class="cta2" data-pass="' + esc(j.id) + '">Pass</button>') + '</div></div>';
+  }
+  function calLink(j) {
+    if (!j.iso) return '';
+    var hm = String(j.start || '').replace(/\D/g, ''); var pm = /pm/i.test(j.start); if (hm.length === 3) hm = '0' + hm;
+    if (hm.length === 4 && pm && +hm.slice(0, 2) < 12) hm = String(+hm.slice(0, 2) + 12) + hm.slice(2);
+    var t = hm.length === 4 ? 'T' + hm + '00' : '';
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('KCJH job: ' + j.area) + '&dates=' + (t ? j.iso + t + '/' + j.iso + t : j.iso + '/' + j.iso) +
+      '&ctz=America/Chicago&details=' + encodeURIComponent('Meet point: ' + (j.meet || 'we will text you') + (j.notes ? '\n' + j.notes : ''));
+  }
+
+  /* ---------- confirm sheet (no browser pop-ups) ---------- */
+  var sheetYes = null;
+  function ask(title, text, yes, fn) { $('shh').textContent = title; $('shp').textContent = text; $('shy').textContent = yes; sheetYes = fn; $('sheet').hidden = false; $('shy').focus(); }
+  $('shn').addEventListener('click', function () { $('sheet').hidden = true; sheetYes = null; });
+  $('shy').addEventListener('click', function () { $('sheet').hidden = true; var f = sheetYes; sheetYes = null; if (f) f(); });
+
+  /* ---------- actions ---------- */
+  function openItem(id) {
+    if (id === 'other') { if (c.key !== 'other') { c = freshCalc('other'); saveCalc(); } return go('price'); }
+    var x = byId(id); if (!x) return;
+    if (c.key !== x.id) seed(x);
+    go(isPaid(x) ? 'pay' : 'price');
+  }
+  function finish() {
+    var x = cur(), ls = lines(), tot = total(ls), who = x ? x.first : c.cust;
+    ask('Finish ' + (who || 'this job') + ' for ' + money(tot) + '?', (c.pay === 'card' ? 'Card. We email them the invoice with a pay link.' : c.pay === 'check' ? 'Check #' + c.chk + '.' : 'Cash.') + (x && x.inv ? ' Invoice #' + x.inv.num + ' gets these lines.' : ''), 'Yes, Finish', function () {
+      busy = true; keep();
+      api({ type: 'crew_finish', job: x && x.kind === 'job' ? x.num : '', req: x && x.kind === 'req' ? x.rid : '', customer: who, lines: ls, method: c.pay, check: c.chk }).then(function (r) {
+        busy = false;
+        if (r && r.ok) {
+          DONE = { who: who, total: r.total, method: r.method, invoice: r.invoice || '', emailed: !!r.emailed, rebuilt: !!r.rebuilt, chk: c.chk };
+          if (x) markFinished(x.id); c = freshCalc(); saveCalc(); go('done'); refreshToday(); return;
+        }
+        if (r && r.auth === false) return signedOut();
+        keep(); $('ferr').textContent = r && r.net ? 'No signal? Your numbers are saved on this phone. Try again in a minute.' : 'That didn\'t go through. Your numbers are saved. Try again, or text Matthew the total.';
+      });
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('button'); if (!b || !$('in').contains(b) && !$('dock').contains(b)) return;
+    var g = function (a) { return b.getAttribute(a); };
+    if (g('data-tab')) { go(g('data-tab')); if (g('data-tab') === 'hours') loadHours(); if (g('data-tab') !== 'hours' && LEAD && g('data-tab') !== 'rules') refreshToday(); return; }
+    if (g('data-go')) { if (g('data-go') === 'pay' && b.disabled) return; return go(g('data-go')); }
+    if (g('data-item')) return openItem(g('data-item'));
+    if (g('data-hours')) return openHours();
+    if (g('data-claim')) return claim(b, g('data-claim'));
+    if (g('data-pass')) return pass(b, g('data-pass'), false);
+    if (g('data-drop')) return ask('Drop this job?', 'We\'ll offer it to the rest of the crew and let Matthew know.', 'Yes, Drop It', function () { pass(b, g('data-drop'), true); });
+    if (b.id === 'fin') return finish();
+    if (g('data-reset')) return ask('Start over?', 'This clears the loads and add-ons for this job.', 'Yes, Start Over', function () { var x = cur(); if (x) seed(x); else { c = freshCalc('other'); saveCalc(); } keep(); });
+    if (g('data-load')) { var k = g('data-load'); if (k !== 'f') c.loads = c.loads.filter(function (o) { return o.k === 'f'; }); c.loads.push({ k: k, h: false }); c.loads.sort(function (p, q) { return (q.k === 'f') - (p.k === 'f'); }); }
+    else if (g('data-heavy') != null) { var o = c.loads[+g('data-heavy')]; if (o) o.h = !o.h; }
+    else if (g('data-rm') != null) c.loads.splice(+g('data-rm'), 1);
+    else if (g('data-xrm') != null) c.extra.splice(+g('data-xrm'), 1);
+    else if (g('data-add')) { var a = g('data-add'); c.adds[a] = Math.max(0, (+c.adds[a] || 0) + +g('data-d')); }
+    else if (g('data-pay')) c.pay = g('data-pay');
+    else return;
+    saveCalc(); keep();
+  });
+  function onField(e) {
+    var t = e.target, id = t.id; if (!$('in').contains(t)) return;
+    if (id === 'ccust') c.cust = t.value.trim();
+    else if (id === 'cchk') c.chk = t.value.replace(/[^0-9A-Za-z-]/g, '');
+    else if (id === 'chaznote') c.haznote = t.value.trim();
+    else if (id === 'cdemonote') c.demonote = t.value.trim();
+    else if (id === 'cdnote') c.dnote = t.value.trim();
+    else if (id === 'cdemo') c.demo = Math.max(0, Math.round(+t.value || 0));
+    else if (id === 'cdisc') c.disc = Math.min(100, Math.max(0, Math.round(+t.value || 0)));
+    else if (id === 'ctrip') c.trip = +t.value || 0;
+    else if (id === 'chaz') c.haz = t.checked;
+    else return;
+    saveCalc();
+    if (e.type === 'change' || t.type === 'number' || id === 'cchk' || id === 'ccust' || id === 'cdnote') { // refresh the total + button without losing the keyboard
+      var r = VIEWS[V](); $('act').innerHTML = r[1] || '';
+      if (e.type === 'change' && (t.type === 'checkbox' || t.tagName === 'SELECT')) keep();
+    }
+  }
+  document.addEventListener('input', onField); document.addEventListener('change', onField);
+
+  function claim(b, id) {
+    b.disabled = true; b.textContent = 'Claiming…';
+    api({ type: 'crew_claim', id: id }).then(function (r) {
+      if (r && r.auth === false) return signedOut();
+      b.textContent = r && r.ok ? 'You\'re on!' : 'Taken'; setTimeout(load, 1000);
+    });
+  }
+  function pass(b, id, drop) {
+    b.disabled = true; b.textContent = drop ? 'Dropping…' : 'Saving…';
+    api({ type: 'crew_decline', id: id }).then(function (r) { if (r && r.auth === false) return signedOut(); setTimeout(load, 600); });
+  }
+
+  /* ---------- hours ---------- */
+  var HOURS = null;
+  function loadHours() {
+    api({ type: 'crew_hourslog' }).then(function (r) {
+      if (r && r.auth === false) return signedOut();
+      HOURS = r && r.ok ? r.weeks || [] : false; if (V === 'hours') keep();
+    });
+  }
+  function openHours() {
+    var name = (D && D.profile && D.profile.name) || '';
+    $('hoursFr').src = 'crew-hours.html?name=' + encodeURIComponent(name);
+    $('hoursOv').hidden = false; document.body.style.overflow = 'hidden';
+  }
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || !e.data || !e.data.kcjhTimesheetClose) return;
+    $('hoursOv').hidden = true; $('hoursFr').src = 'about:blank'; document.body.style.overflow = '';
+    if (e.data.refresh) { loadHours(); go('hours'); }
+  });
+
+  /* ---------- sign-in, profile, data ---------- */
+  var LEADS = ['KCJH-001', 'KCJH-002', 'TEST-LEAD']; // server checks again
+  var initials = function (n) { return String(n || '').trim().split(/\s+/).map(function (w) { return w.charAt(0); }).slice(0, 2).join('').toUpperCase() || '?'; };
+  function signedOut() { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); show('out'); }
+  function refreshToday() {
+    if (!LEAD) return;
+    api({ type: 'crew_today' }).then(function (r) {
+      if (r && r.auth === false) return signedOut();
+      T = r && r.ok ? { jobs: r.jobs || [], reqs: r.reqs || [], err: r.err } : { jobs: [], reqs: [], err: 1 };
+      if (/today|jobs/.test(V)) keep();
+    });
+  }
+  function render(d) {
+    D = d; LEAD = LEADS.indexOf(String(d.kcjhId || '').trim().toUpperCase()) >= 0;
+    var me = d.profile || { name: d.first };
+    $('ini').textContent = $('ini2').textContent = initials(me.name);
+    $('pname').textContent = me.name || d.first || '';
+    $('pid').textContent = d.kcjhId ? 'Crew ' + d.kcjhId : ''; $('pid').hidden = !d.kcjhId;
+    $('pemail').textContent = me.email || '-'; $('pphone').textContent = me.phone || '-';
+    $('pob').textContent = me.onboarded ? 'Complete' : 'Not finished yet';
+    $('obBtn').innerHTML = !me.onboarded && d.onboarding ? '<a class="cta wide" target="_blank" rel="noopener" href="' + esc(d.onboarding) + '">Finish Onboarding</a>' : '';
+    show('in'); draw();
+    refreshToday();
+  }
+  function load() {
+    if (!getS()) return signedOut();
+    api({ type: 'crew_data' }).then(function (d) { if (!d || !d.ok) return d && d.net ? ($('loading').textContent = 'No signal. Pull down to try again.') : signedOut(); render(d); });
+  }
+  function err(id, m) { $(id).textContent = m || ''; $(id).hidden = !m; }
+  var okEmail = function (v) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v); };
+  $('login').addEventListener('submit', function (e) {
+    e.preventDefault(); err('lerr');
+    var email = $('lemail').value.trim(), pw = $('lpw').value;
+    if (!okEmail(email)) return err('lerr', 'Enter your email.');
+    if (!pw) return err('lerr', 'Enter your password.');
+    $('lgo').disabled = true; $('lgo').textContent = 'Signing in…';
+    post({ type: 'crew_pwlogin', email: email, pw: pw }).then(function (r) {
+      $('lgo').disabled = false; $('lgo').textContent = 'Sign In';
+      if (r && r.ok && r.session) { putS(r.session, $('lstay').checked); $('lpw').value = ''; show('loading'); load(); return; }
+      err('lerr', r && r.error === 'locked' ? 'Too many tries. Wait 15 minutes, or tap the link below to reset your password.' : (r && r.error === 'bad' ? 'That email and password don\'t match. First time? Tap the link below.' : 'Couldn\'t reach the server. Check your signal and try again.'));
+    });
+  });
+  $('lforgot').addEventListener('click', function () {
+    err('lerr'); var email = $('lemail').value.trim();
+    if (!okEmail(email)) { $('lemail').focus(); return err('lerr', 'Enter your email first, then tap the link again.'); }
+    $('lforgot').disabled = true;
+    post({ type: 'crew_login', email: email }).then(function () { $('lforgot').hidden = true; $('lsent').hidden = false; });
+  });
+  $('pwform').addEventListener('submit', function (e) {
+    e.preventDefault(); err('pwerr');
+    var a = $('pw1').value, b = $('pw2').value;
+    if (a.length < 8) return err('pwerr', 'Use at least 8 characters.');
+    if (a !== b) return err('pwerr', 'The two passwords don\'t match.');
+    $('pwgo').disabled = true; $('pwgo').textContent = 'Saving…';
+    api({ type: 'crew_setpw', pw: a }).then(function (r) {
+      $('pwgo').disabled = false; $('pwgo').textContent = 'Save Password';
+      if (r && r.auth === false) return signedOut();
+      if (!r || !r.ok) return err('pwerr', 'Couldn\'t save it. Try again.');
+      $('pw1').value = $('pw2').value = ''; show('loading'); load();
+    });
+  });
+  $('chpw').addEventListener('click', function () { show('setpw'); $('pw1').focus(); });
+  $('signout').addEventListener('click', signedOut);
+  $('me').addEventListener('click', function () { show('prof'); window.scrollTo(0, 0); });
+  $('profBack').addEventListener('click', function () { show('in'); draw(); });
+
+  loadCalc();
+  var m = /(?:^#|&)t=([A-Za-z0-9]{24,64})/.exec(location.hash || '');
+  if (m) {
+    history.replaceState(null, '', location.pathname);
+    post({ type: 'crew_session', t: m[1] }).then(function (r) {
+      if (r && r.ok && r.session) { putS(r.session, true); if (r.needPw) { show('setpw'); $('pw1').focus(); } else load(); }
+      else { signedOut(); $('lsent').hidden = false; $('lsent').innerHTML = '<strong>That link expired or was already used.</strong> Enter your email and tap the link for a new one.'; }
+    });
+  } else load();
+})();
