@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
 <link rel="stylesheet" href="css/site.css?v=26">
-<link rel="stylesheet" href="css/crew.css?v=4">
+<link rel="stylesheet" href="css/crew.css?v=5">
 </head>
 <body>
 <header class="site-header dark-header">
@@ -113,7 +113,7 @@
 
 <script src="js/config.js?v=7"></script>
 <script src="js/prices.js?v=4"></script>
-<script src="js/crew-calc.js?v=1"></script>
+<script src="js/crew-calc.js?v=2"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -150,7 +150,7 @@
         '<div class="job-btns">' + (calLink(j) ? '<a class="btn btn-forest" target="_blank" rel="noopener" href="' + esc(calLink(j)) + '">Add to My Calendar</a>' : '') +
         '<button class="btn btn-ghost pass" type="button" data-drop="1">Can\'t Make It Anymore</button></div></div>';
     }).join('') : '<div class="empty">You haven\'t claimed any upcoming jobs yet.</div>';
-    if (window.KCJH_CALC) window.KCJH_CALC.show(d.kcjhId);
+    if (window.KCJH_CALC) window.KCJH_CALC.show(d.kcjhId, function (x) { x.s = getS(); return post(x); });
     $('timeBtn').innerHTML = '<a class="btn btn-forest" target="_blank" rel="noopener" href="' + esc(d.timesheet) + '">Log My Hours</a>';
     show('in');
   }

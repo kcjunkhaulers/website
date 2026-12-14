@@ -1,8 +1,7 @@
 /* KCJH crew page: on-site Job Calculator (crew lead only). Added 2026-12-13.
  * Prices come from the master price book (js/prices.js). Line names match the Jobber
- * quote lines the website backend writes (Code.gs quoteLines_), so McCoy can copy them
- * straight onto the Jobber invoice. Nothing is sent anywhere: the invoice is made and
- * payment is collected in the Jobber app (Jobber's API can't take a payment).
+ * quote lines the website backend writes (Code.gs quoteLines_). Step 4 sends the final
+ * lines + how they paid to the backend (crew_finish); the crew lead never opens Jobber.
  * Saved on this phone only (localStorage) so a refresh or a dead signal loses nothing. */
 (function () {
   'use strict';
@@ -17,11 +16,11 @@
   var TRIPS = [[0, 'No trip fee (in the free zone)'], [F.trip20to30, 'Trip fee 20-30 miles'], [F.trip30to40, 'Trip fee 30-40 miles']];
   var KEY = 'kcjh_calc';
   var LEADS = ['KCJH-001', 'KCJH-002'];
-  var root = null, s = null;
+  var root = null, s = null, api = null, today = null, busy = false, done = null;
 
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var money = function (n) { n = Math.round(n * 100) / 100; return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
-  function fresh() { return { job: '', loads: [], adds: {}, trip: 0, haz: false, haznote: '', demo: 0, demonote: '', disc: 0, dnote: '' }; }
+  function fresh() { return { pick: '', cust: '', pay: '', chk: '', job: '', loads: [], adds: {}, trip: 0, haz: false, haznote: '', demo: 0, demonote: '', disc: 0, dnote: '' }; }
   function load() { try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; } if (!s || !Array.isArray(s.loads)) s = fresh(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
   function load_(k) { for (var i = 0; i < LOADS.length; i++) if (LOADS[i][0] === k) return LOADS[i]; return LOADS[1]; }
@@ -48,7 +47,7 @@
   function render() {
     var ls = lines(), tot = total(ls), warn = +s.disc > 0 && !s.dnote.trim();
     root.innerHTML =
-      '<div class="tile calc"><h3>Job Calculator</h3><p>Price the job on site from our price book. Then put these lines on the invoice in the Jobber app and collect payment there.</p>' +
+      '<div class="tile calc"><h3>Job Calculator</h3><p>Price the job on site, then finish it and record the payment here. Matthew gets it right away.</p>' +
       '<label class="cfield">Job (customer first name or area)<input id="cjob" type="text" maxlength="60" value="' + esc(s.job) + '" placeholder="e.g. Cierra, 64133"></label></div>' +
 
       '<div class="tile calc"><h3>1. Loads</h3><p class="chint">Tap a size to add a load. Full trailers first, then one smaller size if the last load is partial. A pickup load is a 1/4 trailer.</p>' +
@@ -61,7 +60,7 @@
       '<div class="tile calc"><h3>2. Add-ons</h3>' + ADDS.map(function (a) { var n = +s.adds[a[0]] || 0; return '<div class="cstep"><span>' + esc(a[1]) + ' <small>' + money(a[2]) + '</small></span><span class="crow">' +
         '<button type="button" class="csm" data-add="' + a[0] + '" data-d="-1" aria-label="One less ' + esc(a[1]) + '">−</button><b aria-live="polite">' + n + '</b><button type="button" class="csm" data-add="' + a[0] + '" data-d="1" aria-label="One more ' + esc(a[1]) + '">+</button></span></div>'; }).join('') +
       '<label class="cfield">Trip fee<select id="ctrip">' + TRIPS.map(function (t) { return '<option value="' + t[0] + '"' + (+s.trip === t[0] ? ' selected' : '') + '>' + esc(t[1]) + (t[0] ? ' (' + money(t[0]) + ')' : '') + '</option>'; }).join('') + '</select></label>' +
-      '<p class="chint">If the trip fee is already on the Jobber job, leave this at No trip fee.</p></div>' +
+      '<p class="chint">If the trip fee was already in their quote, leave this at No trip fee.</p></div>' +
 
       '<div class="tile calc"><h3>3. Only if needed</h3>' +
       '<label class="ccheck"><input type="checkbox" id="chaz"' + (s.haz ? ' checked' : '') + '> Hazardous condition +' + O.hazardousPct + '% (hoarding, black mold, animal waste, soiled items)</label>' +
@@ -74,18 +73,30 @@
       '<div class="tile calc ctotal" aria-live="polite"><h3>Total ' + money(tot) + '</h3>' +
       (ls.length ? '<ul class="clines">' + ls.map(function (l) { return '<li><span>' + esc(l[0]) + (l[1] > 1 ? ' × ' + l[1] : '') + '</span><b>' + money(l[1] * l[2]) + '</b></li>'; }).join('') + '</ul>' : '<p>Add a load or an item to see the price.</p>') +
       '<p class="chint">Tell the customer the total before you load. No card fee for them, ever.</p>' +
-      '<div class="crow wrap"><button type="button" class="btn" id="ccopy"' + (ls.length ? '' : ' disabled') + '>Copy Lines for Jobber</button><button type="button" class="btn btn-ghost" id="creset">Start Over</button></div>' +
+      '<div class="crow wrap"><button type="button" class="btn btn-ghost" id="creset">Start Over</button></div>' +
       '<p class="chint" id="ccopied" role="status"></p></div>' +
 
-      '<div class="tile calc"><h3>4. Invoice and payment in the Jobber app</h3><ol>' +
-      '<li>Open the Jobber app, then the customer\'s job.</li>' +
-      '<li>Edit the line items to match the lines above (same names and prices). Save.</li>' +
-      '<li>Tap <b>Close Job</b> (or More, then <b>Create Invoice</b>). Check the total matches ' + money(tot) + '.</li>' +
-      '<li><b>Cash or check first</b> (no fee). Take it, then on the invoice tap <b>Collect Payment</b>, pick Cash or Check, enter the amount (and the check number), Save. Checks are made out to KC Junk Haulers LLC.</li>' +
-      '<li><b>Card only if they ask:</b> on the invoice tap Collect Payment, then <b>Tap to Pay</b> and hold their card to your phone. KCJH pays the card fee. Never add a surcharge.</li>' +
-      '<li>No Zelle, no Venmo, no Cash App.</li>' +
-      '<li>Hand back nothing until it shows Paid in Jobber. Photo of the check, then cash and checks go to Matthew.</li>' +
-      '</ol><p><a class="btn btn-forest" href="https://secure.getjobber.com/" target="_blank" rel="noopener">Open Jobber</a></p></div>';
+      step4(ls, tot);
+  }
+  function step4(ls, tot) {
+    if (done) return '<div class="tile calc cdone" role="status"><h3>Paid and recorded</h3><p><b>' + money(done.total) + '</b> ' + esc(done.method === 'card' ? 'by card: Matthew is sending them a secure pay link now. They pay on their phone; you can head out.' : done.method === 'check' ? 'by check. Snap a photo of the check, then it goes to Matthew.' : 'cash. It goes to Matthew.') + '</p><p class="chint">Matthew got the lines and the payment. Nothing else to do.</p><button type="button" class="btn" id="cnew">Start the Next Job</button></div>';
+    var jobs = today || [];
+    var pick = s.pick || '';
+    var opts = '<option value="">' + (today === null ? 'Loading today\'s jobs...' : jobs.length ? 'Pick the job' : 'No jobs found for today') + '</option>' +
+      jobs.map(function (j) { return '<option value="' + esc(j.num) + '"' + (pick === j.num ? ' selected' : '') + '>' + esc(j.time + '  ' + j.first + (j.city ? ', ' + j.city : '') + '  (#' + j.num + ')') + '</option>'; }).join('') +
+      '<option value="other"' + (pick === 'other' ? ' selected' : '') + '>Not listed</option>';
+    var ready = ls.length && (pick && pick !== 'other' || (pick === 'other' && s.cust)) && s.pay && (s.pay !== 'check' || s.chk);
+    var pb = function (k, t, sub) { return '<button type="button" class="cbtn' + (s.pay === k ? ' on' : '') + '" data-pay="' + k + '" aria-pressed="' + (s.pay === k) + '">' + t + '<small>' + sub + '</small></button>'; };
+    return '<div class="tile calc"><h3>4. Finish and get paid</h3>' +
+      '<label class="cfield">Job<select id="cpick">' + opts + '</select></label>' +
+      (pick === 'other' ? '<label class="cfield">Customer first name<input id="ccust" type="text" maxlength="40" autocomplete="off" value="' + esc(s.cust) + '"></label>' : '') +
+      '<p class="chint" style="margin-top:10px">How are they paying? Ask for cash or check first.</p>' +
+      '<div class="cloads cpay">' + pb('cash', 'Cash', 'no fee') + pb('check', 'Check', 'to KC Junk Haulers LLC') + pb('card', 'Card', 'only if they ask') + '</div>' +
+      (s.pay === 'check' ? '<label class="cfield">Check number<input id="cchk" type="text" inputmode="numeric" maxlength="20" autocomplete="off" value="' + esc(s.chk) + '"></label>' : '') +
+      (s.pay === 'card' ? '<p class="chint">They get a secure pay link by text or email from KC Junk Haulers. No card fee for them.</p>' : '') +
+      '<p class="chint">No Zelle, Venmo or Cash App.</p>' +
+      '<button type="button" class="btn btn-forest cgo" id="cfinish"' + (ready && !busy ? '' : ' disabled') + '>' + (busy ? 'Sending...' : 'Finish Job: ' + money(tot)) + '</button>' +
+      '<p class="cwarn" id="cferr" role="alert"></p></div>';
   }
 
   function onClick(e) {
@@ -94,16 +105,19 @@
     else if (b.hasAttribute('data-heavy')) { var h = s.loads[+b.getAttribute('data-heavy')]; if (h) h.h = !h.h; }
     else if (b.hasAttribute('data-rm')) s.loads.splice(+b.getAttribute('data-rm'), 1);
     else if (b.hasAttribute('data-add')) { var a = b.getAttribute('data-add'); s.adds[a] = Math.max(0, (+s.adds[a] || 0) + +b.getAttribute('data-d')); }
+    else if (b.hasAttribute('data-pay')) { s.pay = b.getAttribute('data-pay'); }
+    else if (b.id === 'cnew') { done = null; s = fresh(); }
+    else if (b.id === 'cfinish') { finish(); return; }
     else if (b.id === 'creset') { if (!window.confirm('Clear this job and start over?')) return; s = fresh(); }
-    else if (b.id === 'ccopy') { var txt = copyText(lines()), msg = function (m) { var c = document.getElementById('ccopied'); if (c) c.textContent = m; };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { msg('Copied. Paste it in the job notes if you want a record.'); }, function () { msg(txt); });
-      else msg(txt); return; }
     else return;
     save(); var y = window.scrollY; render(); window.scrollTo(0, y);
   }
   function onInput(e) {
     var t = e.target, id = t.id; if (!root.contains(t)) return;
     if (id === 'cjob') s.job = t.value.trim();
+    else if (id === 'cpick') s.pick = t.value;
+    else if (id === 'ccust') s.cust = t.value.trim();
+    else if (id === 'cchk') s.chk = t.value.trim();
     else if (id === 'chaznote') s.haznote = t.value.trim();
     else if (id === 'cdemonote') s.demonote = t.value.trim();
     else if (id === 'cdnote') s.dnote = t.value.trim();
@@ -116,15 +130,34 @@
     if (e.type === 'change') { var y = window.scrollY, f = document.activeElement && document.activeElement.id; render(); window.scrollTo(0, y); if (f && document.getElementById(f)) document.getElementById(f).focus(); }
   }
 
+  function paint() { var y = window.scrollY, f = document.activeElement && document.activeElement.id; render(); window.scrollTo(0, y); if (f && document.getElementById(f) && /^(ccust|cchk)$/.test(f)) document.getElementById(f).focus(); }
+  function loadToday() {
+    if (!api) return;
+    api({ type: 'crew_today' }).then(function (r) { today = (r && r.ok && r.jobs) || []; paint(); }, function () { today = []; paint(); });
+  }
+  function finish() {
+    var ls = lines(), tot = total(ls), err = document.getElementById('cferr');
+    var j = s.pick === 'other' ? null : (today || []).filter(function (x) { return x.num === s.pick; })[0];
+    var who = j ? j.first : s.cust;
+    if (!window.confirm('Finish ' + (who || 'this job') + ' for ' + money(tot) + ' paid by ' + s.pay + '?')) return;
+    busy = true; paint();
+    api({ type: 'crew_finish', job: j ? j.num : '', customer: who, lines: ls, method: s.pay, check: s.chk }).then(function (r) {
+      busy = false;
+      if (r && r.ok) { done = { total: r.total, method: r.method }; s = fresh(); save(); paint(); window.scrollTo(0, root.getBoundingClientRect().top + window.scrollY - 10); return; }
+      paint(); var e2 = document.getElementById('cferr'); if (e2) e2.textContent = r && r.auth === false ? 'You were signed out. Sign in again; your numbers are saved.' : 'That didn\'t go through. Your numbers are saved. Try again, or text Matthew the total.';
+    }, function () { busy = false; paint(); var e2 = document.getElementById('cferr'); if (e2) e2.textContent = 'No signal? Your numbers are saved on this phone. Try again in a minute.'; });
+  }
+
   // Called by the crew page after sign-in. Shows the tab only for crew leads.
   window.KCJH_CALC = {
-    show: function (kcjhId) {
+    show: function (kcjhId, post) {
+      if (post) api = post;
       var tab = document.querySelector('[data-tab="calc"]'); root = document.querySelector('[data-panel="calc"]');
       if (!tab || !root) return false;
       var lead = LEADS.indexOf(String(kcjhId || '').trim().toUpperCase()) >= 0;
       tab.hidden = !lead; if (!lead) { root.hidden = true; root.innerHTML = ''; return false; }
       if (!root.getAttribute('data-ready')) { root.setAttribute('data-ready', '1'); root.addEventListener('click', onClick); root.addEventListener('change', onInput); root.addEventListener('input', function (e) { if (e.target.type === 'text') onInput(e); }); }
-      load(); render(); return true;
+      load(); render(); if (today === null) loadToday(); return true;
     },
     _lines: function () { return lines(); }, _state: function () { return s; }
   };

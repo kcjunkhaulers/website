@@ -69,3 +69,10 @@
 .ccheck input{width:22px;height:22px;margin-top:2px;accent-color:#1F3324}
 .cwarn{color:#B3261E;font-weight:600}
 .ctotal h3{font-family:Fraunces,Georgia,serif;font-size:30px}
+
+.calc .cbtn.on{border-color:var(--forest,#2f4a36);background:var(--forest,#2f4a36);color:#fff}
+.calc .cbtn.on small{color:#e7efe5}
+.calc .cpay{grid-template-columns:repeat(3,1fr)}
+.calc .cgo{width:100%;margin-top:12px;font-size:18px;padding:16px}
+.calc .cgo[disabled]{opacity:.45}
+.calc.cdone{border:2px solid var(--forest,#2f4a36)}
