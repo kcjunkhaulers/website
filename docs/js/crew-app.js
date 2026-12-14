@@ -27,7 +27,7 @@
   var LOADS = [['s', 'Single item', L.s], ['q', '1/4 trailer', L.q, 'pickup load'], ['h', '1/2 trailer', L.h], ['t', '3/4 trailer', L.t], ['f', 'Full trailer', L.f]];
   var ADDS = [['mat', 'Mattress or box spring', A.mat], ['fr', 'Freon item', A.fr, 'fridge, freezer, AC'], ['tv', 'Electronics or tire', A.tv],
     ['st', 'Stairs', A.st, 'per flight'], ['carry', 'Long carry', A.carry, 'over 50 ft'], ['tub', 'Hot tub', O.hotTub], ['piano', 'Piano', O.piano]];
-  var TRIPS = [[0, 'None (free zone or already in their quote)'], [F.trip20to30, 'Trip fee 20-30 miles'], [F.trip30to40, 'Trip fee 30-40 miles']];
+  var TRIPS = [[0, 'None (free zone)'], [F.trip20to30, 'Trip fee 20-30 miles'], [F.trip30to40, 'Trip fee 30-40 miles']];
   var ld = function (k) { for (var i = 0; i < LOADS.length; i++) if (LOADS[i][0] === k) return LOADS[i]; return LOADS[1]; };
 
   /* ---------- state ---------- */
@@ -75,7 +75,7 @@
       if (/^electronics/i.test(n)) { c.adds.tv = (c.adds.tv || 0) + q; return; }
       if (/^stairs/i.test(n)) { c.adds.st = (c.adds.st || 0) + q; return; }
       if (/^trip fee/i.test(n) && p > 0) { c.trip = p; return; }
-      if (p > 0) c.extra.push([n, q, p]); // e.g. "Mattress pickup" $99, "1.75 trailers"
+      c.extra.push([n, q, p]); // e.g. "Mattress pickup" $99, "1.75 trailers"; $0 'price on site' + negative lines stay visible
     });
     c.loads.sort(function (a, b) { return (b.k === 'f') - (a.k === 'f'); });
     saveCalc();
@@ -86,6 +86,7 @@
     ADDS.forEach(function (a) { var n = +c.adds[a[0]] || 0; if (n > 0) out.push([a[0] === 'st' ? 'Stairs (per flight)' : a[1], n, a[2]]); });
     if (+c.demo > 0) out.push(['Demolition' + (c.demonote ? ': ' + c.demonote : ''), 1, +c.demo]);
     var base = out.reduce(function (t, l) { return t + l[1] * l[2]; }, 0);
+    if (!c.loads.length && !c.extra.some(function (l) { return l[2] > 0; }) && base > 0 && base < L.s) { out.push(['Minimum pickup', 1, L.s - base]); base = L.s; } // same $150 minimum as the website
     if (c.haz && base > 0) out.push(['Hazardous condition +' + O.hazardousPct + '%' + (c.haznote ? ' (' + c.haznote + ')' : ''), 1, Math.round(base * O.hazardousPct / 100)]);
     var sub = out.reduce(function (t, l) { return t + l[1] * l[2]; }, 0);
     var pct = Math.min(100, Math.max(0, +c.disc || 0));
@@ -187,7 +188,7 @@
         '<div class="card"><div class="lbl">' + esc(who) + (x && x.city ? ' · ' + esc(x.city) : '') + '</div><ul class="lines">' +
         ls.map(function (l) { return '<li><span>' + esc(l[0]) + (l[1] > 1 ? ' × ' + l[1] : '') + '</span><b>' + money(l[1] * l[2]) + '</b></li>'; }).join('') + '<li><b>Total</b><b>' + money(total(ls)) + '</b></li></ul>' +
         (x && x.inv ? (paid ? '<div class="note pd">Invoice #' + esc(x.inv.num) + ' is <b>PAID</b>. Nothing to collect, and we leave it alone.</div>'
-          : '<div class="note wn">Invoice #' + esc(x.inv.num) + (x.inv.total != null ? ' (' + money(x.inv.total) + ')' : '') + ' isn\'t paid yet. Finishing <b>replaces its lines</b> with these, so they get one updated invoice.</div>')
+          : '<div class="note wn">Invoice #' + esc(x.inv.num) + (x.inv.total != null ? ' (' + money(x.inv.total) + ')' : '') + ' isn\'t paid yet. Finishing makes a <b>new invoice</b> with these lines and closes the old #' + esc(x.inv.num) + ' so they only see one.</div>')
           : '<div class="note">Finishing makes the invoice' + (x && c.pay === 'card' ? ' and emails ' + esc(x.first) + ' the pay link' : '') + '.</div>') + '</div>';
       if (paid) return [h, '<button type="button" class="cta" data-go="today">Done</button>'];
       var pb = function (k, t, s) { return '<button type="button" class="big' + (c.pay === k ? ' on' : '') + '" data-pay="' + k + '" aria-pressed="' + (c.pay === k) + '">' + t + '<small>' + s + '</small></button>'; };
@@ -203,7 +204,7 @@
       var d = DONE || {};
       var h = '<div class="card done"><div class="ck"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' +
         '<p>' + esc(d.who || '') + (d.invoice ? ' · invoice #' + esc(d.invoice) + (d.rebuilt ? ' updated' : ' sent') : ' · recorded') + '</p><h2>' + money(d.total) + '</h2>' +
-        (d.method === 'card' ? (d.emailed ? '<p>Pay link emailed to ' + esc(d.who) + '.</p>' : '<p>No email on file, so take the card now.</p>') +
+        (d.method === 'card' ? (d.emailed ? '<p>Pay link emailed to ' + esc(d.who) + '.</p>' : d.invoice ? '<p>The pay link didn\'t go out, so take the card now.</p>' : '<p><b>Don\'t take the card yet.</b> Matthew will send them a pay link today.</p>') +
           (d.invoice ? '<p><b>Taking the card now?</b></p><ol class="tap"><li>Open the Jobber app</li><li>Invoices › #' + esc(d.invoice) + '</li><li>Collect payment › Tap to Pay</li></ol>' : '')
           : d.method === 'check' ? '<p>Check #' + esc(d.chk) + ' recorded. Hand it to Matthew for the bank.</p>' : '<p>Cash recorded. Hand it to Matthew for the bank.</p>') +
         (d.invoice ? '' : '<p class="sub">Matthew will finish the invoice.</p>') + '<p class="sub" style="margin-top:14px">Your hours next. About 20 seconds.</p></div>';
@@ -215,7 +216,7 @@
         '<div class="card"><div class="lbl">History</div>' + (HOURS === null ? '<p class="sub" style="margin:8px 0 0">Loading your hours…</p>' : HOURS === false ? '<p class="sub" style="margin:8px 0 0">Couldn\'t load your hours. Try again in a minute.</p>' : !HOURS.length ? '<p class="sub" style="margin:8px 0 0">No hours yet. Tap Log My Hours after each job.</p>' :
           HOURS.map(function (x) { return '<details class="wk"><summary><span><b>' + esc(x.label) + '</b><small>' + esc(x.hrs) + ' hrs</small></span><span class="r"><b>$' + esc(x.pay) + '</b><span class="chip ' + (x.paid ? 'pd">Paid' : 'wn">Pending') + '</span></span></summary>' +
             x.days.map(function (y) { return '<div class="wkd"><span>' + esc(y.label) + (y.time ? '<small>' + esc(y.time) + '</small>' : '') + '</span><span>' + esc(y.hrs) + ' hrs · $' + esc(y.pay) + '</span></div>'; }).join('') + '</details>'; }).join('')) + '</div>' +
-        '<p class="sub">$20/hr from job start on site (crew lead: from trailer check) until the crew lead releases you. The 30-min lunch and driving your own car are unpaid. Direct deposit within 3 business days.</p>';
+        '<p class="sub">$20/hr from job start on site (crew lead: from trailer check) until the crew lead releases you. The 30-min lunch and driving your own car are unpaid. Paid weekly by direct deposit: Monday-Sunday hours go out the next Monday.</p>';
       return [h, '<button type="button" class="cta" data-hours="1">Log My Hours</button>'];
     },
     rules: function () {
@@ -260,8 +261,8 @@
     if (!j.iso) return '';
     var hm = String(j.start || '').replace(/\D/g, ''); var pm = /pm/i.test(j.start); if (hm.length === 3) hm = '0' + hm;
     if (hm.length === 4 && pm && +hm.slice(0, 2) < 12) hm = String(+hm.slice(0, 2) + 12) + hm.slice(2);
-    var t = hm.length === 4 ? 'T' + hm + '00' : '';
-    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('KCJH job: ' + j.area) + '&dates=' + (t ? j.iso + t + '/' + j.iso + t : j.iso + '/' + j.iso) +
+    var t = hm.length === 4 ? 'T' + hm + '00' : '', t2 = hm.length === 4 ? 'T' + ('0' + Math.min(23, +hm.slice(0, 2) + 3)).slice(-2) + hm.slice(2) + '00' : '';
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('KCJH job: ' + j.area) + '&dates=' + (t ? j.iso + t + '/' + j.iso + t2 : j.iso + '/' + j.iso) +
       '&ctz=America/Chicago&details=' + encodeURIComponent('Meet point: ' + (j.meet || 'we will text you') + (j.notes ? '\n' + j.notes : ''));
   }
 
@@ -304,7 +305,7 @@
     if (g('data-meethome') != null) { MHOME = g('data-meethome') === '1'; return keep(); }
     if (g('data-meetsave')) return saveMeet(b, g('data-meetsave'));
     if (g('data-claim')) return claim(b, g('data-claim'));
-    if (g('data-pass')) return pass(b, g('data-pass'), false);
+    if (g('data-pass')) return ask('Pass on this job?', 'It comes off your list and you won\'t get asked again.', 'Yes, Pass', function () { pass(b, g('data-pass'), false); });
     if (g('data-drop')) return ask('Drop this job?', 'We\'ll offer it to the rest of the crew and let Matthew know.', 'Yes, Drop It', function () { pass(b, g('data-drop'), true); });
     if (b.id === 'fin') return finish();
     if (g('data-reset')) return ask('Start over?', 'This clears the loads and add-ons for this job.', 'Yes, Start Over', function () { var x = cur(); if (x) seed(x); else { c = freshCalc('other'); saveCalc(); } keep(); });
@@ -341,7 +342,7 @@
     b.disabled = true; b.textContent = 'Claiming…';
     api({ type: 'crew_claim', id: id }).then(function (r) {
       if (r && r.auth === false) return signedOut();
-      b.textContent = r && r.ok ? 'You\'re on!' : 'Taken'; setTimeout(load, 1000);
+      b.textContent = r && r.ok ? 'You\'re on!' : r && r.net ? 'No signal, checking…' : 'Taken'; setTimeout(load, 1000);
     });
   }
   function pass(b, id, drop) {

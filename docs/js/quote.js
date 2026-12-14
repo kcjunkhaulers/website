@@ -162,6 +162,7 @@
           name: typeof r.name === 'string' ? r.name.slice(0, 80) : '', email: typeof r.email === 'string' ? r.email.slice(0, 120) : '' };
         K.saveLead(who);
         showIdent(who);
+        render(); // ZIP came from the lookup: re-price so the trip fee shows
       } else {
         showGeneric();
       }
@@ -349,7 +350,7 @@
       : capped ? "Is there a basement? There's always a basement. We'll come count the boxes, no charge."
       : trailers >= 2.5 ? "A whole house of stuff and you're still tapping. Respect. Free look-see, on us."
       : trailers >= 2 ? "Two bedrooms of stuff. Your neighbors are already cheering. We'll swing by and eyeball it for free."
-      : 'A whole apartment? Bold. We love it. Jobs this size get a free on-site quote.';
+      : "A whole apartment? Bold. We love it. Here's your estimate, or tap the free on-site estimate below and we'll look first.";
 
     // Step 2 extras
     EXTRAS.forEach(function (a, i) {
@@ -381,6 +382,7 @@
     // Bigger than a 3-bedroom house: switch the send form to the on-site estimate.
     if (beyond && !state.wasBeyond && !state.sent) setMode('onsite');
     state.wasBeyond = beyond;
+    if ($('to-quote')) $('to-quote').hidden = mode !== 'onsite' || beyond;
   }
 
   /* ---------- Send: instant quote or free on-site estimate ---------- */
@@ -393,11 +395,12 @@
 
   function setMode(m) {
     if (state.sent || sending || m === mode) return;
+    if (m === 'quote' && current.beyond) return; // bigger than a 3-bedroom house = on-site only
     mode = m;
     var on = m === 'onsite';
     $('onsite-head').hidden = !on;
     $('onsite-fields').hidden = !on;
-    $('to-quote').hidden = !on;
+    $('to-quote').hidden = !on || !!current.beyond;
     $('to-onsite').hidden = on;
     fPhone.required = on;
     if (!on) K.markField(fPhone, '');
@@ -459,6 +462,7 @@
     var street = fStreet.value.trim(), city = fCity.value.trim();
     var zip = fZip.value.replace(/\D/g, '').slice(0, 5);
     fZip.value = zip;
+    c = current = compute(); // lines + total always match the ZIP we send
     if (!K.markField(fStreet, street ? '' : 'Please enter the street address.')) bad.push(fStreet);
     if (!K.markField(fCity, city ? '' : 'Please enter the city.')) bad.push(fCity);
     if (!K.markField(fZip, /^\d{5}$/.test(zip) ? '' : 'Please enter a 5-digit ZIP code.')) bad.push(fZip);

@@ -4,7 +4,7 @@
   var q = new URLSearchParams(location.search);
   var onsite = q.get('t') === 'onsite';
   var first = (q.get('n') || '').replace(/[^A-Za-z' -]/g, '').slice(0, 30);
-  var total = (q.get('total') || '').replace(/[^0-9$,.]/g, '').slice(0, 12);
+  var total = (q.get('total') || '').replace(/[^0-9A-Za-z$,.+ ]/g, '').slice(0, 24);
   var $ = function (id) { return document.getElementById(id); };
   $('t-eyebrow').textContent = onsite ? 'Estimate request received' : 'Quote request received';
   $('t-h1').textContent = 'Thanks' + (first ? ', ' + first : '') + '! We got it.';
