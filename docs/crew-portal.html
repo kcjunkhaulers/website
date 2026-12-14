@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
 <link rel="stylesheet" href="css/site.css?v=26">
-<link rel="stylesheet" href="css/crew.css?v=6">
+<link rel="stylesheet" href="css/crew.css?v=7">
 </head>
 <body>
 <header class="site-header dark-header">
@@ -64,6 +64,7 @@
     <div class="panel" data-panel="calc" hidden></div>
     <div class="panel" data-panel="hours" hidden>
       <button class="btn btn-block btn-big" id="logHours" type="button">Log My Hours</button>
+      <h2 class="sec">My hours</h2><div class="panel" id="hlog"><div class="empty">Loading your hours…</div></div>
       <div class="tile"><h3>How pay works</h3><p>$20/hr from job start on site (crew lead: from trailer check) until the crew lead releases you. The 30-min lunch and driving your own car are unpaid. Direct deposit within 3 business days.</p></div>
     </div>
     <div class="panel" data-panel="rules" hidden>
@@ -231,7 +232,20 @@
   window.addEventListener('message', function (e) {
     if (e.origin !== location.origin || !e.data || !e.data.kcjhTimesheetClose) return;
     $('hoursOv').hidden = true; $('hoursFr').src = 'about:blank'; document.body.style.overflow = '';
+    if (e.data.refresh) loadHours();
   });
+  // My hours: history by week, from the same Hours sheet that payroll uses
+  function loadHours() {
+    post({ type: 'crew_hourslog', s: getS() }).then(function (r) {
+      if (r && r.auth === false) return signedOut();
+      if (!r || !r.ok) { $('hlog').innerHTML = '<div class="empty">Couldn\'t load your hours. Pull down to refresh.</div>'; return; }
+      $('hlog').innerHTML = r.weeks.length ? r.weeks.map(function (w) {
+        return '<details class="wk"' + (w === r.weeks[0] ? ' open' : '') + '><summary><span><b>' + esc(w.label) + '</b><small>' + w.hrs + ' hrs</small></span><span class="wkr"><b>$' + esc(w.pay) + '</b><em class="' + (w.paid ? 'pd' : 'pn') + '">' + (w.paid ? 'Paid' : 'Pending') + '</em></span></summary>' +
+          w.days.map(function (x) { return '<div class="wkd"><span>' + esc(x.label) + (x.time ? '<small>' + esc(x.time) + '</small>' : '') + '</span><span>' + x.hrs + ' hrs · $' + esc(x.pay) + '</span></div>'; }).join('') + '</details>';
+      }).join('') : '<div class="empty">No hours logged yet. Tap Log My Hours after each job.</div>';
+    });
+  }
+  document.querySelector('[data-tab="hours"]').addEventListener('click', loadHours);
 
   // one-time sign-in link: #t=TOKEN
   var m = /(?:^#|&)t=([A-Za-z0-9]{24,64})/.exec(location.hash || '');
