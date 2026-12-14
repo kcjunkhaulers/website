@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
 <link rel="stylesheet" href="css/site.css?v=26">
-<link rel="stylesheet" href="css/crew.css?v=5">
+<link rel="stylesheet" href="css/crew.css?v=6">
 </head>
 <body>
 <header class="site-header dark-header">
@@ -53,48 +53,43 @@
 
   <!-- Signed in -->
   <section id="in" class="panel" hidden>
-    <h1 id="hi">Hi there</h1>
-    <p class="crew-id" id="crewid" hidden></p>
+    <div class="ihead"><h1 id="hi">Hi there</h1><button class="avatar" id="me" type="button" aria-label="My profile"><span id="ini"></span></button></div>
     <div class="tabs" role="tablist">
-      <button role="tab" data-tab="open" aria-selected="true">Open Jobs</button>
-      <button role="tab" data-tab="mine" aria-selected="false">My Jobs</button>
-      <button role="tab" data-tab="onboard" aria-selected="false">Onboarding &amp; Pay</button>
-      <button role="tab" data-tab="calc" aria-selected="false" hidden>Job Calculator</button>
-      <button role="tab" data-tab="rules" aria-selected="false">Crew Rules</button>
+      <button role="tab" data-tab="jobs" aria-selected="true">Jobs</button>
+      <button role="tab" data-tab="calc" aria-selected="false" hidden>Calculator</button>
+      <button role="tab" data-tab="hours" aria-selected="false">Hours</button>
+      <button role="tab" data-tab="rules" aria-selected="false">Rules</button>
     </div>
-
-    <div class="panel" data-panel="open"></div>
-    <div class="panel" data-panel="mine" hidden></div>
-
-    <div class="panel" data-panel="onboard" hidden>
-      <div class="tile"><h3>1. Onboarding</h3><p>Crew Agreement + W-9 + direct deposit, about 5 min on a phone. It signs a PDF into our locked folder and adds you to the crew roster.</p><p><a class="btn" target="_blank" rel="noopener" href="https://forms.gle/EgjDFbqAAE3eBahYA">Open Onboarding Form</a></p></div>
-      <div class="tile"><h3>2. Log your hours</h3><p>Fill out one or more days, tap Submit, see your pay and get an email receipt.</p><p id="timeBtn"></p></div>
-      <div class="tile"><h3>3. Pay</h3><p>$20/hr. Crew: from job start on site. Crew lead: from trailer check. Ends when the crew lead releases you. Own-car driving unpaid. 30-min lunch unpaid. Paid by direct deposit within 3 business days after the job.</p></div>
-    </div>
-
+    <div class="panel" data-panel="jobs"><h2 class="sec">My jobs</h2><div class="panel" id="mine"></div><h2 class="sec">Open jobs</h2><div class="panel" id="open"></div></div>
     <div class="panel" data-panel="calc" hidden></div>
-
+    <div class="panel" data-panel="hours" hidden>
+      <button class="btn btn-block btn-big" id="logHours" type="button">Log My Hours</button>
+      <div class="tile"><h3>How pay works</h3><p>$20/hr from job start on site (crew lead: from trailer check) until the crew lead releases you. The 30-min lunch and driving your own car are unpaid. Direct deposit within 3 business days.</p></div>
+    </div>
     <div class="panel" data-panel="rules" hidden>
-      <div class="tile"><h3>On the job</h3><ul>
-        <li>Arrive in our gear, phone away in front of customers.</li>
-        <li>Customer comes first: be polite, careful with walls and floors, sweep up at the end.</li>
-        <li>Lift with a partner on anything over about 50 lb. Dolly for appliances.</li>
-        <li>Mold, biohazard or hoarding: N95 minimum, stop and call Matthew if unsure.</li>
-        <li>Never take items home without asking. Once we haul it, it's the company's.</li>
-      </ul></div>
-      <div class="tile"><h3>Safety rules (Agreement, Section 4)</h3><ul>
-        <li>Wear the gear provided or required: gloves, closed-toe work boots, safety glasses, and an N95 mask for dust or mold.</li>
+      <div class="tile"><h3>Crew rules (Agreement, Section 4)</h3><ul>
+        <li>Wear the gear: gloves, closed-toe work boots, safety glasses, and an N95 mask for dust or mold.</li>
+        <li>Phone away in front of customers. Be careful with walls and floors, and sweep up at the end.</li>
         <li>Team-lift anything over about 50 lb. Use the dolly and straps for appliances.</li>
         <li>No alcohol, drugs or impairment on the job or while driving for a job.</li>
-        <li>Do not handle hazardous materials (paint, chemicals, propane, asbestos, needles, biohazards). Stop and call the crew lead.</li>
-        <li>Follow traffic laws and load trailers safely and strapped.</li>
+        <li>Don't handle hazardous materials (paint, chemicals, propane, asbestos, needles, biohazards). Stop and call the crew lead.</li>
+        <li>Never take items home without asking. Once we haul it, it's the company's.</li>
+        <li>Follow traffic laws. Load trailers safely and strapped.</li>
         <li>Report any injury, near miss or property damage to the crew lead right away.</li>
       </ul></div>
     </div>
-
-    <button class="signout" id="chpw" type="button">Change my password</button>
-    <button class="signout" id="signout" type="button">Sign out</button>
   </section>
+  <!-- Profile (the circle at the top) -->
+  <section id="prof" class="panel" hidden>
+    <button class="linkbtn" id="profBack" type="button">&lsaquo; Back</button>
+    <div class="profhead"><span class="avatar big" aria-hidden="true"><span id="ini2"></span></span><div><h1 id="pname"></h1><p class="crew-id" id="pid"></p></div></div>
+    <div class="tile"><dl class="pdl"><dt>Email</dt><dd id="pemail"></dd><dt>Phone</dt><dd id="pphone"></dd><dt>Onboarding</dt><dd id="pob"></dd></dl>
+      <p class="chint">From your onboarding paperwork. Something wrong? Text Matthew.</p></div>
+    <p id="obBtn"></p>
+    <button class="btn btn-ghost btn-block" id="chpw" type="button">Change Password</button>
+    <button class="btn btn-ghost btn-block" id="signout" type="button">Sign Out</button>
+  </section>
+  <div class="ov" id="hoursOv" hidden><iframe id="hoursFr" title="Log your hours"></iframe></div>
 </main>
 
 <footer class="site-footer">
@@ -113,7 +108,7 @@
 
 <script src="js/config.js?v=7"></script>
 <script src="js/prices.js?v=4"></script>
-<script src="js/crew-calc.js?v=2"></script>
+<script src="js/crew-calc.js?v=3"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -125,7 +120,7 @@
     return fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(d) })
       .then(function (r) { return r.json(); }).catch(function () { return { ok: false }; });
   }
-  function show(id) { ['out', 'in', 'loading', 'setpw'].forEach(function (x) { $(x).hidden = x !== id; }); }
+  function show(id) { ['out', 'in', 'loading', 'setpw', 'prof'].forEach(function (x) { $(x).hidden = x !== id; }); }
   function signedOut() { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); show('out'); }
 
   function calLink(j) {
@@ -136,22 +131,26 @@
     return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('KCJH job: ' + j.area) +
       '&dates=' + dates + '&ctz=America/Chicago&details=' + encodeURIComponent('Meet point: ' + (j.meet || 'we will text you') + (j.notes ? '\n' + j.notes : ''));
   }
+  var ME = null;
+  function initials(n) { return String(n || '').trim().split(/\s+/).map(function (w) { return w.charAt(0); }).slice(0, 2).join('').toUpperCase() || '?'; }
   function render(d) {
+    ME = d.profile || { name: d.first };
     $('hi').textContent = 'Hi ' + (d.first || 'there');
-    $('crewid').textContent = d.kcjhId ? 'Crew member: ' + d.kcjhId : '';
-    $('crewid').hidden = !d.kcjhId;
-    var open = document.querySelector('[data-panel="open"]');
-    open.innerHTML = d.open.length ? d.open.map(function (j) {
+    $('ini').textContent = $('ini2').textContent = initials(ME.name);
+    $('pname').textContent = ME.name || d.first || '';
+    $('pid').textContent = d.kcjhId ? 'Crew ' + d.kcjhId : ''; $('pid').hidden = !d.kcjhId;
+    $('pemail').textContent = ME.email || '-'; $('pphone').textContent = ME.phone || '-';
+    $('pob').textContent = ME.onboarded ? 'Complete' : 'Not finished yet';
+    $('obBtn').innerHTML = !ME.onboarded && d.onboarding ? '<a class="btn btn-block" target="_blank" rel="noopener" href="' + esc(d.onboarding) + '">Finish Onboarding</a>' : '';
+    $('mine').innerHTML = d.mine.length ? d.mine.map(function (j) {
+      return '<div class="job" data-id="' + esc(j.id) + '"><div><div class="when">' + esc(j.date) + ' · ' + esc(j.start) + '</div><div class="meta">Meet point: <strong>' + esc(j.meet || 'we\'ll text you') + '</strong><br>' + esc(j.area) + ' · ' + esc(j.pay) + (j.notes ? '<br>' + esc(j.notes) : '') + '</div></div>' +
+        '<div class="job-btns">' + (calLink(j) ? '<a class="btn btn-forest" target="_blank" rel="noopener" href="' + esc(calLink(j)) + '">Add to Calendar</a>' : '') +
+        '<button class="btn btn-ghost pass" type="button" data-drop="1">Can\'t Make It</button></div></div>';
+    }).join('') : '<div class="empty">No upcoming jobs yet. Claim one below.</div>';
+    $('open').innerHTML = d.open.length ? d.open.map(function (j) {
       return '<div class="job" data-id="' + esc(j.id) + '"><div><div class="when">' + esc(j.date) + ' · ' + esc(j.start) + '</div><div class="meta">' + esc(j.area) + ' · ' + esc(j.pay) + '</div></div><div class="job-btns"><button class="btn claim" type="button">Claim This Job</button><button class="btn btn-ghost pass" type="button">Can\'t Make It</button></div></div>';
     }).join('') : '<div class="empty">No open jobs right now. We email the crew the moment one opens.</div>';
-    var mine = document.querySelector('[data-panel="mine"]');
-    mine.innerHTML = d.mine.length ? d.mine.map(function (j) {
-      return '<div class="job" data-id="' + esc(j.id) + '"><div><div class="when">' + esc(j.date) + ' · ' + esc(j.start) + '</div><div class="meta">Meet point: <strong>' + esc(j.meet || 'we\'ll text you') + '</strong><br>' + esc(j.area) + ' · ' + esc(j.pay) + (j.notes ? '<br>' + esc(j.notes) : '') + '</div></div>' +
-        '<div class="job-btns">' + (calLink(j) ? '<a class="btn btn-forest" target="_blank" rel="noopener" href="' + esc(calLink(j)) + '">Add to My Calendar</a>' : '') +
-        '<button class="btn btn-ghost pass" type="button" data-drop="1">Can\'t Make It Anymore</button></div></div>';
-    }).join('') : '<div class="empty">You haven\'t claimed any upcoming jobs yet.</div>';
     if (window.KCJH_CALC) window.KCJH_CALC.show(d.kcjhId, function (x) { x.s = getS(); return post(x); });
-    $('timeBtn').innerHTML = '<a class="btn btn-forest" target="_blank" rel="noopener" href="' + esc(d.timesheet) + '">Log My Hours</a>';
     show('in');
   }
   function load() {
@@ -222,6 +221,17 @@
   });
   $('chpw').addEventListener('click', function () { show('setpw'); $('pw1').focus(); });
   $('signout').addEventListener('click', signedOut);
+  $('me').addEventListener('click', function () { show('prof'); window.scrollTo(0, 0); });
+  $('profBack').addEventListener('click', function () { show('in'); });
+  // Hours: our own timesheet page (same look as the timesheet app), opened over the crew page
+  $('logHours').addEventListener('click', function () {
+    $('hoursFr').src = 'crew-hours.html?name=' + encodeURIComponent((ME && ME.name) || '');
+    $('hoursOv').hidden = false; document.body.style.overflow = 'hidden';
+  });
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || !e.data || !e.data.kcjhTimesheetClose) return;
+    $('hoursOv').hidden = true; $('hoursFr').src = 'about:blank'; document.body.style.overflow = '';
+  });
 
   // one-time sign-in link: #t=TOKEN
   var m = /(?:^#|&)t=([A-Za-z0-9]{24,64})/.exec(location.hash || '');

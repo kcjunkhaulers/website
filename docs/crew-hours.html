@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Log Hours | KC Junk Haulers</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--g:#1F3324;--g2:#2C4733;--s:#5E7353;--o:#A04714;--c:#F6F1E7;--ink:#1A1A1A;--mute:#7A7F78;--line:#E4E0D6;--field:#FAF8F3}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{overflow-x:hidden}
+body{margin:0;background:var(--c);font-family:Inter,-apple-system,Arial,sans-serif;color:var(--ink);font-size:16px}
+.top{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:var(--c);max-width:520px;margin:0 auto}
+.top img{height:34px}
+.tag{font-size:11px;font-weight:700;letter-spacing:1.6px;color:var(--s);border:1.5px solid var(--s);border-radius:999px;padding:5px 10px}
+.hero{position:relative;margin:0 auto;width:calc(100% - 28px);max-width:492px;border-radius:20px;overflow:hidden;aspect-ratio:16/9;max-height:280px;background:var(--g) center 18%/cover no-repeat}
+.hero:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(31,51,36,.05) 0%,rgba(31,51,36,.88) 100%)}
+.hero .tx{position:absolute;left:18px;right:18px;bottom:16px;color:#fff;z-index:1}
+.hero h1{font-family:Fraunces,serif;font-weight:700;font-size:30px;margin:0;line-height:1.1}
+.hero p{margin:4px 0 0;font-size:14px;opacity:.85}
+main{padding:14px 14px 120px;max-width:520px;margin:0 auto}
+.day{background:#fff;border-radius:20px;padding:18px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(31,51,36,.06)}
+.dh{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.dn{font-size:12px;font-weight:700;letter-spacing:1.4px;color:var(--mute);text-transform:uppercase}
+.dsum{font-size:14px;font-weight:600;color:var(--s)}
+.rm{border:0;background:none;color:var(--mute);font-size:22px;line-height:1;padding:0 0 0 10px}
+.date{position:relative;display:flex;align-items:center;justify-content:space-between;background:var(--field);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.date b{font-family:Fraunces,serif;font-size:21px;font-weight:600}
+.date svg{width:22px;height:22px;stroke:var(--s)}
+.date{cursor:pointer}
+.date input{position:absolute;left:0;bottom:0;width:100%;height:100%;opacity:0;font-size:16px;pointer-events:none}
+.times{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.tc{background:var(--field);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px 12px}
+.tc.bad{border-color:var(--o)}
+.tl{font-size:12px;font-weight:600;color:var(--mute);margin-bottom:4px}
+.tc input{width:100%;border:0;background:transparent;font-family:Fraunces,serif;font-size:30px;font-weight:600;color:var(--ink);padding:0;outline:none}
+.tc input::placeholder{color:#C9C5BB}
+.ap{display:flex;background:#ECE9E1;border-radius:10px;padding:3px;margin-top:8px}
+.ap button{flex:1;border:0;background:transparent;border-radius:8px;padding:7px 0;font-size:13px;font-weight:700;color:#A3A39B;font-family:inherit}
+.ap button.on{background:var(--g);color:#fff;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.opt{display:flex;gap:8px;margin-bottom:12px}
+.opt button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:12px 6px;font-size:14px;font-weight:600;color:#555;font-family:inherit}
+.opt button.on{background:var(--s);border-color:var(--s);color:#fff}
+.opt.bad button{border-color:var(--o)}
+.sw{display:flex;align-items:center;justify-content:space-between;padding:6px 2px;font-weight:600;font-size:15px}
+.sw input{appearance:none;-webkit-appearance:none;width:50px;height:30px;border-radius:999px;background:#DAD6CC;position:relative;transition:.2s;margin:0}
+.sw input:after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:.2s}
+.sw input:checked{background:var(--s)}
+.sw input:checked:after{left:23px}
+.away{display:none;margin-top:10px}
+.add{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:16px;font-size:16px;font-weight:700;border:1.5px dashed #B9B4A6;border-radius:18px;background:transparent;color:var(--g);font-family:inherit;margin-bottom:14px}
+.note{border:0;background:none;color:var(--s);font-weight:600;font-size:15px;padding:4px 2px;font-family:inherit}
+textarea{width:100%;margin-top:8px;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:14px;background:#fff;font-family:inherit;display:none}
+#err{background:#FBEDE6;color:var(--o);border-radius:14px;padding:12px 14px;font-weight:600;font-size:14px;margin-bottom:14px;display:none}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;box-shadow:0 -6px 24px rgba(31,51,36,.1);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:14px;z-index:5}
+.tot{flex:1}
+.tot small{display:block;font-size:12px;color:var(--mute);font-weight:600}
+.tot b{font-family:Fraunces,serif;font-size:24px}
+.go{border:0;border-radius:14px;background:var(--g);color:#fff;font-size:16px;font-weight:700;padding:15px 22px;font-family:inherit}
+.go:disabled{opacity:.5}
+#done{display:none;padding:30px 18px 40px;text-align:center}
+.ck{width:68px;height:68px;border-radius:50%;background:var(--s);margin:0 auto 14px;display:flex;align-items:center;justify-content:center}
+.ck svg{width:34px;height:34px;stroke:#fff}
+#done h2{font-family:Fraunces,serif;font-size:44px;margin:6px 0 2px;color:var(--g)}
+#done .m{color:var(--mute);margin:0}
+.list{background:#fff;border-radius:18px;margin:18px 0;padding:6px 16px;text-align:left}
+.list div{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #F0EDE6;font-size:15px}
+.list div:last-child{border-bottom:0}
+.list b{font-weight:600}
+.msg{font-size:15px;line-height:1.5}
+.cal-bg{position:fixed;inset:0;background:rgba(20,30,22,.45);z-index:20;display:none;align-items:flex-end;justify-content:center}
+.cal-bg.on{display:flex}
+.cal{background:#fff;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:18px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.15)}
+.cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.cal-h b{font-family:Fraunces,serif;font-size:21px}
+.cal-h button{border:0;background:#F1EEE6;width:40px;height:40px;border-radius:50%;font-size:20px;color:var(--g)}
+.cal-w,.cal-g{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+.cal-w span{font-size:12px;font-weight:700;color:var(--mute);padding:6px 0}
+.cal-g button{border:0;background:none;height:44px;margin:2px;border-radius:50%;font-size:16px;font-weight:600;color:var(--ink);font-family:inherit}
+.cal-g button.today{box-shadow:inset 0 0 0 1.5px var(--s)}
+.cal-g button.sel{background:var(--g);color:#fff}
+.cal-g button.out{visibility:hidden}
+.padh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}.padh span{font-size:13px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:1.2px}.padh b{font-family:Fraunces,serif;font-size:40px;min-height:48px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pad button{border:0;background:#F1EEE6;border-radius:14px;height:58px;font-size:24px;font-weight:600;font-family:inherit;color:var(--ink)}.pad button.ok{background:var(--g);color:#fff;font-size:17px}.padhint{font-size:12px;color:var(--mute);text-align:center;margin:10px 0 0}
+.tc{cursor:pointer}.tc input{cursor:pointer}
+
+.jobc{display:none}
+.x{border:0;background:#ECE9E1;color:var(--g);font:700 14px Inter,Arial,sans-serif;border-radius:999px;padding:9px 14px;cursor:pointer}
+</style></head><body>
+<div class="top"><img src="img/logo-kc-junk-haulers-wide.png" alt="KC Junk Haulers"><button class="x" id="close" type="button">Close</button></div>
+<div class="hero" id="hero"><div class="tx"><h1 id="hi"></h1><p id="sub">Log your hours</p></div></div>
+<main>
+<div id="form">
+  <div class="jobc" id="jobc"></div>
+  <div id="days"></div>
+  <button class="add" id="add" type="button"><span style="font-size:20px">+</span> Add another day</button>
+  <button class="note" id="noteBtn" type="button">+ Add a note</button>
+  <textarea id="notes" rows="3" placeholder="Anything we should know?"></textarea>
+  <div style="height:14px"></div>
+  <div id="err"></div>
+</div>
+<div id="done">
+  <div class="ck"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+  <p class="m">Hours submitted</p>
+  <h2 id="dpay"></h2>
+  <p class="m" id="dhrs"></p>
+  <div class="list" id="dlist"></div>
+  <p class="msg">Paid by direct deposit within 3 business days. A copy was emailed to you.</p><button class="go" type="button" id="back" style="margin-top:18px">Back to Crew Page</button>
+</div>
+</main>
+<div class="cal-bg" id="calbg"><div class="cal"><div class="cal-h"><button type="button" id="calprev">&lsaquo;</button><b id="calt"></b><button type="button" id="calnext">&rsaquo;</button></div><div class="cal-w"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div><div class="cal-g" id="calg"></div></div></div>
+<div class="cal-bg" id="padbg"><div class="cal"><div class="padh"><span id="padl"></span><b id="padv"></b></div><div class="pad" id="pad"><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="del">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="ok">Done</button></div><p class="padhint">Type like 930 for 9:30, then pick AM or PM.</p></div></div>
+<div class="bar" id="bar"><div class="tot"><small id="tl">0 hrs</small><b id="tp">$0.00</b></div><button class="go" id="go">Submit</button></div>
+<script src="js/config.js?v=7"></script>
+<script>
+var Q = new URLSearchParams(location.search);
+var SKEY = 'kcjh_crew', SESSION = localStorage.getItem(SKEY) || sessionStorage.getItem(SKEY);
+var CREW = { name: Q.get('name') || 'there', id: Q.get('id') || '' };
+function closeMe(refresh){ if (window.parent !== window) parent.postMessage({ kcjhTimesheetClose: 1, refresh: !!refresh }, location.origin); else location.href = 'crew-portal.html'; }
+if (!SESSION) closeMe(false);
+var TODAY = Q.get('date') || (function(d){ return d.getFullYear() + '-' + ('0' + (d.getMonth()+1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); })(new Date()); var JOB = Q.get('job') || '';
+var HERO = 'img/prices-hero-garage-cleanout-kansas-city-800.jpg';
+var KEYS = ['start','end','left','back'];
+var days = [], seq = 0;
+function el(id){ return document.getElementById(id); }
+if (HERO) el('hero').style.backgroundImage = 'url(' + HERO + ')';
+el('hi').textContent = 'Hi ' + CREW.name.split(' ')[0]; el('sub').textContent = 'Log your hours';
+el('close').onclick = function(){ closeMe(false); }; el('back').onclick = function(){ closeMe(true); };
+var CAL = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+function parseT(raw){
+  var d = String(raw).replace(/\D/g,'');
+  if (!d) return null;
+  var h, m;
+  if (d.length <= 2) { h = +d; m = 0; }
+  else if (d.length === 3) { h = +d.charAt(0); m = +d.slice(1); }
+  else { h = +d.slice(0,2); m = +d.slice(2,4); }
+  if (m > 59 || h > 23) return {bad:true};
+  var auto = null;
+  if (h === 0) { auto = 'AM'; h = 12; } else if (h > 12) { auto = 'PM'; h = h - 12; }
+  return {h:h, m:m, auto:auto};
+}
+function fmtDate(s){ var p = s.split('-'); return new Date(+p[0], +p[1]-1, +p[2]).toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'}); }
+function nextDate(s){ var p = s.split('-'); var d = new Date(+p[0], +p[1]-1, +p[2] + 1); return d.getFullYear() + '-' + ('0' + (d.getMonth()+1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function tcell(id, label, ph){
+  return '<div class="tc" id="' + id + '_c"><div class="tl">' + label + '</div><input id="' + id + '" readonly inputmode="none" maxlength="5" placeholder="' + ph + '" autocomplete="off"><div class="ap" id="' + id + '_ap"><button type="button" data-v="AM">AM</button><button type="button" data-v="PM">PM</button></div></div>';
+}
+function addDay(){
+  var n = ++seq;
+  var dd = {id:n, lunch:false, ap:{}, auto:{}};
+  days.push(dd);
+  var c = document.createElement('div'); c.className = 'day'; c.id = 'day' + n;
+  c.innerHTML = '<div class="dh"><span class="dn">Day ' + days.length + '</span><span><span class="dsum" id="sum' + n + '"></span>' + (days.length > 1 ? '<button class="rm" type="button" aria-label="Remove day">\u00d7</button>' : '') + '</span></div>' +
+    '<label class="date"><b id="dl' + n + '"></b>' + CAL + '<input type="hidden" id="date' + n + '"></label>' +
+    '<div class="times">' + tcell('start' + n, 'Started', '7:00') + tcell('end' + n, 'Finished', '3:30') + '</div>' +
+    '<label class="sw">I took a 30-min lunch (unpaid)<input type="checkbox" id="lunchChk' + n + '"></label>' +
+    '<label class="sw">I left and came back<input type="checkbox" id="awayChk' + n + '"></label>' +
+    '<div class="away" id="away' + n + '"><div class="times">' + tcell('left' + n, 'Left at', '11:00') + tcell('back' + n, 'Back at', '1:00') + '</div></div>';
+  el('days').appendChild(c);
+  var prev = days.length > 1 ? el('date' + days[days.length - 2].id).value : '';
+  var di = el('date' + n);
+  di.value = prev ? nextDate(prev) : TODAY;
+  el('dl' + n).textContent = fmtDate(di.value);
+  di.addEventListener('change', function(){ if (di.value) el('dl' + n).textContent = fmtDate(di.value); });
+  c.querySelector('.date').addEventListener('click', function(e){ e.preventDefault(); openCal(n); });
+  KEYS.forEach(function(k){
+    var inp = el(k + n);
+    inp.addEventListener('input', function(){ autoAp(dd, k); calc(); });
+    el(k + n + '_c').addEventListener('click', function(e){ if (e.target.closest('.ap')) return; openPad(inp, dd, k); });
+    inp.addEventListener('focus', function(){ var p = parseT(inp.value); if (p && !p.bad) inp.value = String(p.h) + (p.m < 10 ? '0' : '') + p.m; });
+    inp.addEventListener('blur', function(){ var p = parseT(inp.value); if (p && !p.bad) { inp.value = p.h + ':' + (p.m < 10 ? '0' : '') + p.m; dd.auto[k] = false; } calc(); });
+    var bs = el(k + n + '_ap').querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) (function(b){ b.addEventListener('click', function(){ setAp(dd, k, b.getAttribute('data-v'), false); calc(); }); })(bs[i]);
+  });
+  el('lunchChk' + n).addEventListener('change', function(){ dd.lunch = this.checked; calc(); });
+  el('awayChk' + n).addEventListener('change', function(){ el('away' + n).style.display = this.checked ? 'block' : 'none'; calc(); });
+  var rm = c.querySelector('.rm');
+  if (rm) rm.addEventListener('click', function(){ days = days.filter(function(x){ return x !== dd; }); c.parentNode.removeChild(c); renumber(); calc(); });
+  if (days.length > 1) c.scrollIntoView({behavior:'smooth', block:'start'});
+}
+function renumber(){ days.forEach(function(d, i){ el('day' + d.id).querySelector('.dn').textContent = 'Day ' + (i + 1); }); }
+function setAp(dd, k, v, auto){
+  dd.ap[k] = v; dd.auto[k] = !!auto;
+  var bs = el(k + dd.id + '_ap').querySelectorAll('button');
+  for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-v') === v);
+  if (v) el(k + dd.id + '_c').classList.remove('bad');
+}
+function autoAp(dd, k){
+  var p = parseT(el(k + dd.id).value);
+  if (p && !p.bad && p.auto) setAp(dd, k, p.auto, true);
+  else if (dd.auto[k]) setAp(dd, k, null);
+}
+function to24(dd, k){
+  var p = parseT(el(k + dd.id).value);
+  if (!p || p.bad || !dd.ap[k]) return null;
+  var h = (p.h % 12) + (dd.ap[k] === 'PM' ? 12 : 0);
+  return (h < 10 ? '0' : '') + h + ':' + (p.m < 10 ? '0' : '') + p.m;
+}
+function mins(s){ var q = s.split(':'); return (+q[0]) * 60 + (+q[1]); }
+function span(a, b){ var d = mins(b) - mins(a); return d < 0 ? d + 1440 : d; }
+function dayHrs(dd){
+  var s = to24(dd, 'start'), e = to24(dd, 'end');
+  if (!s || !e || dd.lunch === null) return null;
+  var away = 0;
+  if (el('awayChk' + dd.id).checked) { var l = to24(dd, 'left'), b = to24(dd, 'back'); if (!l || !b) return null; away = span(l, b); }
+  return Math.round((span(s, e) - (dd.lunch ? 30 : 0) - away) / 60 * 100) / 100;
+}
+function calc(){
+  var t = 0;
+  days.forEach(function(dd){ var h = dayHrs(dd); el('sum' + dd.id).textContent = (h !== null && h > 0) ? h + ' hrs \u00b7 $' + (h * 20).toFixed(2) : ''; if (h > 0) t += h; });
+  t = Math.round(t * 100) / 100;
+  el('tl').textContent = t + ' hrs';
+  el('tp').textContent = '$' + (t * 20).toFixed(2);
+}
+
+var calFor = null, calY = 0, calM = 0;
+function ymd(d){ return d.getFullYear() + '-' + ('0' + (d.getMonth()+1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function openCal(n){
+  calFor = n; var v = el('date' + n).value.split('-'); calY = +v[0]; calM = +v[1] - 1; drawCal(); el('calbg').classList.add('on');
+}
+function drawCal(){
+  var first = new Date(calY, calM, 1), days = new Date(calY, calM + 1, 0).getDate(), sel = el('date' + calFor).value, today = ymd(new Date());
+  el('calt').textContent = first.toLocaleDateString('en-US', {month:'long', year:'numeric'});
+  var html = '';
+  for (var i = 0; i < first.getDay(); i++) html += '<button type="button" class="out"></button>';
+  for (var d = 1; d <= days; d++) { var s = ymd(new Date(calY, calM, d)); html += '<button type="button" data-d="' + s + '" class="' + (s === sel ? 'sel ' : '') + (s === today ? 'today' : '') + '">' + d + '</button>'; }
+  el('calg').innerHTML = html;
+}
+el('calprev').onclick = function(e){ e.stopPropagation(); calM--; if (calM < 0) { calM = 11; calY--; } drawCal(); };
+el('calnext').onclick = function(e){ e.stopPropagation(); calM++; if (calM > 11) { calM = 0; calY++; } drawCal(); };
+el('calg').onclick = function(e){ var d = e.target.getAttribute && e.target.getAttribute('data-d'); if (!d) return; el('date' + calFor).value = d; el('dl' + calFor).textContent = fmtDate(d); el('calbg').classList.remove('on'); };
+el('calbg').onclick = function(e){ if (e.target === el('calbg')) el('calbg').classList.remove('on'); };
+var padFor = null;
+function openPad(inp, dd, k){ padFor = {inp:inp, dd:dd, k:k}; var p = parseT(inp.value); el('padv').textContent = (p && !p.bad) ? inp.value : ''; el('padl').textContent = inp.parentNode.querySelector('.tl').textContent; el('padbg').classList.add('on'); }
+function padShow(){ var d = el('padv').textContent.replace(/\D/g, ''); var p = parseT(d); padFor.inp.value = d ? ((p && !p.bad) ? p.h + ':' + (p.m < 10 ? '0' : '') + p.m : d) : ''; padFor.inp.dispatchEvent(new Event('input')); }
+el('pad').onclick = function(e){ var b = e.target.closest('button'); if (!b || !padFor) return; var v = b.getAttribute('data-k'), cur = el('padv').textContent.replace(/\D/g, '');
+  if (v === 'del') cur = cur.slice(0, -1); else if (v === 'ok') { el('padbg').classList.remove('on'); padFor.inp.dispatchEvent(new Event('blur')); return; } else if (cur.length < 4) cur += v;
+  var p = parseT(cur); el('padv').textContent = cur ? ((p && !p.bad && cur.length >= 3) ? p.h + ':' + (p.m < 10 ? '0' : '') + p.m : cur) : ''; padShow(); };
+el('padbg').onclick = function(e){ if (e.target === el('padbg')) { el('padbg').classList.remove('on'); padFor.inp.dispatchEvent(new Event('blur')); } };
+el('add').onclick = addDay;
+el('noteBtn').onclick = function(){ el('notes').style.display = 'block'; this.style.display = 'none'; el('notes').focus(); };
+if (Q.get('area')) {
+  var st0 = Q.get('start') || '', hh = +st0.slice(0, 2), t12 = st0 ? (hh % 12 || 12) + ':' + st0.slice(2) + (hh >= 12 ? ' PM' : ' AM') : '';
+  var row = function (k, v) { return v ? '<div><span>' + k + '</span><b>' + v.replace(/</g, '&lt;') + '</b></div>' : ''; };
+  el('jobc').innerHTML = '<span class="jk">Job</span> <b>' + Q.get('area').replace(/</g, '&lt;') + '</b> \u00b7 ' + fmtDate(TODAY) + (t12 ? ' \u00b7 ' + t12 : '');
+  el('jobc').style.display = 'block';
+}
+addDay();
+if (Q.get('start')) { var st = Q.get('start'); el('start1').value = String(+st.slice(0, 2) % 12 || 12) + ':' + st.slice(2); setAp(days[0], 'start', +st.slice(0, 2) >= 12 ? 'PM' : 'AM', false); }
+calc();
+el('go').onclick = function(){
+  var bad = 0, out = [];
+  days.forEach(function(dd){
+    var x = {date: el('date' + dd.id).value, start: to24(dd, 'start'), end: to24(dd, 'end'), lunch: dd.lunch, away: el('awayChk' + dd.id).checked, left: null, back: null};
+    if (!x.start) { el('start' + dd.id + '_c').classList.add('bad'); bad++; }
+    if (!x.end) { el('end' + dd.id + '_c').classList.add('bad'); bad++; }
+    if (x.away) { x.left = to24(dd, 'left'); x.back = to24(dd, 'back'); if (!x.left) { el('left' + dd.id + '_c').classList.add('bad'); bad++; } if (!x.back) { el('back' + dd.id + '_c').classList.add('bad'); bad++; } }
+    out.push(x);
+  });
+  if (bad) { el('err').style.display = 'block'; el('err').textContent = 'A few things need a tap \u2014 check the highlighted boxes.'; var f = document.querySelector('.bad'); if (f) f.scrollIntoView({behavior:'smooth', block:'center'}); return; }
+  el('err').style.display = 'none';
+  var btn = el('go'); btn.disabled = true; btn.textContent = 'Sending\u2026';
+  var fail = function(m){ btn.disabled = false; btn.textContent = 'Submit'; el('err').style.display = 'block'; el('err').textContent = m; };
+  fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'crew_hours', s: SESSION, days: out, notes: el('notes').value }) })
+    .then(function (x) { return x.json(); }).then(function (r) {
+      if (!r || !r.ok) return fail(r && r.auth === false ? 'You were signed out. Close this, sign in again, and resend.' : r && r.error === 'date' ? 'One of the dates is too far back or ahead. Check the dates.' : r && r.error === 'hours' ? 'One day has 0 or more than 16 hours. Check the times.' : 'That didn\'t go through. Try again in a minute.');
+      done(r);
+    }, function () { fail('No signal? Your times are still here. Try again in a minute.'); });
+};
+function done(r){
+    el('form').style.display = 'none'; el('bar').style.display = 'none'; el('done').style.display = 'block';
+    el('dpay').textContent = '$' + r.pay;
+    el('dhrs').textContent = r.hrs + ' paid hours at $20/hr';
+    el('dlist').innerHTML = r.days.map(function(d){ return '<div><span>' + d.label + '</span><b>' + d.hrs + ' hrs \u00b7 $' + d.pay + '</b></div>'; }).join('');
+    window.scrollTo(0, 0);
+}
+</script>
+</body></html>
