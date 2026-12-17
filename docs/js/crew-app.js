@@ -49,7 +49,7 @@
   function items() {
     if (!T) return [];
     var a = (T.jobs || []).map(function (j) { return { id: 'j:' + j.num, kind: 'job', num: j.num, first: j.first, city: j.city, addr: j.addr || '', time: j.time, quote: j.quote != null ? j.quote : j.total, qlines: j.qlines || [], qid: j.qid || '', inv: j.inv || null }; });
-    var b = (T.reqs || []).map(function (r) { return { id: 'r:' + r.rid, kind: 'req', rid: r.rid, first: r.first, city: r.city, addr: r.addr || '', src: r.src, date: r.date, quote: r.quote, qlines: r.qlines || [], qid: r.qid || '', inv: r.inv || null }; });
+    var b = (T.reqs || []).map(function (r) { return { id: 'r:' + r.rid, kind: 'req', rid: r.rid, first: r.first, city: r.city, addr: r.addr || '', src: r.src, date: r.date, quote: r.quote, qlines: r.qlines || [], qid: r.qid || '', jnum: r.jnum || '', inv: r.inv || null }; });
     return a.concat(b);
   }
   var byId = function (id) { return items().filter(function (x) { return x.id === id; })[0] || null; };
@@ -96,6 +96,27 @@
   }
   var total = function (ls) { return Math.round((ls || lines()).reduce(function (t, l) { return t + l[1] * l[2]; }, 0) * 100) / 100; };
   function hasEst(x) { return !!(x && x.quote > 0 && x.qlines && x.qlines.length); }
+  // Job clock: one key per job, so a request and the job it became share one log (12/17).
+  function ckey(x) { return !x ? '' : x.kind === 'job' ? 'J' + x.num : x.jnum ? 'J' + x.jnum : 'R' + x.rid; }
+  function clog(k) { return (T && T.clock && T.clock[k]) || []; }
+  function mine(k) { return clog(k).filter(function (e) { return e.me && e.open; })[0]; }
+  function hhmm(s) { return s ? s.slice(0, 2) + ':' + s.slice(2) : ''; }
+  function clockCard(k, where) {
+    var m = mine(k), all = clog(k);
+    var list = all.length ? '<ul class="lines" style="margin-top:10px">' + all.map(function (e) { return '<li><span>' + esc(e.who) + '</span><b>' + esc(hhmm(e.start)) + ' – ' + (e.open ? 'now' : esc(hhmm(e.end)) + ' · ' + esc(e.hrs) + ' h') + '</b></li>'; }).join('') + '</ul>' : '';
+    var btn = where === 'top' ? (m ? '<p class="sub" style="margin:0"><b>Job started ' + esc(hhmm(m.start)) + '.</b> Tap End Job after payment.</p>' : '<button type="button" class="cta wide" data-clock="start">Start Job</button>')
+      : (m ? '<button type="button" class="cta wide" data-clock="end">End Job</button>' : all.some(function (e) { return e.me; }) ? '<p class="sub" style="margin:0"><b>Job ended.</b> Your hours are logged.</p>' : '');
+    return btn || list ? '<div class="card">' + btn + list + '<p class="err" id="cerr" role="alert"></p></div>' : '';
+  }
+  function clock(b, act, k, label) {
+    b.disabled = true;
+    api({ type: 'crew_clock', act: act, key: k, label: label }).then(function (r) {
+      if (r && r.auth === false) return signedOut();
+      if (r && r.clock && T) T.clock = r.clock;
+      keep();
+      if (!(r && r.ok)) { var e = $('cerr'); if (e) e.textContent = r && r.net ? 'No signal. Try again in a minute.' : r && r.error === 'notstarted' ? 'You never tapped Start Job. Use Log My Hours.' : 'That didn\'t go through. Try again.'; }
+    });
+  }
   function cur() { return c.key && c.key !== 'other' ? byId(c.key) : null; }
 
   /* ---------- views ---------- */
@@ -196,6 +217,7 @@
       if (!lines().length) seed(x);
       var ls = lines(), t = total(ls), ok = t > 0 && !(+c.disc > 0 && !String(c.dnote).trim()), changed = Math.abs(t - x.quote) > 0.005;
       var h = '<button type="button" class="back" data-go="' + (x.kind === 'job' ? 'today' : 'jobs') + '">‹ Back</button><h1>' + esc(x.first) + '\'s estimate</h1>' +
+        clockCard(ckey(x), 'top') +
         (x.addr ? '<p class="sub"><a href="' + esc(mapUrl(x.addr + (x.city ? ', ' + x.city : ''))) + '" target="_blank" rel="noopener">' + esc(x.addr + (x.city ? ', ' + x.city : '')) + '</a></p>' : '') +
         '<div class="card"><ul class="lines">' + ls.map(function (l) { return '<li><span>' + esc(l[0]) + (l[1] > 1 ? ' × ' + l[1] : '') + '</span><b>' + money(l[1] * l[2]) + '</b></li>'; }).join('') + '<li><b>Total</b><b>' + money(t) + '</b></li></ul>' +
         (changed ? '<p class="sub" style="margin:10px 0 0">You changed this. Their quote was ' + money(x.quote) + '. <button type="button" class="lnk" data-requote="1">Go back to their quote</button></p>' : '') +
@@ -252,8 +274,9 @@
         (d.method === 'card' ? (d.pay ? '<p><a class="cta wide" style="display:block" target="_blank" rel="noopener" href="' + esc(d.pay) + '">Pay ' + money(d.total) + ' Now</a></p><p class="sub">Tap it and hand them your phone to enter their card.</p>' : '') + (d.emailed ? '<p>Pay link emailed to ' + esc(d.to || d.who) + '.</p>' : d.invoice ? '<p>The pay link email didn\'t go out, so take the card now.</p>' : '<p><b>Don\'t take the card yet.</b> Matthew will send them a pay link today.</p>') +
           (d.invoice ? '<p><b>Or tap their card:</b></p><ol class="tap"><li>Open the Jobber app</li><li>Invoices › #' + esc(d.invoice) + '</li><li>Collect payment › Tap to Pay</li></ol>' : '')
           : d.method === 'check' ? '<p>Check #' + esc(d.chk) + ' recorded. Hand it to Matthew for the bank.</p>' : '<p>Cash recorded. Hand it to Matthew for the bank.</p>') +
-        (d.invoice ? '' : '<p class="sub">Matthew will finish the invoice.</p>') + '<p class="sub" style="margin-top:14px">Your hours next. About 20 seconds.</p></div>';
-      return [h, '<button type="button" class="cta2" data-go="today">Today</button><button type="button" class="cta" data-hours="1">Log My Hours</button>'];
+        (d.invoice ? '' : '<p class="sub">Matthew will finish the invoice.</p>') + (d.ck && clog(d.ck).length ? '' : '<p class="sub" style="margin-top:14px">Your hours next. About 20 seconds.</p>') + '</div>' + (d.ck ? clockCard(d.ck, 'bottom') : '');
+      var run = d.ck && mine(d.ck), did = d.ck && clog(d.ck).some(function (e) { return e.me; });
+      return [h, '<button type="button" class="cta2" data-go="today">Today</button>' + (run || did ? '' : '<button type="button" class="cta" data-hours="1">Log My Hours</button>')];
     },
     hours: function () {
       var w = HOURS && HOURS[0];
@@ -337,7 +360,7 @@
       api({ type: 'crew_finish', job: x && x.kind === 'job' ? x.num : '', req: x && x.kind === 'req' ? x.rid : '', customer: who, lines: ls, method: c.pay, check: c.chk, email: c.pay === 'card' ? String(c.email || '').trim() : '' }).then(function (r) {
         busy = false;
         if (r && r.ok) {
-          DONE = { who: who, total: r.total, method: r.method, invoice: r.invoice || '', emailed: !!r.emailed, rebuilt: !!r.rebuilt, chk: c.chk, pay: /^https:/.test(r.pay || '') ? r.pay : '', to: r.to || '' };
+          DONE = { ck: ckey(x), label: x ? (x.kind === 'job' || x.jnum ? 'Job #' + (x.num || x.jnum) + ' ' : '') + who : who, who: who, total: r.total, method: r.method, invoice: r.invoice || '', emailed: !!r.emailed, rebuilt: !!r.rebuilt, chk: c.chk, pay: /^https:/.test(r.pay || '') ? r.pay : '', to: r.to || '' };
           if (x) markFinished(x.id); c = freshCalc(); saveCalc(); go('done'); refreshToday(); return;
         }
         if (r && r.auth === false) return signedOut();
@@ -351,6 +374,7 @@
     if (g('data-tab')) { go(g('data-tab')); if (g('data-tab') === 'hours') loadHours(); if (g('data-tab') !== 'hours' && LEAD && g('data-tab') !== 'rules') refreshToday(); return; }
     if (g('data-go')) { if (g('data-go') === 'pay' && b.disabled) return; return go(g('data-go')); }
     if (g('data-item')) return openItem(g('data-item'));
+    if (g('data-clock')) { var cx = V === 'done' ? null : cur(); return clock(b, g('data-clock'), cx ? ckey(cx) : DONE && DONE.ck, cx ? (cx.kind === 'job' || cx.jnum ? 'Job #' + (cx.num || cx.jnum) + ' ' : '') + cx.first : DONE && DONE.label); }
     if (g('data-hours')) return openHours();
     if (g('data-meet') != null) { MEDIT = g('data-meet') || null; MHOME = !!(T && T.home); return keep(); }
     if (g('data-meethome') != null) { MHOME = g('data-meethome') === '1'; return keep(); }
@@ -445,7 +469,7 @@
     if (!LEAD) return;
     api({ type: 'crew_today' }).then(function (r) {
       if (r && r.auth === false) return signedOut();
-      T = r && r.ok ? { jobs: r.jobs || [], reqs: r.reqs || [], arch: r.arch || [], shifts: r.shifts || [], home: r.home || '', err: r.err } : { jobs: [], reqs: [], shifts: [], home: '', err: 1 };
+      T = r && r.ok ? { jobs: r.jobs || [], reqs: r.reqs || [], arch: r.arch || [], shifts: r.shifts || [], home: r.home || '', clock: r.clock || {}, err: r.err } : { jobs: [], reqs: [], shifts: [], home: '', err: 1 };
       if (/today|jobs/.test(V)) keep();
     });
   }
