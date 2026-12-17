@@ -521,13 +521,13 @@
       }
       state.sent = true;
       var first = ident ? ident.first : K.firstName(name);
-      location.href = 'thanks.html?t=' + (onsite ? 'onsite' : 'quote') + '&n=' + encodeURIComponent(first || '') + (onsite ? '' : '&total=' + encodeURIComponent(c.totalText || ''));
+      location.href = 'thanks.html?t=' + (onsite ? 'onsite' : 'quote') + '&n=' + encodeURIComponent(first || '') + (onsite ? '' : '&total=' + encodeURIComponent(c.totalText || '') + '&r=' + reach);
       return;
       var hi = first ? ', ' + first : '';
       var msg = $('sent-msg');
       msg.textContent = onsite
         ? "You're on the list" + hi + "! We'll call or text to set a time for your free estimate."
-        : 'Thanks' + hi + "! Your quote is on its way to your inbox. Open it to request your pickup, and we'll call to schedule.";
+        : 'Thanks' + hi + "! Your estimate is in. We'll contact you to set a pickup time.";
       msg.hidden = false;
       submit.textContent = 'Sent';
       $('to-quote').hidden = true;
