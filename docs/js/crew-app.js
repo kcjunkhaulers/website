@@ -38,7 +38,7 @@
   var DONE = null;         // last finish result
   var busy = false;
   var c = null;            // calculator state (saved on this phone)
-  function freshCalc(key) { return { key: key || '', loads: [], extra: [], adds: {}, trip: 0, haz: false, haznote: '', demo: 0, demonote: '', disc: 0, dnote: '', pay: '', chk: '', cust: '' }; }
+  function freshCalc(key) { return { key: key || '', loads: [], extra: [], adds: {}, trip: 0, haz: false, haznote: '', demo: 0, demonote: '', disc: 0, dnote: '', pay: '', chk: '', cust: '', email: '' }; }
   function loadCalc() { try { c = JSON.parse(localStorage.getItem(CKEY) || 'null'); } catch (e) { c = null; } if (!c || !Array.isArray(c.loads)) c = freshCalc(); }
   function saveCalc() { try { localStorage.setItem(CKEY, JSON.stringify(c)); } catch (e) {} }
   function finishedToday() { try { var f = JSON.parse(localStorage.getItem(FKEY) || '{}'); return f.day === dayKey() ? f.ids || [] : []; } catch (e) { return []; } }
@@ -95,12 +95,21 @@
     return out;
   }
   var total = function (ls) { return Math.round((ls || lines()).reduce(function (t, l) { return t + l[1] * l[2]; }, 0) * 100) / 100; };
+  function hasEst(x) { return !!(x && x.quote > 0 && x.qlines && x.qlines.length); }
   function cur() { return c.key && c.key !== 'other' ? byId(c.key) : null; }
 
   /* ---------- views ---------- */
   function show(id) { ['out', 'in', 'loading', 'setpw', 'prof'].forEach(function (x) { $(x).hidden = x !== id; }); $('dock').hidden = id !== 'in'; $('me').hidden = !(id === 'in' || id === 'prof'); }
-  function tabOf(v) { return { price: 'today', pay: 'today', done: 'today' }[v] || v; }
-  function go(v) { V = v; draw(); window.scrollTo(0, 0); }
+  function tabOf(v) { return { est: 'today', price: 'today', pay: 'today', done: 'today' }[v] || v; }
+  // Each screen is a step the browser's own back arrow can return to (12/17).
+  function go(v) { var st = history.state || {}; if (st.v !== v || st.k !== c.key) history.pushState({ v: v, k: c.key }, ''); V = v; draw(); window.scrollTo(0, 0); }
+  window.addEventListener('popstate', function (e) {
+    if (!D || !getS() || busy) return;
+    var st = e.state || {}, v = VIEWS[st.v] ? st.v : 'today';
+    if (/^(est|price|pay)$/.test(v) && (!c.key || st.k !== c.key)) v = 'jobs'; // that job was finished, archived or swapped
+    if (v === 'done') v = 'today';
+    $('sheet').hidden = true; V = v; show('in'); draw(); window.scrollTo(0, 0);
+  });
   function keep() { var y = window.scrollY, f = document.activeElement && document.activeElement.id, op = document.querySelector('details.more[open]'); draw(); window.scrollTo(0, y); if (op && document.querySelector('details.more')) document.querySelector('details.more').open = true; if (f && $(f) && /INPUT|SELECT/.test($(f).tagName)) $(f).focus(); }
 
   /* customer photos from the Jobber quote: fetched once per job per visit */
@@ -113,7 +122,7 @@
       api({ type: 'crew_photos', qid: x.qid }).then(function (r) {
         if (r && r.auth === false) return signedOut();
         PH[x.qid] = r && r.ok ? { list: r.photos || [] } : { bad: true };
-        if (V === 'price' || V === 'pay') keep();
+        if (V === 'est' || V === 'price') keep();
       });
     }
     if (p.wait) return '<p class="sub">Loading photos…</p>';
@@ -146,7 +155,7 @@
             (later.length ? '<p class="sub" style="margin:6px 0 0">Doing one of these? Tap it below.</p>' : '') + '</div>';
         }
         if (later.length) h += '<div class="card"><div class="lbl">Also open</div>' + later.map(function (x) { return '<button type="button" class="later" data-item="' + esc(x.id) + '"><span><b>' + esc(x.first + (x.city ? ' · ' + x.city : '')) + '</b><small>' + esc(x.kind === 'job' ? hhmm(x.time).t + ' ' + hhmm(x.time).ap + ' today' : x.src + ' · ' + x.date) + '</small></span>' + stat(x) + '</button>'; }).join('') + '</div>';
-        if (j) return [h, '<button type="button" class="cta" data-item="' + esc(j.id) + '">Price This Job</button>'];
+        if (j) return [h, '<button type="button" class="cta" data-item="' + esc(j.id) + '">Open Estimate</button>'];
         return [h, '<button type="button" class="cta2" data-go="jobs">All Jobs</button><button type="button" class="cta" data-item="other">Price a Job</button>'];
       }
       var m = (D.mine || [])[0], h2 = '<h1>Hi ' + esc(first()) + '</h1>';
@@ -181,11 +190,24 @@
       h += '<div class="sec">Open shifts: first tap gets it</div>' + (open.length ? open.map(function (j) { return shift(j, false); }).join('') : '<div class="empty">None right now. We email the crew the moment one opens.</div>');
       return [h];
     },
+    // What the customer was quoted, first. The calculator only opens from "Change Price" (his call 12/17).
+    est: function () {
+      var x = cur(); if (!hasEst(x)) return VIEWS.price();
+      if (!lines().length) seed(x);
+      var ls = lines(), t = total(ls), ok = t > 0 && !(+c.disc > 0 && !String(c.dnote).trim()), changed = Math.abs(t - x.quote) > 0.005;
+      var h = '<button type="button" class="back" data-go="' + (x.kind === 'job' ? 'today' : 'jobs') + '">‹ Back</button><h1>' + esc(x.first) + '\'s estimate</h1>' +
+        (x.addr ? '<p class="sub"><a href="' + esc(mapUrl(x.addr + (x.city ? ', ' + x.city : ''))) + '" target="_blank" rel="noopener">' + esc(x.addr + (x.city ? ', ' + x.city : '')) + '</a></p>' : '') +
+        '<div class="card"><ul class="lines">' + ls.map(function (l) { return '<li><span>' + esc(l[0]) + (l[1] > 1 ? ' × ' + l[1] : '') + '</span><b>' + money(l[1] * l[2]) + '</b></li>'; }).join('') + '<li><b>Total</b><b>' + money(t) + '</b></li></ul>' +
+        (changed ? '<p class="sub" style="margin:10px 0 0">You changed this. Their quote was ' + money(x.quote) + '. <button type="button" class="lnk" data-requote="1">Go back to their quote</button></p>' : '') +
+        '<button type="button" class="cta2 wide" style="margin-top:12px" data-go="price">Change Price</button></div>' + photos(x) +
+        (x.kind === 'req' ? '<button type="button" class="cta2 wide" style="margin-top:14px" data-arch="' + esc(x.rid) + '">Archive This Request</button><p class="err" id="aerr" role="alert"></p>' : '');
+      return [h, '<div class="tot"><small>Tell them before you load</small><b>' + money(t) + '</b></div><button type="button" class="cta" data-go="pay"' + (ok ? '' : ' disabled') + '>Next: Payment</button>'];
+    },
     price: function () {
       var x = cur(), ls = lines(), warn = +c.disc > 0 && !String(c.dnote).trim();
-      var h = '<button type="button" class="back" data-go="' + (x && x.kind === 'job' ? 'today' : 'jobs') + '">‹ Back</button><h1>Price it' + (x ? ': ' + esc(x.first) : '') + '</h1>' +
+      var h = '<button type="button" class="back" data-go="' + (hasEst(x) ? 'est' : x && x.kind === 'job' ? 'today' : 'jobs') + '">‹ Back</button><h1>Price it' + (x ? ': ' + esc(x.first) : '') + '</h1>' +
         (x && x.quote != null ? '<p class="from">Started from their quote (' + money(x.quote) + '). Change what you see on site.</p>' : '<p class="from">Tap what you\'re hauling.</p>');
-      h += photos(x);
+      if (!hasEst(x)) h += photos(x);
       if (!x) h += '<div class="card"><label class="fld">Customer first name<input id="ccust" type="text" maxlength="40" autocomplete="off" value="' + esc(c.cust) + '"></label></div>';
       h += '<div class="card"><div class="lbl">Loads</div><div class="grid">' + LOADS.map(function (l) { return '<button type="button" class="big' + (l[0] === 'f' ? ' full' : '') + '" data-load="' + l[0] + '">' + esc(l[1]) + (l[3] ? '<small>' + l[3] + '</small>' : '') + '<b>' + money(l[2]) + '</b></button>'; }).join('') + '</div>' +
         c.extra.map(function (e, i) { return '<div class="ld"><span>' + esc(e[0]) + (e[1] > 1 ? ' × ' + e[1] : '') + ' ' + money(e[1] * e[2]) + '</span><span class="bt"><button type="button" class="sm" data-xrm="' + i + '" aria-label="Remove ' + esc(e[0]) + '">✕</button></span></div>'; }).join('') +
@@ -201,13 +223,13 @@
         '<div class="pair"><label class="fld">Demolition $<input id="cdemo" type="number" inputmode="numeric" min="0" value="' + (+c.demo || '') + '"></label><label class="fld">What<input id="cdemonote" type="text" maxlength="60" value="' + esc(c.demonote) + '"></label></div>' +
         '<p class="sub" style="margin:10px 0 0">Needles, bodily fluids or a crime scene: stop. We refer those out.</p></details>' +
         (ls.length ? '<button type="button" class="lnk" data-reset="1">Start over</button>' : '') +
-        (x && x.kind === 'req' ? '<button type="button" class="cta2 wide" style="margin-top:14px" data-arch="' + esc(x.rid) + '">Archive This Request</button><p class="err" id="aerr" role="alert"></p>' : '');
+        (x && x.kind === 'req' && !hasEst(x) ? '<button type="button" class="cta2 wide" style="margin-top:14px" data-arch="' + esc(x.rid) + '">Archive This Request</button><p class="err" id="aerr" role="alert"></p>' : '');
       var ok = ls.length && total(ls) > 0 && !warn && (x || c.cust);
       return [h, '<div class="tot"><small>Tell them before you load</small><b>' + money(total(ls)) + '</b></div><button type="button" class="cta" data-go="pay"' + (ok ? '' : ' disabled') + '>Next: Payment</button>'];
     },
     pay: function () {
       var x = cur(), ls = lines(), paid = isPaid(x), who = x ? x.first : c.cust;
-      var h = '<button type="button" class="back" data-go="price">‹ Price</button><h1>Get paid</h1>' +
+      var h = '<button type="button" class="back" data-go="' + (hasEst(x) ? 'est' : 'price') + '">‹ Back</button><h1>Get paid</h1>' +
         '<div class="card"><div class="lbl">' + esc(who) + (x && x.city ? ' · ' + esc(x.city) : '') + '</div><ul class="lines">' +
         ls.map(function (l) { return '<li><span>' + esc(l[0]) + (l[1] > 1 ? ' × ' + l[1] : '') + '</span><b>' + money(l[1] * l[2]) + '</b></li>'; }).join('') + '<li><b>Total</b><b>' + money(total(ls)) + '</b></li></ul>' +
         (x && x.inv ? (paid ? '<div class="note pd">Invoice #' + esc(x.inv.num) + ' is <b>PAID</b>. Nothing to collect, and we leave it alone.</div>'
@@ -218,7 +240,7 @@
       h += '<div class="card"><div class="lbl">How are they paying?</div><p class="sub" style="margin:4px 0 10px">Ask for cash or check first.</p><div class="pay3">' +
         pb('cash', 'Cash', 'no fee') + pb('check', 'Check', 'to KC Junk Haulers LLC') + pb('card', 'Card', 'only if they ask') + '</div>' +
         (c.pay === 'check' ? '<label class="fld" style="margin-top:10px">Check number<input id="cchk" type="text" inputmode="numeric" maxlength="20" autocomplete="off" value="' + esc(c.chk) + '"></label>' : '') +
-        (c.pay === 'card' ? '<div class="note">They get a pay link by email. No card fee for them, ever.</div>' : '') +
+        (c.pay === 'card' ? '<div class="note">They pay ' + money(total(ls)) + ' on a secure Jobber page: on your phone (next screen) or from the link we email. No card fee for them, ever.</div><label class="fld" style="margin-top:10px">Email the pay link to<input id="cemail" type="email" inputmode="email" autocapitalize="off" maxlength="120" autocomplete="off" placeholder="Blank = email on file" value="' + esc(c.email || '') + '"></label>' : '') +
         '<p class="sub" style="margin:10px 0 0">No Zelle, Venmo or Cash App.</p></div><p class="err" id="ferr" role="alert"></p>';
       var ok = c.pay && (c.pay !== 'check' || c.chk) && !busy;
       return [h, '<button type="button" class="cta o" id="fin"' + (ok ? '' : ' disabled') + '>' + (busy ? 'Sending…' : 'Finish Job · ' + money(total(ls))) + '</button>'];
@@ -227,8 +249,8 @@
       var d = DONE || {};
       var h = '<div class="card done"><div class="ck"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' +
         '<p>' + esc(d.who || '') + (d.invoice ? ' · invoice #' + esc(d.invoice) + (d.rebuilt ? ' updated' : ' sent') : ' · recorded') + '</p><h2>' + money(d.total) + '</h2>' +
-        (d.method === 'card' ? (d.emailed ? '<p>Pay link emailed to ' + esc(d.who) + '.</p>' : d.invoice ? '<p>The pay link didn\'t go out, so take the card now.</p>' : '<p><b>Don\'t take the card yet.</b> Matthew will send them a pay link today.</p>') +
-          (d.invoice ? '<p><b>Taking the card now?</b></p><ol class="tap"><li>Open the Jobber app</li><li>Invoices › #' + esc(d.invoice) + '</li><li>Collect payment › Tap to Pay</li></ol>' : '')
+        (d.method === 'card' ? (d.pay ? '<p><a class="cta wide" style="display:block" target="_blank" rel="noopener" href="' + esc(d.pay) + '">Pay ' + money(d.total) + ' Now</a></p><p class="sub">Tap it and hand them your phone to enter their card.</p>' : '') + (d.emailed ? '<p>Pay link emailed to ' + esc(d.to || d.who) + '.</p>' : d.invoice ? '<p>The pay link email didn\'t go out, so take the card now.</p>' : '<p><b>Don\'t take the card yet.</b> Matthew will send them a pay link today.</p>') +
+          (d.invoice ? '<p><b>Or tap their card:</b></p><ol class="tap"><li>Open the Jobber app</li><li>Invoices › #' + esc(d.invoice) + '</li><li>Collect payment › Tap to Pay</li></ol>' : '')
           : d.method === 'check' ? '<p>Check #' + esc(d.chk) + ' recorded. Hand it to Matthew for the bank.</p>' : '<p>Cash recorded. Hand it to Matthew for the bank.</p>') +
         (d.invoice ? '' : '<p class="sub">Matthew will finish the invoice.</p>') + '<p class="sub" style="margin-top:14px">Your hours next. About 20 seconds.</p></div>';
       return [h, '<button type="button" class="cta2" data-go="today">Today</button><button type="button" class="cta" data-hours="1">Log My Hours</button>'];
@@ -306,16 +328,16 @@
     var x = byId(id); if (!x) return;
     if (c.key !== x.id) seed(x);
     if (PH[x.qid] && PH[x.qid].bad) delete PH[x.qid];
-    go(isPaid(x) ? 'pay' : 'price');
+    go(isPaid(x) ? 'pay' : hasEst(x) ? 'est' : 'price');
   }
   function finish() {
     var x = cur(), ls = lines(), tot = total(ls), who = x ? x.first : c.cust;
     ask('Finish ' + (who || 'this job') + ' for ' + money(tot) + '?', (c.pay === 'card' ? 'Card. We email them the invoice with a pay link.' : c.pay === 'check' ? 'Check #' + c.chk + '.' : 'Cash.') + (x && x.inv ? ' Invoice #' + x.inv.num + ' gets these lines.' : ''), 'Yes, Finish', function () {
       busy = true; keep();
-      api({ type: 'crew_finish', job: x && x.kind === 'job' ? x.num : '', req: x && x.kind === 'req' ? x.rid : '', customer: who, lines: ls, method: c.pay, check: c.chk }).then(function (r) {
+      api({ type: 'crew_finish', job: x && x.kind === 'job' ? x.num : '', req: x && x.kind === 'req' ? x.rid : '', customer: who, lines: ls, method: c.pay, check: c.chk, email: c.pay === 'card' ? String(c.email || '').trim() : '' }).then(function (r) {
         busy = false;
         if (r && r.ok) {
-          DONE = { who: who, total: r.total, method: r.method, invoice: r.invoice || '', emailed: !!r.emailed, rebuilt: !!r.rebuilt, chk: c.chk };
+          DONE = { who: who, total: r.total, method: r.method, invoice: r.invoice || '', emailed: !!r.emailed, rebuilt: !!r.rebuilt, chk: c.chk, pay: /^https:/.test(r.pay || '') ? r.pay : '', to: r.to || '' };
           if (x) markFinished(x.id); c = freshCalc(); saveCalc(); go('done'); refreshToday(); return;
         }
         if (r && r.auth === false) return signedOut();
@@ -352,6 +374,7 @@
       if (!r || !r.ok) { b.disabled = false; return err('uerr', 'Couldn\'t put it back. Try again.'); }
       T.arch = T.arch.filter(function (q) { return q.rid !== g('data-unarch'); }); keep(); refreshToday();
     }); }
+    if (g('data-requote')) { seed(cur()); return keep(); }
     if (g('data-reset')) return ask('Start over?', 'This clears the loads and add-ons for this job.', 'Yes, Start Over', function () { var x = cur(); if (x) seed(x); else { c = freshCalc('other'); saveCalc(); } keep(); });
     if (g('data-load')) { var k = g('data-load'); if (k !== 'f') c.loads = c.loads.filter(function (o) { return o.k === 'f'; }); c.loads.push({ k: k, h: false }); c.loads.sort(function (p, q) { return (q.k === 'f') - (p.k === 'f'); }); }
     else if (g('data-heavy') != null) { var o = c.loads[+g('data-heavy')]; if (o) o.h = !o.h; }
@@ -365,6 +388,7 @@
   function onField(e) {
     var t = e.target, id = t.id; if (!$('in').contains(t)) return;
     if (id === 'ccust') c.cust = t.value.trim();
+    else if (id === 'cemail') c.email = t.value;
     else if (id === 'cchk') c.chk = t.value.replace(/[^0-9A-Za-z-]/g, '');
     else if (id === 'chaznote') c.haznote = t.value.trim();
     else if (id === 'cdemonote') c.demonote = t.value.trim();
@@ -452,14 +476,19 @@
     post({ type: 'crew_pwlogin', email: email, pw: pw }).then(function (r) {
       $('lgo').disabled = false; $('lgo').textContent = 'Sign In';
       if (r && r.ok && r.session) { putS(r.session, $('lstay').checked); $('lpw').value = ''; show('loading'); load(); return; }
-      err('lerr', r && r.error === 'locked' ? 'Too many tries. Wait 15 minutes, or tap the link below to reset your password.' : (r && r.error === 'bad' ? 'That email and password don\'t match. First time? Tap the link below.' : 'Couldn\'t reach the server. Check your signal and try again.'));
+      err('lerr', r && r.error === 'locked' ? 'Too many tries. Wait 15 minutes, or tap Forgot password below.' : (r && r.error === 'bad' ? 'That email and password don\'t match. Check the email, or tap Forgot password below.' : 'Couldn\'t reach the server. Check your signal and try again.'));
     });
   });
   $('lforgot').addEventListener('click', function () {
     err('lerr'); var email = $('lemail').value.trim();
-    if (!okEmail(email)) { $('lemail').focus(); return err('lerr', 'Enter your email first, then tap the link again.'); }
-    $('lforgot').disabled = true;
-    post({ type: 'crew_login', email: email }).then(function () { $('lforgot').hidden = true; $('lsent').hidden = false; });
+    if (!okEmail(email)) { $('lemail').focus(); return err('lerr', 'Enter your email first, then tap Forgot password again.'); }
+    $('lforgot').disabled = true; $('lforgot').textContent = 'Sending…';
+    post({ type: 'crew_login', email: email }).then(function (r) {
+      $('lforgot').disabled = false;
+      if (!r || !r.ok) { $('lforgot').textContent = 'Forgot password or first time?'; return err('lerr', 'Couldn\'t reach the server. Check your signal and try again.'); }
+      $('lforgot').textContent = 'Send the link again'; $('lsent').hidden = false;
+      $('lsent').innerHTML = '<strong>Check the inbox for ' + esc(email) + '.</strong> If that\'s your crew email, a link to set your password is on its way. It works once and expires in 15 minutes.';
+    });
   });
   $('pwform').addEventListener('submit', function (e) {
     e.preventDefault(); err('pwerr');
@@ -476,7 +505,7 @@
   });
   $('chpw').addEventListener('click', function () { show('setpw'); $('pw1').focus(); });
   $('signout').addEventListener('click', signedOut);
-  $('me').addEventListener('click', function () { show('prof'); window.scrollTo(0, 0); });
+  $('me').addEventListener('click', function () { history.pushState({ v: V, k: c.key }, ''); show('prof'); window.scrollTo(0, 0); });
   $('profBack').addEventListener('click', function () { show('in'); draw(); });
 
   loadCalc();
@@ -485,7 +514,7 @@
     history.replaceState(null, '', location.pathname);
     post({ type: 'crew_session', t: m[1] }).then(function (r) {
       if (r && r.ok && r.session) { putS(r.session, true); if (r.needPw) { show('setpw'); $('pw1').focus(); } else load(); }
-      else { signedOut(); $('lsent').hidden = false; $('lsent').innerHTML = '<strong>That link expired or was already used.</strong> Enter your email and tap the link for a new one.'; }
+      else { signedOut(); $('lsent').hidden = false; $('lsent').innerHTML = '<strong>That link expired or was already used.</strong> Enter your email and tap Forgot password for a new one.'; }
     });
   } else load();
 })();
