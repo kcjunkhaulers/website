@@ -101,7 +101,7 @@ details.wk .r b{display:block;font-size:18px}
 .rules li{padding:8px 0;border-top:1px solid #F0EDE6}
 .rules li:first-child{border-top:0}
 /* profile */
-.back{border:0;background:none;color:var(--o);font-weight:700;min-height:48px;padding:0 4px;font-size:15px}
+.back{border:2px solid var(--o);border-radius:12px;background:#fff;color:var(--o);font-weight:700;min-height:48px;padding:0 20px;font-size:17px;margin-bottom:12px}
 .profhead{display:flex;align-items:center;gap:16px;margin-bottom:12px}
 .profhead h1{margin:0}
 .cid{margin:4px 0 0;font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--o)}
@@ -135,3 +135,5 @@ details.wk .r b{display:block;font-size:18px}
 .sheet p{margin:0 0 16px;color:#3B4A3E}
 .ov{position:fixed;inset:0;z-index:50;background:var(--c)}
 .ov iframe{border:0;width:100%;height:100%;display:block}
+
+.rowx{display:flex;gap:8px;align-items:stretch}.rowx .row{flex:1;min-width:0}.rowx .cta2{flex:none;padding:0 14px;align-self:center}

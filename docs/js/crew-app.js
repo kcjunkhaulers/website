@@ -48,8 +48,8 @@
   /* ---------- jobs the lead can finish (Jobber jobs today + Thumbtack/website requests) ---------- */
   function items() {
     if (!T) return [];
-    var a = (T.jobs || []).map(function (j) { return { id: 'j:' + j.num, kind: 'job', num: j.num, first: j.first, city: j.city, addr: j.addr || '', time: j.time, quote: j.quote != null ? j.quote : j.total, qlines: j.qlines || [], inv: j.inv || null }; });
-    var b = (T.reqs || []).map(function (r) { return { id: 'r:' + r.rid, kind: 'req', rid: r.rid, first: r.first, city: r.city, addr: r.addr || '', src: r.src, date: r.date, quote: r.quote, qlines: r.qlines || [], inv: r.inv || null }; });
+    var a = (T.jobs || []).map(function (j) { return { id: 'j:' + j.num, kind: 'job', num: j.num, first: j.first, city: j.city, addr: j.addr || '', time: j.time, quote: j.quote != null ? j.quote : j.total, qlines: j.qlines || [], qid: j.qid || '', inv: j.inv || null }; });
+    var b = (T.reqs || []).map(function (r) { return { id: 'r:' + r.rid, kind: 'req', rid: r.rid, first: r.first, city: r.city, addr: r.addr || '', src: r.src, date: r.date, quote: r.quote, qlines: r.qlines || [], qid: r.qid || '', inv: r.inv || null }; });
     return a.concat(b);
   }
   var byId = function (id) { return items().filter(function (x) { return x.id === id; })[0] || null; };
@@ -103,6 +103,25 @@
   function go(v) { V = v; draw(); window.scrollTo(0, 0); }
   function keep() { var y = window.scrollY, f = document.activeElement && document.activeElement.id, op = document.querySelector('details.more[open]'); draw(); window.scrollTo(0, y); if (op && document.querySelector('details.more')) document.querySelector('details.more').open = true; if (f && $(f) && /INPUT|SELECT/.test($(f).tagName)) $(f).focus(); }
 
+  /* customer photos from the Jobber quote: fetched once per job per visit */
+  var PH = {};
+  function photos(x) {
+    if (!x || !x.qid) return '';
+    var p = PH[x.qid];
+    if (!p) {
+      PH[x.qid] = p = { wait: true };
+      api({ type: 'crew_photos', qid: x.qid }).then(function (r) {
+        if (r && r.auth === false) return signedOut();
+        PH[x.qid] = r && r.ok ? { list: r.photos || [] } : { bad: true };
+        if (V === 'price' || V === 'pay') keep();
+      });
+    }
+    if (p.wait) return '<p class="sub">Loading photos…</p>';
+    if (p.bad) return '<p class="sub">Photos didn\'t load. Go back and open it again.</p>';
+    if (!p.list.length) return '';
+    return '<div class="card"><div class="lbl">Photos</div>' + p.list.map(function (f, i) { return '<a href="' + esc(f.full) + '" target="_blank" rel="noopener"><img src="' + esc(f.src) + '" alt="Customer photo ' + (i + 1) + '" style="display:block;width:100%;height:auto;border-radius:10px;margin-top:8px"></a>'; }).join('') + '</div>';
+  }
+
   function draw() {
     document.querySelectorAll('.tabs [data-tab]').forEach(function (b) { if (b.getAttribute('data-tab') === tabOf(V)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     var r = (VIEWS[V] || VIEWS.today)();
@@ -149,8 +168,10 @@
         if (T === null) h += '<div class="empty">Loading…</div>';
         else {
           h += '<div class="sec">Today</div>' + (jobs.length ? jobs.map(jrow).join('') : '<div class="empty">No scheduled jobs today.</div>');
-          h += '<div class="sec">Requests: Thumbtack + website</div>' + (reqs.length ? reqs.map(jrow).join('') : '<div class="empty">No requests in the last 30 days.</div>');
+          h += '<div class="sec">Requests: Thumbtack + website</div>' + (reqs.length ? reqs.map(reqRow).join('') : '<div class="empty">No requests in the last 30 days.</div>');
           h += '<button type="button" class="row" data-item="other"><span><b>Not listed</b><small>Price it, then type their first name</small></span><span class="r">›</span></button>';
+          if ((T.arch || []).length) h += '<details class="card more"><summary>Archived (' + T.arch.length + ')</summary>' + T.arch.map(function (r) { return '<div class="step"><span>' + esc(r.first + (r.city ? ' · ' + r.city : '')) + '<small>' + esc(r.date) + '</small></span><button type="button" class="cta2" data-unarch="' + esc(r.rid) + '">Put Back</button></div>'; }).join('') + '</details>';
+          h += '<p class="err" id="uerr" role="alert"></p>';
           var sh = T.shifts || [];
           h += '<div class="sec">Meet points: crew see this after they claim</div>' + (sh.length ? sh.map(meetCard).join('') : '<div class="empty">No crew shifts posted.</div>');
         }
@@ -164,6 +185,7 @@
       var x = cur(), ls = lines(), warn = +c.disc > 0 && !String(c.dnote).trim();
       var h = '<button type="button" class="back" data-go="' + (x && x.kind === 'job' ? 'today' : 'jobs') + '">‹ Back</button><h1>Price it' + (x ? ': ' + esc(x.first) : '') + '</h1>' +
         (x && x.quote != null ? '<p class="from">Started from their quote (' + money(x.quote) + '). Change what you see on site.</p>' : '<p class="from">Tap what you\'re hauling.</p>');
+      h += photos(x);
       if (!x) h += '<div class="card"><label class="fld">Customer first name<input id="ccust" type="text" maxlength="40" autocomplete="off" value="' + esc(c.cust) + '"></label></div>';
       h += '<div class="card"><div class="lbl">Loads</div><div class="grid">' + LOADS.map(function (l) { return '<button type="button" class="big' + (l[0] === 'f' ? ' full' : '') + '" data-load="' + l[0] + '">' + esc(l[1]) + (l[3] ? '<small>' + l[3] + '</small>' : '') + '<b>' + money(l[2]) + '</b></button>'; }).join('') + '</div>' +
         c.extra.map(function (e, i) { return '<div class="ld"><span>' + esc(e[0]) + (e[1] > 1 ? ' × ' + e[1] : '') + ' ' + money(e[1] * e[2]) + '</span><span class="bt"><button type="button" class="sm" data-xrm="' + i + '" aria-label="Remove ' + esc(e[0]) + '">✕</button></span></div>'; }).join('') +
@@ -178,7 +200,8 @@
         (c.haz ? '<label class="fld">What (shows on the invoice)<input id="chaznote" type="text" maxlength="60" value="' + esc(c.haznote) + '"></label>' : '') +
         '<div class="pair"><label class="fld">Demolition $<input id="cdemo" type="number" inputmode="numeric" min="0" value="' + (+c.demo || '') + '"></label><label class="fld">What<input id="cdemonote" type="text" maxlength="60" value="' + esc(c.demonote) + '"></label></div>' +
         '<p class="sub" style="margin:10px 0 0">Needles, bodily fluids or a crime scene: stop. We refer those out.</p></details>' +
-        (ls.length ? '<button type="button" class="lnk" data-reset="1">Start over</button>' : '');
+        (ls.length ? '<button type="button" class="lnk" data-reset="1">Start over</button>' : '') +
+        (x && x.kind === 'req' ? '<button type="button" class="cta2 wide" style="margin-top:14px" data-arch="' + esc(x.rid) + '">Archive This Request</button><p class="err" id="aerr" role="alert"></p>' : '');
       var ok = ls.length && total(ls) > 0 && !warn && (x || c.cust);
       return [h, '<div class="tot"><small>Tell them before you load</small><b>' + money(total(ls)) + '</b></div><button type="button" class="cta" data-go="pay"' + (ok ? '' : ' disabled') + '>Next: Payment</button>'];
     },
@@ -232,6 +255,11 @@
         '<p class="sub">From the Contractor Agreement, Section 4.</p>'];
     }
   };
+  // Only the owner archives straight from the list; a crew lead opens the request first (his call 12/17).
+  var OWNER = function () { return /^KCJH-001$/i.test(String((D && D.kcjhId) || '').trim()); };
+  function reqRow(x) {
+    return OWNER() ? '<div class="rowx">' + jrow(x) + '<button type="button" class="cta2" data-arch="' + esc(x.rid) + '" aria-label="Archive ' + esc(x.first) + '">Archive</button></div>' : jrow(x);
+  }
   function jrow(x) {
     var sub = x.kind === 'job' ? hhmm(x.time).t + ' ' + hhmm(x.time).ap + ' · job #' + x.num : x.src + ' · ' + x.date;
     return '<button type="button" class="row" data-item="' + esc(x.id) + '"><span><b>' + esc(x.first + (x.city ? ' · ' + x.city : '')) + '</b><small>' + esc(sub) + '</small></span><span class="r">' + stat(x) + '</span></button>';
@@ -277,6 +305,7 @@
     if (id === 'other') { if (c.key !== 'other') { c = freshCalc('other'); saveCalc(); } return go('price'); }
     var x = byId(id); if (!x) return;
     if (c.key !== x.id) seed(x);
+    if (PH[x.qid] && PH[x.qid].bad) delete PH[x.qid];
     go(isPaid(x) ? 'pay' : 'price');
   }
   function finish() {
@@ -308,6 +337,21 @@
     if (g('data-pass')) return ask('Pass on this job?', 'It comes off your list and you won\'t get asked again.', 'Yes, Pass', function () { pass(b, g('data-pass'), false); });
     if (g('data-drop')) return ask('Drop this job?', 'We\'ll offer it to the rest of the crew and let Matthew know.', 'Yes, Drop It', function () { pass(b, g('data-drop'), true); });
     if (b.id === 'fin') return finish();
+    if (g('data-arch')) { var ar = g('data-arch'), ax = byId('r:' + ar); return ask('Archive ' + ((ax && ax.first) || 'this request') + '?', 'It comes off this list. Nothing is deleted, and you can put it back from Jobs.', 'Yes, Archive', function () {
+      api({ type: 'crew_archive', req: ar }).then(function (r) {
+        if (r && r.auth === false) return signedOut();
+        if (!r || !r.ok) return err($('aerr') ? 'aerr' : 'uerr', 'Couldn\'t archive it. Try again.');
+        var y = (T.reqs || []).filter(function (q) { return q.rid === ar; })[0];
+        T.reqs = (T.reqs || []).filter(function (q) { return q.rid !== ar; }); if (y) T.arch = [y].concat(T.arch || []);
+        if (c.key === 'r:' + ar) { c = freshCalc(); saveCalc(); }
+        if (V === 'jobs') keep(); else go('jobs');
+      });
+    }); }
+    if (g('data-unarch')) { b.disabled = true; return api({ type: 'crew_archive', req: g('data-unarch'), undo: true }).then(function (r) {
+      if (r && r.auth === false) return signedOut();
+      if (!r || !r.ok) { b.disabled = false; return err('uerr', 'Couldn\'t put it back. Try again.'); }
+      T.arch = T.arch.filter(function (q) { return q.rid !== g('data-unarch'); }); keep(); refreshToday();
+    }); }
     if (g('data-reset')) return ask('Start over?', 'This clears the loads and add-ons for this job.', 'Yes, Start Over', function () { var x = cur(); if (x) seed(x); else { c = freshCalc('other'); saveCalc(); } keep(); });
     if (g('data-load')) { var k = g('data-load'); if (k !== 'f') c.loads = c.loads.filter(function (o) { return o.k === 'f'; }); c.loads.push({ k: k, h: false }); c.loads.sort(function (p, q) { return (q.k === 'f') - (p.k === 'f'); }); }
     else if (g('data-heavy') != null) { var o = c.loads[+g('data-heavy')]; if (o) o.h = !o.h; }
@@ -377,7 +421,7 @@
     if (!LEAD) return;
     api({ type: 'crew_today' }).then(function (r) {
       if (r && r.auth === false) return signedOut();
-      T = r && r.ok ? { jobs: r.jobs || [], reqs: r.reqs || [], shifts: r.shifts || [], home: r.home || '', err: r.err } : { jobs: [], reqs: [], shifts: [], home: '', err: 1 };
+      T = r && r.ok ? { jobs: r.jobs || [], reqs: r.reqs || [], arch: r.arch || [], shifts: r.shifts || [], home: r.home || '', err: r.err } : { jobs: [], reqs: [], shifts: [], home: '', err: 1 };
       if (/today|jobs/.test(V)) keep();
     });
   }
