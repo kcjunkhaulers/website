@@ -49,7 +49,7 @@
   function items() {
     if (!T) return [];
     var a = (T.jobs || []).map(function (j) { return { id: 'j:' + j.num, kind: 'job', num: j.num, first: j.first, city: j.city, addr: j.addr || '', time: j.time, quote: j.quote != null ? j.quote : j.total, qlines: j.qlines || [], qid: j.qid || '', inv: j.inv || null }; });
-    var b = (T.reqs || []).map(function (r) { return { id: 'r:' + r.rid, kind: 'req', rid: r.rid, first: r.first, city: r.city, addr: r.addr || '', src: r.src, date: r.date, quote: r.quote, qlines: r.qlines || [], qid: r.qid || '', jnum: r.jnum || '', inv: r.inv || null }; });
+    var b = (T.reqs || []).map(function (r) { return { id: 'r:' + r.rid, kind: 'req', rid: r.rid, first: r.first, city: r.city, addr: r.addr || '', src: r.src, date: r.date, quote: r.quote, qlines: r.qlines || [], qid: r.qid || '', jnum: r.jnum || '', when: r.when || null, inv: r.inv || null }; });
     return a.concat(b);
   }
   var byId = function (id) { return items().filter(function (x) { return x.id === id; })[0] || null; };
@@ -102,11 +102,11 @@
   function ckey(x) { return !x ? '' : x.kind === 'job' ? 'J' + x.num : x.jnum ? 'J' + x.jnum : 'R' + x.rid; }
   function clog(k) { return (T && T.clock && T.clock[k]) || []; }
   function mine(k) { return clog(k).filter(function (e) { return e.me && e.open; })[0]; }
-  function hhmm(s) { return s ? s.slice(0, 2) + ':' + s.slice(2) : ''; }
+  function ck4(s) { return s ? s.slice(0, 2) + ':' + s.slice(2) : ''; }
   function clockCard(k, where) {
     var m = mine(k), all = clog(k);
-    var list = all.length ? '<ul class="lines" style="margin-top:10px">' + all.map(function (e) { return '<li><span>' + esc(e.who) + '</span><b>' + esc(hhmm(e.start)) + ' – ' + (e.open ? 'now' : esc(hhmm(e.end)) + ' · ' + esc(e.hrs) + ' h') + '</b></li>'; }).join('') + '</ul>' : '';
-    var btn = where === 'top' ? (m ? '<p class="sub" style="margin:0"><b>Job started ' + esc(hhmm(m.start)) + '.</b> Tap End Job after payment.</p>' : '<button type="button" class="cta wide" data-clock="start">Start Job</button>')
+    var list = all.length ? '<ul class="lines" style="margin-top:10px">' + all.map(function (e) { return '<li><span>' + esc(e.who) + '</span><b>' + esc(ck4(e.start)) + ' – ' + (e.open ? 'now' : esc(ck4(e.end)) + ' · ' + esc(e.hrs) + ' h') + '</b></li>'; }).join('') + '</ul>' : '';
+    var btn = where === 'top' ? (m ? '<p class="sub" style="margin:0"><b>Job started ' + esc(ck4(m.start)) + '.</b> Tap End Job after payment.</p>' : '<button type="button" class="cta wide" data-clock="start">Start Job</button>')
       : (m ? '<label class="fld" style="margin:0 0 12px">Job notes<textarea id="jnote" maxlength="1500" rows="3" placeholder="Client preferences, extra items, damage, next pickup…">' + esc(JNOTE[k] || '') + '</textarea></label><button type="button" class="cta wide" data-clock="end">End Job</button>' : all.some(function (e) { return e.me; }) ? '<p class="sub" style="margin:0"><b>Job ended.</b> Your hours are logged.</p>' : '');
     return btn || list ? '<div class="card">' + btn + list + '<p class="err" id="cerr" role="alert"></p></div>' : '';
   }
@@ -181,7 +181,7 @@
           h += '<div class="card today"><div class="lbl">Today</div><p style="margin:8px 0 0;font-size:17px">' + (T.err ? 'Couldn\'t reach the job list. Pull down to refresh.' : 'Nothing else scheduled today.') + '</p>' +
             (later.length ? '<p class="sub" style="margin:6px 0 0">Doing one of these? Tap it below.</p>' : '') + '</div>';
         }
-        if (later.length) h += '<div class="card"><div class="lbl">Also open</div>' + later.map(function (x) { return '<button type="button" class="later" data-item="' + esc(x.id) + '"><span><b>' + esc(x.first + (x.city ? ' · ' + x.city : '')) + '</b><small>' + esc(x.kind === 'job' ? hhmm(x.time).t + ' ' + hhmm(x.time).ap + ' today' : x.src + ' · ' + x.date) + '</small></span>' + stat(x) + '</button>'; }).join('') + '</div>';
+        if (later.length) h += '<div class="card"><div class="lbl">Also open</div>' + later.map(function (x) { return '<button type="button" class="later" data-item="' + esc(x.id) + '"><span><b>' + esc(x.first + (x.city ? ' · ' + x.city : '')) + '</b><small>' + esc(when(x)) + '</small></span>' + stat(x) + '</button>'; }).join('') + '</div>';
         if (j) return [h, '<button type="button" class="cta" data-item="' + esc(j.id) + '">Open Estimate</button>'];
         return [h, '<button type="button" class="cta2" data-go="jobs">All Jobs</button><button type="button" class="cta" data-item="other">Price a Job</button>'];
       }
@@ -312,8 +312,14 @@
     return OWNER() ? '<div class="rowx">' + jrow(x) + '<button type="button" class="cta2" data-arch="' + esc(x.rid) + '" aria-label="Archive ' + esc(x.first) + '">Archive</button></div>' : jrow(x);
   }
   function jrow(x) {
-    var sub = x.kind === 'job' ? hhmm(x.time).t + ' ' + hhmm(x.time).ap + ' · job #' + x.num : x.src + ' · ' + x.date;
-    return '<button type="button" class="row" data-item="' + esc(x.id) + '"><span><b>' + esc(x.first + (x.city ? ' · ' + x.city : '')) + '</b><small>' + esc(sub) + '</small></span><span class="r">' + stat(x) + '</span></button>';
+    // Date + time up front (his call 12/17): scheduled visit if there is one, else when they asked.
+    var sub = when(x);
+    return '<button type="button" class="row" data-item="' + esc(x.id) + '"><span><b>' + esc(x.first + (x.city ? ' · ' + x.city : '')) + '</b><small style="color:var(--ink);font-weight:600">' + esc(sub) + '</small></span><span class="r">' + stat(x) + '</span></button>';
+  }
+  function when(x) {
+    return x.kind === 'job' ? 'Today · ' + hhmm(x.time).t + ' ' + hhmm(x.time).ap + ' · job #' + x.num
+      : x.when ? x.when.d + ' · ' + hhmm(x.when.t).t + ' ' + hhmm(x.when.t).ap + (x.jnum ? ' · job #' + x.jnum : '')
+      : 'Asked ' + x.date + ' · ' + x.src + ' · not scheduled';
   }
   var MEDIT = null, MHOME = false;
   function meetCard(j) {
