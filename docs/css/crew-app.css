@@ -63,6 +63,7 @@ details.more summary:after{content:"+";font-size:22px;color:var(--s)}
 details.more[open] summary:after{content:"−"}
 .fld{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
 .card .fld+.fld,.more .fld{margin-top:10px}
+.fld textarea{font:inherit;font-size:16px;font-weight:400;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--field);width:100%;color:var(--ink);resize:vertical}
 .fld input,.fld select{font:inherit;font-size:16px;font-weight:400;min-height:52px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--field);width:100%;color:var(--ink)}
 .pair{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
 .tick{display:flex;align-items:center;gap:10px;min-height:48px;font-size:16px;cursor:pointer}
