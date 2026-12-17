@@ -56,7 +56,9 @@
   var isPaid = function (x) { return !!(x && x.inv && (x.inv.paid || /paid/i.test(String(x.inv.status || '')))); };
   function nextJob() { var done = finishedToday(); return (T && T.jobs || []).map(function (j) { return byId('j:' + j.num); }).filter(function (x) { return x && done.indexOf(x.id) < 0 && !isPaid(x); })[0] || null; }
   function hhmm(t) { var s = String(t || '').replace(/\D/g, ''); if (s.length < 3) return { t: t || '', ap: '' }; if (s.length === 3) s = '0' + s; var h = +s.slice(0, 2), m = s.slice(2); return { t: ((h % 12) || 12) + ':' + m, ap: h < 12 ? 'AM' : 'PM' }; }
-  function mapUrl(q) { return 'https://maps.google.com/?q=' + encodeURIComponent(q); }
+  // iPhone/iPad opens Apple Maps, everything else Google Maps (his call 12/17).
+  var IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function mapUrl(q) { return (IOS ? 'https://maps.apple.com/?q=' : 'https://maps.google.com/?q=') + encodeURIComponent(q); }
   function stat(x) {
     if (x.inv) return isPaid(x) ? '<span class="chip pd">Paid</span>' : '<span class="chip wn">Invoice sent</span>';
     return x.quote != null ? '<span class="chip">Quoted ' + money(x.quote) + '</span>' : '';
