@@ -26,6 +26,7 @@
       var L = PCLOCK[d.key] = PCLOCK[d.key] || [], o = L.filter(function (e) { return e.me && e.open; })[0], n = new Date(), hm = ('0' + n.getHours()).slice(-2) + ('0' + n.getMinutes()).slice(-2);
       if (d.act === 'start' && !o) L.push({ who: 'You (practice)', start: hm, end: '', hrs: null, me: true, open: true });
       if (d.act === 'end') { if (!o) return Promise.resolve({ ok: false, error: 'notstarted' }); o.open = false; o.end = hm; o.hrs = 0; }
+      if (d.act === 'set') { var e2 = o || L.filter(function (e) { return e.me; }).slice(-1)[0]; if (!e2) { e2 = { who: 'You (practice)', start: '', end: '', hrs: null, me: true, open: true }; L.push(e2); } if (d.start) e2.start = d.start.replace(':', ''); if (d.end) { e2.end = d.end.replace(':', ''); e2.open = false; e2.hrs = 0; } e2.ed = true; }
       r = { ok: true, clock: (T && T.clock) || {} };
     }
     if (d.type === 'crew_photos') r = { ok: true, photos: [] };
@@ -125,12 +126,46 @@
   function clog(k) { return PCLOCK[k] || (T && T.clock && T.clock[k]) || []; }
   function mine(k) { return clog(k).filter(function (e) { return e.me && e.open; })[0]; }
   function ck4(s) { return s ? s.slice(0, 2) + ':' + s.slice(2) : ''; }
+  // Manual times (his call 12/17): small "Edit" links open the phone's time picker. A reason is required; the owner gets an email.
+  var CEDIT = null; // { k, where, f: 's' | 'e' | 'se' }
+  function hm5(s) { s = String(s || ''); return s.length === 4 ? s.slice(0, 2) + ':' + s.slice(2) : ''; }
+  function nowHM() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function cform(k, f, e) {
+    var tf = function (id, lab, v) { return '<label class="fld" style="margin:0 0 10px">' + lab + '<input type="time" id="' + id + '" value="' + esc(v || nowHM()) + '" required></label>'; };
+    return '<div style="margin-top:10px">' + (f.indexOf('s') >= 0 ? tf('cs', 'Start time', e && hm5(e.start)) : '') + (f.indexOf('e') >= 0 ? tf('ce', 'End time', e && hm5(e.end)) : '') +
+      '<label class="fld" style="margin:0 0 10px">Why are you typing it in?<input type="text" id="cwhy" maxlength="200" placeholder="Forgot to tap Start, no signal…"></label>' +
+      '<p class="sub" style="margin:0 0 10px">Matthew gets an email with the old and new times.</p>' +
+      '<button type="button" class="cta wide" data-csave="' + f + '" data-cst="' + esc(e && e.start ? hm5(e.start) : '') + '">Save time</button><button type="button" class="cta2 wide" style="margin-top:8px" data-cedit="">Cancel</button></div>';
+  }
+  function elink(f, txt) { return ' <button type="button" class="linkbtn" style="background:none;border:0;padding:0;color:var(--g);text-decoration:underline;font:inherit;cursor:pointer" data-cedit="' + f + '">' + txt + '</button>'; }
   function clockCard(k, where) {
-    var m = mine(k), all = clog(k);
-    var list = all.length ? '<ul class="lines" style="margin-top:10px">' + all.map(function (e) { return '<li><span>' + esc(e.who) + '</span><b>' + esc(ck4(e.start)) + ' – ' + (e.open ? 'now' : esc(ck4(e.end)) + ' · ' + esc(e.hrs) + ' h') + '</b></li>'; }).join('') + '</ul>' : '';
-    var btn = where === 'top' ? (m ? '<p class="sub" style="margin:0"><b>Job started ' + esc(ck4(m.start)) + '.</b> Tap End Job after payment.</p>' : '<button type="button" class="cta wide" data-clock="start">Start Job</button>')
-      : (m ? '<label class="fld" style="margin:0 0 12px">Job notes<textarea id="jnote" maxlength="1500" rows="3" placeholder="Client preferences, extra items, damage, next pickup…">' + esc(JNOTE[k] || '') + '</textarea></label><button type="button" class="cta wide" data-clock="end">End Job</button>' : all.some(function (e) { return e.me; }) ? '<p class="sub" style="margin:0"><b>Job ended.</b> Your hours are logged.</p>' : '');
+    var m = mine(k), all = clog(k), ended = all.filter(function (e) { return e.me && !e.open; }).slice(-1)[0];
+    var ed = CEDIT && CEDIT.k === k && CEDIT.where === where ? CEDIT.f : '';
+    var list = all.length ? '<ul class="lines" style="margin-top:10px">' + all.map(function (e) { return '<li><span>' + esc(e.who) + (e.ed ? ' ✎' : '') + '</span><b>' + esc(ck4(e.start)) + ' – ' + (e.open ? 'now' : esc(ck4(e.end)) + ' · ' + esc(e.hrs) + ' h') + '</b></li>'; }).join('') + '</ul>' + (all.some(function (e) { return e.ed; }) ? '<p class="sub" style="margin:4px 0 0">✎ = time typed in by hand</p>' : '') : '';
+    var btn;
+    if (ed) btn = cform(k, ed, m || ended);
+    else if (where === 'top') btn = m ? '<p class="sub" style="margin:0"><b>Job started ' + esc(ck4(m.start)) + '.</b> Tap End Job after payment.' + elink('s', 'Edit start time') + '</p>'
+      : ended ? '<p class="sub" style="margin:0"><b>Job ended.</b>' + elink('se', 'Edit times') + '</p>'
+      : '<button type="button" class="cta wide" data-clock="start">Start Job</button><p class="sub" style="margin:8px 0 0">' + elink('s', 'Started earlier? Set the start time') + '</p>';
+    else btn = m ? '<label class="fld" style="margin:0 0 12px">Job notes<textarea id="jnote" maxlength="1500" rows="3" placeholder="Client preferences, extra items, damage, next pickup…">' + esc(JNOTE[k] || '') + '</textarea></label><button type="button" class="cta wide" data-clock="end">End Job</button><p class="sub" style="margin:8px 0 0">' + elink('e', 'Ended earlier? Set the end time') + ' ·' + elink('s', 'Edit start time') + '</p>'
+      : ended ? '<p class="sub" style="margin:0"><b>Job ended.</b> ' + (k === 'R' + PRAC ? 'Practice: no hours logged.' : 'Your hours are logged.') + elink('se', 'Edit times') + '</p>'
+      : '<p class="sub" style="margin:0">' + elink('se', 'Forgot to tap Start? Enter both times') + '</p>';
     return btn || list ? '<div class="card">' + btn + list + '<p class="err" id="cerr" role="alert"></p></div>' : '';
+  }
+  function csave(b, f, k, label) {
+    var v = function (id) { var x = $(id); return x ? x.value : ''; }, why = v('cwhy').trim(), e = $('cerr');
+    var st = f.indexOf('s') >= 0 ? v('cs') : '', en = f.indexOf('e') >= 0 ? v('ce') : '';
+    if (why.length < 3) { if (e) e.textContent = 'Add a short reason.'; return; }
+    var s0 = st || b.getAttribute('data-cst') || '';
+    if (en && s0 && en <= s0) { if (e) e.textContent = 'End time has to be after the start time.'; return; }
+    b.disabled = true;
+    api({ type: 'crew_clock', act: 'set', key: k, label: label, start: st, end: en, why: why }).then(function (r) {
+      if (r && r.auth === false) return signedOut();
+      if (r && r.clock && T) T.clock = r.clock;
+      if (r && r.ok) CEDIT = null;
+      keep();
+      if (!(r && r.ok)) { var x = $('cerr'); if (x) x.textContent = r && r.net ? 'No signal. Try again in a minute.' : { why: 'Add a short reason.', future: 'That time hasn\'t happened yet.', order: 'End time has to be after the start time.', needstart: 'Enter the start time too.', time: 'Pick a time.' }[r && r.error] || 'That didn\'t go through. Try again.'; }
+    });
   }
   var JNOTE = {};
   function clock(b, act, k, label) {
@@ -412,6 +447,8 @@
     if (g('data-go')) { if (g('data-go') === 'pay' && b.disabled) return; return go(g('data-go')); }
     if (g('data-item')) return openItem(g('data-item'));
     if (g('data-ppay')) { b.disabled = true; b.textContent = 'Processing…'; return setTimeout(function () { if (DONE) { DONE.approved = true; pracMail('paid'); } keep(); }, 1200); }
+    if (b.hasAttribute('data-cedit')) { var cf = g('data-cedit'), kx = V === 'done' ? DONE && DONE.ck : (cur() ? ckey(cur()) : null); CEDIT = cf && kx ? { k: kx, where: V === 'done' ? 'bottom' : 'top', f: cf } : null; return keep(); }
+    if (g('data-csave')) { var cy = V === 'done' ? null : cur(); return csave(b, g('data-csave'), cy ? ckey(cy) : DONE && DONE.ck, cy ? (cy.kind === 'job' || cy.jnum ? 'Job #' + (cy.num || cy.jnum) + ' ' : '') + cy.first : DONE && DONE.label); }
     if (g('data-clock')) { var cx = V === 'done' ? null : cur(); return clock(b, g('data-clock'), cx ? ckey(cx) : DONE && DONE.ck, cx ? (cx.kind === 'job' || cx.jnum ? 'Job #' + (cx.num || cx.jnum) + ' ' : '') + cx.first : DONE && DONE.label); }
     if (g('data-hours')) return openHours();
     if (g('data-meet') != null) { MEDIT = g('data-meet') || null; MHOME = !!(T && T.home); return keep(); }
