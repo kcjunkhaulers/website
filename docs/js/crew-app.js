@@ -16,7 +16,26 @@
     return fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(d) })
       .then(function (r) { return r.json(); }).catch(function () { return { ok: false, net: true }; });
   }
-  var api = function (d) { d.s = getS(); return post(d); };
+  // Practice job (his call 12/17): the whole flow on a fake customer. Nothing reaches Jobber, payroll or email.
+  var PRAC = 'PRACTICE', PCLOCK = {}; // practice clock lives only on this phone
+  function isPrac(d) { return d.req === PRAC || d.rid === PRAC || d.key === 'R' + PRAC || (d.type === 'crew_finish' && d.customer === 'Practice' && !d.job && !d.req); }
+  function fake(d) {
+    var r = { ok: true };
+    if (d.type === 'crew_finish') { var t = (d.lines || []).reduce(function (a, l) { return a + l[1] * l[2]; }, 0); r = { ok: true, total: t, method: d.method, invoice: 'PRACTICE', emailed: false, pay: d.method === 'card' ? 'practice' : '', practice: true }; }
+    if (d.type === 'crew_clock') {
+      var L = PCLOCK[d.key] = PCLOCK[d.key] || [], o = L.filter(function (e) { return e.me && e.open; })[0], n = new Date(), hm = ('0' + n.getHours()).slice(-2) + ('0' + n.getMinutes()).slice(-2);
+      if (d.act === 'start' && !o) L.push({ who: 'You (practice)', start: hm, end: '', hrs: null, me: true, open: true });
+      if (d.act === 'end') { if (!o) return Promise.resolve({ ok: false, error: 'notstarted' }); o.open = false; o.end = hm; o.hrs = 0; }
+      r = { ok: true, clock: (T && T.clock) || {} };
+    }
+    if (d.type === 'crew_photos') r = { ok: true, photos: [] };
+    return new Promise(function (res) { setTimeout(function () { res(r); }, 400); });
+  }
+  function pracMail(act, note) { // the emails a real sale sends, marked PRACTICE (receipt goes to the crew member only)
+    if (!DONE || !DONE.practice) return;
+    post({ type: 'crew_practice', s: getS(), act: act, note: note || '', method: DONE.method, lines: DONE.lines || [] }).then(function (r) { if (r && r.ok && act === 'paid' && r.to && DONE) { DONE.rto = r.to; keep(); } });
+  }
+  var api = function (d) { if (isPrac(d)) return fake(d); d.s = getS(); return post(d); };
 
   /* ---------- prices (master price book) ---------- */
   var P = window.KCJH_PRICES || {};
@@ -50,7 +69,8 @@
     if (!T) return [];
     var a = (T.jobs || []).map(function (j) { return { id: 'j:' + j.num, kind: 'job', num: j.num, first: j.first, city: j.city, addr: j.addr || '', time: j.time, quote: j.quote != null ? j.quote : j.total, qlines: j.qlines || [], qid: j.qid || '', inv: j.inv || null }; });
     var b = (T.reqs || []).map(function (r) { return { id: 'r:' + r.rid, kind: 'req', rid: r.rid, first: r.first, city: r.city, addr: r.addr || '', src: r.src, date: r.date, quote: r.quote, qlines: r.qlines || [], qid: r.qid || '', jnum: r.jnum || '', when: r.when || null, inv: r.inv || null }; });
-    return a.concat(b);
+    var p = { id: 'r:' + PRAC, kind: 'req', rid: PRAC, practice: true, first: 'Practice', city: 'no charge', addr: '100 Practice Ln', src: 'Practice', date: 'any day', quote: 250, qlines: [['1/4 trailer', 1, 225], ['Stairs (per flight)', 1, 25]], qid: '', jnum: '', when: null, inv: null };
+    return a.concat(b, [p]);
   }
   var byId = function (id) { return items().filter(function (x) { return x.id === id; })[0] || null; };
   var isPaid = function (x) { return !!(x && x.inv && (x.inv.paid || /paid/i.test(String(x.inv.status || '')))); };
@@ -71,6 +91,8 @@
     (x && x.qlines || []).forEach(function (l) {
       var n = String(l[0] || ''), q = +l[1] || 1, p = +l[2] || 0, k = null;
       LOADS.forEach(function (lo) { if (lo[1].toLowerCase() === n.toLowerCase()) k = lo[0]; });
+      // Quote lines are worded a few ways ("1 pickup bed (¼ trailer)", "Quarter load"): still select the right tile (his call 12/17).
+      if (!k && !/heavy|extra|discount/i.test(n)) k = /single item/i.test(n) ? 's' : /(¼|1\/4|quarter|pickup)/i.test(n) ? 'q' : /(½|1\/2|half)/i.test(n) ? 'h' : /(¾|3\/4|three.?quarter)/i.test(n) ? 't' : /full (trailer|load)/i.test(n) ? 'f' : null;
       if (k) { for (var i = 0; i < q; i++) c.loads.push({ k: k, h: false }); return; }
       if (/^(mattress|box spring)$/i.test(n)) { c.adds.mat = (c.adds.mat || 0) + q; return; }
       if (/^freon/i.test(n)) { c.adds.fr = (c.adds.fr || 0) + q; return; }
@@ -100,7 +122,7 @@
   function hasEst(x) { return !!(x && x.quote > 0 && x.qlines && x.qlines.length); }
   // Job clock: one key per job, so a request and the job it became share one log (12/17).
   function ckey(x) { return !x ? '' : x.kind === 'job' ? 'J' + x.num : x.jnum ? 'J' + x.jnum : 'R' + x.rid; }
-  function clog(k) { return (T && T.clock && T.clock[k]) || []; }
+  function clog(k) { return PCLOCK[k] || (T && T.clock && T.clock[k]) || []; }
   function mine(k) { return clog(k).filter(function (e) { return e.me && e.open; })[0]; }
   function ck4(s) { return s ? s.slice(0, 2) + ':' + s.slice(2) : ''; }
   function clockCard(k, where) {
@@ -114,7 +136,7 @@
   function clock(b, act, k, label) {
     b.disabled = true;
     api({ type: 'crew_clock', act: act, key: k, label: label, note: act === 'end' ? String(JNOTE[k] || '').trim() : '' }).then(function (r) {
-      if (r && r.ok && act === 'end') delete JNOTE[k];
+      if (r && r.ok && act === 'end') { if (k === 'R' + PRAC) pracMail('end', JNOTE[k]); delete JNOTE[k]; }
       if (r && r.auth === false) return signedOut();
       if (r && r.clock && T) T.clock = r.clock;
       keep();
@@ -237,7 +259,7 @@
         (x && x.quote != null ? '<p class="from">Started from their quote (' + money(x.quote) + '). Change what you see on site.</p>' : '<p class="from">Tap what you\'re hauling.</p>');
       if (!hasEst(x)) h += photos(x);
       if (!x) h += '<div class="card"><label class="fld">Customer first name<input id="ccust" type="text" maxlength="40" autocomplete="off" value="' + esc(c.cust) + '"></label></div>';
-      h += '<div class="card"><div class="lbl">Loads</div><div class="grid">' + LOADS.map(function (l) { return '<button type="button" class="big' + (l[0] === 'f' ? ' full' : '') + '" data-load="' + l[0] + '">' + esc(l[1]) + (l[3] ? '<small>' + l[3] + '</small>' : '') + '<b>' + money(l[2]) + '</b></button>'; }).join('') + '</div>' +
+      h += '<div class="card"><div class="lbl">Loads</div><div class="grid">' + LOADS.map(function (l) { var on = c.loads.some(function (o) { return o.k === l[0]; }); return '<button type="button" class="big' + (l[0] === 'f' ? ' full' : '') + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-load="' + l[0] + '">' + esc(l[1]) + (l[3] ? '<small>' + l[3] + '</small>' : '') + '<b>' + money(l[2]) + '</b></button>'; }).join('') + '</div>' +
         c.extra.map(function (e, i) { return '<div class="ld"><span>' + esc(e[0]) + (e[1] > 1 ? ' × ' + e[1] : '') + ' ' + money(e[1] * e[2]) + '</span><span class="bt"><button type="button" class="sm" data-xrm="' + i + '" aria-label="Remove ' + esc(e[0]) + '">✕</button></span></div>'; }).join('') +
         c.loads.map(function (o, i) { var l = ld(o.k); return '<div class="ld"><span>' + esc(l[1]) + (o.h ? ' + heavy' : '') + '</span><span class="bt"><button type="button" class="sm' + (o.h ? ' on' : '') + '" data-heavy="' + i + '" aria-pressed="' + !!o.h + '">Heavy</button><button type="button" class="sm" data-rm="' + i + '" aria-label="Remove ' + esc(l[1]) + '">✕</button></span></div>'; }).join('') +
         '<p class="sub" style="margin:10px 0 0">Full trailers stack. A smaller size replaces the last partial load. Heavy = rocks, concrete, dirt, brick: +' + money(O.heavyPerLoad) + ' per load.</p></div>' +
@@ -277,7 +299,8 @@
       var d = DONE || {};
       var h = '<div class="card done"><div class="ck"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' +
         '<p>' + esc(d.who || '') + (d.invoice ? ' · invoice #' + esc(d.invoice) + (d.rebuilt ? ' updated' : ' sent') : ' · recorded') + '</p><h2>' + money(d.total) + '</h2>' +
-        (d.method === 'card' ? (d.pay ? '<p><a class="cta wide" style="display:block" target="_blank" rel="noopener" href="' + esc(d.pay) + '">Pay ' + money(d.total) + ' Now</a></p><p class="sub">Tap it and hand them your phone to enter their card.</p>' : '') + (d.emailed ? '<p>Pay link emailed to ' + esc(d.to || d.who) + '.</p>' : d.invoice ? '<p>The pay link email didn\'t go out, so take the card now.</p>' : '<p><b>Don\'t take the card yet.</b> Matthew will send them a pay link today.</p>') +
+        (d.method === 'card' && d.practice ? (d.approved ? '<p class="big-n" style="color:var(--g)">✓ Approved</p><p class="sub">Practice: no card was charged. ' + (d.rto ? 'Receipt emailed to you (' + esc(d.rto) + ').' : 'Sending the practice receipt…') + ' Next, End Job.</p>' : '<p><button type="button" class="cta wide" data-ppay="1">Pay ' + money(d.total) + ' Now</button></p><p class="sub">Practice: hand them the phone, or tap below as if they tapped their card. Nothing is charged.</p><p><button type="button" class="cta2 wide" data-ppay="1">Tap to Pay (practice)</button></p>')
+          : d.method === 'card' ? (d.pay ? '<p><a class="cta wide" style="display:block" target="_blank" rel="noopener" href="' + esc(d.pay) + '">Pay ' + money(d.total) + ' Now</a></p><p class="sub">Tap it and hand them your phone to enter their card.</p>' : '') + (d.emailed ? '<p>Pay link emailed to ' + esc(d.to || d.who) + '.</p>' : d.invoice ? '<p>The pay link email didn\'t go out, so take the card now.</p>' : '<p><b>Don\'t take the card yet.</b> Matthew will send them a pay link today.</p>') +
           (d.invoice ? '<p><b>Or tap their card:</b></p><ol class="tap"><li>Open the Jobber app</li><li>Invoices › #' + esc(d.invoice) + '</li><li>Collect payment › Tap to Pay</li></ol>' : '')
           : d.method === 'check' ? '<p>Check #' + esc(d.chk) + ' recorded. Hand it to Matthew for the bank.</p>' : '<p>Cash recorded. Hand it to Matthew for the bank.</p>') +
         (d.invoice ? '' : '<p class="sub">Matthew will finish the invoice.</p>') + (d.ck && clog(d.ck).length ? '' : '<p class="sub" style="margin-top:14px">Your hours next. About 20 seconds.</p>') + '</div>' + (d.ck ? clockCard(d.ck, 'bottom') : '');
@@ -372,8 +395,10 @@
       api({ type: 'crew_finish', job: x && x.kind === 'job' ? x.num : '', req: x && x.kind === 'req' ? x.rid : '', customer: who, lines: ls, method: c.pay, check: c.chk, email: c.pay === 'card' ? String(c.email || '').trim() : '' }).then(function (r) {
         busy = false;
         if (r && r.ok) {
-          DONE = { ck: ckey(x), label: x ? (x.kind === 'job' || x.jnum ? 'Job #' + (x.num || x.jnum) + ' ' : '') + who : who, who: who, total: r.total, method: r.method, invoice: r.invoice || '', emailed: !!r.emailed, rebuilt: !!r.rebuilt, chk: c.chk, pay: /^https:/.test(r.pay || '') ? r.pay : '', to: r.to || '' };
-          if (x) markFinished(x.id); c = freshCalc(); saveCalc(); go('done'); refreshToday(); return;
+          DONE = { practice: !!r.practice, lines: ls, ck: ckey(x), label: x ? (x.kind === 'job' || x.jnum ? 'Job #' + (x.num || x.jnum) + ' ' : '') + who : who, who: who, total: r.total, method: r.method, invoice: r.invoice || '', emailed: !!r.emailed, rebuilt: !!r.rebuilt, chk: c.chk, pay: /^https:/.test(r.pay || '') ? r.pay : '', to: r.to || '' };
+          if (x && !x.practice) markFinished(x.id); c = freshCalc(); saveCalc(); go('done'); refreshToday();
+          if (r.practice && r.method !== 'card') pracMail('paid'); // cash/check: paid on the spot, so the receipt follows right away
+          return;
         }
         if (r && r.auth === false) return signedOut();
         keep(); $('ferr').textContent = r && r.net ? 'No signal? Your numbers are saved on this phone. Try again in a minute.' : 'That didn\'t go through. Your numbers are saved. Try again, or text Matthew the total.';
@@ -386,6 +411,7 @@
     if (g('data-tab')) { go(g('data-tab')); if (g('data-tab') === 'hours') loadHours(); if (g('data-tab') !== 'hours' && LEAD && g('data-tab') !== 'rules') refreshToday(); return; }
     if (g('data-go')) { if (g('data-go') === 'pay' && b.disabled) return; return go(g('data-go')); }
     if (g('data-item')) return openItem(g('data-item'));
+    if (g('data-ppay')) { b.disabled = true; b.textContent = 'Processing…'; return setTimeout(function () { if (DONE) { DONE.approved = true; pracMail('paid'); } keep(); }, 1200); }
     if (g('data-clock')) { var cx = V === 'done' ? null : cur(); return clock(b, g('data-clock'), cx ? ckey(cx) : DONE && DONE.ck, cx ? (cx.kind === 'job' || cx.jnum ? 'Job #' + (cx.num || cx.jnum) + ' ' : '') + cx.first : DONE && DONE.label); }
     if (g('data-hours')) return openHours();
     if (g('data-meet') != null) { MEDIT = g('data-meet') || null; MHOME = !!(T && T.home); return keep(); }
@@ -412,7 +438,9 @@
     }); }
     if (g('data-requote')) { seed(cur()); return keep(); }
     if (g('data-reset')) return ask('Start over?', 'This clears the loads and add-ons for this job.', 'Yes, Start Over', function () { var x = cur(); if (x) seed(x); else { c = freshCalc('other'); saveCalc(); } keep(); });
-    if (g('data-load')) { var k = g('data-load'); if (k !== 'f') c.loads = c.loads.filter(function (o) { return o.k === 'f'; }); c.loads.push({ k: k, h: false }); c.loads.sort(function (p, q) { return (q.k === 'f') - (p.k === 'f'); }); }
+    // Tap a selected size again to unselect it (Full trailer keeps stacking; its ✕ removes one), then pick another (his call 12/17).
+    if (g('data-load') && g('data-load') !== 'f' && b.getAttribute('aria-pressed') === 'true') { var uk = g('data-load'), ui = -1; c.loads.forEach(function (o, i) { if (o.k === uk) ui = i; }); if (ui >= 0) c.loads.splice(ui, 1); }
+    else if (g('data-load')) { var k = g('data-load'); if (k !== 'f') c.loads = c.loads.filter(function (o) { return o.k === 'f'; }); c.loads.push({ k: k, h: false }); c.loads.sort(function (p, q) { return (q.k === 'f') - (p.k === 'f'); }); }
     else if (g('data-heavy') != null) { var o = c.loads[+g('data-heavy')]; if (o) o.h = !o.h; }
     else if (g('data-rm') != null) c.loads.splice(+g('data-rm'), 1);
     else if (g('data-xrm') != null) c.extra.splice(+g('data-xrm'), 1);
