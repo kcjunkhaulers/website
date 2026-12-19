@@ -25,7 +25,7 @@
   var EXTRAS = ADDONS.concat(SPECIALS);
   var TIER = [0, P.loads.q, P.loads.h, P.loads.t];
 
-  // Image files (img/<name>.jpg at full size, img/<name>-800.jpg for phones).
+  // Image files (img/<name>.webp at full size, img/<name>-800.webp for phones).
   var IMG = {
     s: { name: 'load-single-item', w: 1200, h: 675 },
     q: { name: 'load-quarter-trailer', w: 1200, h: 675 },
@@ -37,7 +37,7 @@
     flex: { name: 'load-bigger-than-one-trailer', w: 1200, h: 799 }
   };
 
-  var state = { load: null, qty: {}, sent: false, beds: 0, mil: false, matOne: '' }; // matOne: '' (not answered) | 'yes' | 'no'
+  var state = { load: null, qty: {}, sent: false, beds: 0, matOne: '' }; // matOne: '' (not answered) | 'yes' | 'no'
 
   var money = function (n) { return '$' + n.toLocaleString('en-US'); };
   var $ = function (id) { return document.getElementById(id); };
@@ -147,7 +147,8 @@
 
   (function initIdent() {
     var saved = K.loadLead();
-    if (saved && saved.email && (!hashCode || saved.code === hashCode)) {
+    // The #r= lookup returns first name + ZIP only (12/19 privacy fix), so a saved lead may have a code and no email.
+    if (saved && (saved.email || saved.code) && (!hashCode || saved.code === hashCode)) {
       showIdent({ code: saved.code || '', first: saved.first, name: saved.name || '', email: saved.email || '', zip: saved.zip || '' });
       return;
     }
@@ -158,8 +159,7 @@
       var first = r && r.ok && typeof r.first === 'string' ? K.firstName(r.first).slice(0, 40) : '';
       if (first) {
         var zip = typeof r.zip === 'string' && /^\d{5}$/.test(r.zip) ? r.zip : '';
-        var who = { code: hashCode, first: first, zip: zip,
-          name: typeof r.name === 'string' ? r.name.slice(0, 80) : '', email: typeof r.email === 'string' ? r.email.slice(0, 120) : '' };
+        var who = { code: hashCode, first: first, zip: zip, name: '', email: '' }; // the backend fills name + email from the code
         K.saveLead(who);
         showIdent(who);
         render(); // ZIP came from the lookup: re-price so the trip fee shows
@@ -224,14 +224,13 @@
 
   $('big-inc').addEventListener('click', function () { var b = state.beds; state.beds = b ? Math.min(14, b + 2) : 6; render(); });
   $('big-dec').addEventListener('click', function () { var b = state.beds; state.beds = b > 6 ? b - 2 : 0; render(); });
-  if ($('mil')) $('mil').addEventListener('click', function () { state.mil = !state.mil; render(); });
 
   function setImg(img, key, alt) {
     var m = IMG[key];
-    var full = 'img/' + m.name + '.jpg';
+    var full = 'img/' + m.name + '.webp';
     if (img.getAttribute('src') !== full) {
       img.src = full;
-      img.srcset = 'img/' + m.name + '-800.jpg 800w, ' + full + ' ' + m.w + 'w';
+      img.srcset = 'img/' + m.name + '-800.webp 800w, ' + full + ' ' + m.w + 'w';
       img.width = m.w; img.height = m.h;
     }
     img.alt = alt;
@@ -307,7 +306,6 @@
     if (!big && !chosen && (total > 0 || asked)) lines.shift();
     // Minimum charge: extras alone (e.g. one fridge) still cost at least a single-item pickup (prices.js loads.s).
     if (!onlyMat && !beyond && !big && !chosen && total > 0 && total < P.loads.s) { lines.push({ label: 'Minimum pickup (single item price)', amt: money(P.loads.s - total) }); total = P.loads.s; }
-    if (state.mil && !beyond && total > 0) { var disc = Math.round(total * 0.1); lines.push({ label: 'Military & first responder (10% off)', amt: '−' + money(disc) }); total -= disc; }
     var trip = window.KCJH_TRIP ? window.KCJH_TRIP(fZip.value) : null;
     if (trip && trip.tier && !beyond) {
       if (trip.ask) { asked = true; lines.push({ label: trip.label, amt: 'We confirm' }); }
@@ -376,9 +374,6 @@
     tot.classList.toggle('beyond', beyond);
     $('est-note').textContent = beyond ? "We've gotta see it to price it. Free on-site estimate, and the snacks are optional (but appreciated)." : 'Final price is confirmed on site before we start.';
 
-    // Military toggle
-    if ($('mil')) $('mil').setAttribute('aria-pressed', state.mil ? 'true' : 'false');
-
     // Bigger than a 3-bedroom house: switch the send form to the on-site estimate.
     if (beyond && !state.wasBeyond && !state.sent) setMode('onsite');
     state.wasBeyond = beyond;
@@ -390,6 +385,7 @@
   var err = $('quote-error');
   var submit = $('quote-submit');
   var sending = false;
+  var LOADED = Date.now();
   var mode = 'quote';
   var LABEL = { quote: 'Request My Quote', onsite: 'Request My Free Estimate' };
 
@@ -440,6 +436,9 @@
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     if (state.sent || sending) return;
+    // Spam check (12/19): the backend drops forms sent under 3 s after the page opened. A very fast real person just waits the rest.
+    var since = Date.now() - LOADED;
+    if (since < 3000) { setTimeout(function () { form.dispatchEvent(new Event('submit', { cancelable: true })); }, 3050 - since); return; }
     if (identPending) return fail('One sec, still loading your details. Try again in a moment.', null);
     var c = current;
     var onsite = mode === 'onsite';
@@ -489,7 +488,9 @@
     EXTRAS.forEach(function (a) { addons[a.id] = state.qty[a.id] || 0; });
     var code = ident ? ident.code : '';
     var payload = { type: onsite ? 'onsite' : 'quote', code: code };
-    if (!code) { payload.name = name || ''; payload.email = email || ''; }
+    // 12/19: send name + email whenever this phone knows them, so the quote still lands if the lead post was lost.
+    payload.name = name || (ident && ident.name) || ''; payload.email = email || (ident && ident.email) || '';
+    if (!payload.name) delete payload.name; if (!payload.email) delete payload.email;
     if (phone) payload.phone = phone;
     payload.reach = reach;
     payload.address = { street: street, city: city, zip: zip };
@@ -498,17 +499,27 @@
     payload.bigTier = c.big;
     payload.addons = addons;
     if (c.askOne) payload.matOne = state.matOne || 'unanswered'; // backend prices "unanswered" as No
-    if (!onsite) payload.military = state.mil;
     payload.notes = fNotes.value.trim();
     payload.lines = c.lines.map(function (ln) { return { label: ln.label, amt: ln.amt }; });
     payload.total = c.totalText;
     payload.website = fHp ? fHp.value : '';
+    payload.ts = Date.now() - LOADED; // ms the form was open
     payload.src = SRC;
     payload.visitor = window.KCJH_TRAFFIC ? window.KCJH_TRAFFIC.visitor() : '';
     if (photos.length) payload.photos = photos.slice(0, MAX_PHOTOS);
 
     sending = true;
     submit.disabled = true;
+    var first0 = ident ? ident.first : K.firstName(name);
+    var thanksUrl = 'thanks.html?t=' + (onsite ? 'onsite' : 'quote') + '&n=' + encodeURIComponent(first0 || '') + (onsite ? '' : '&total=' + encodeURIComponent(c.totalText || '') + '&r=' + reach);
+    // 12/19 speed fix: save it, pulse the button, go straight to the thank-you page (it does the sending).
+    if (K.queue && K.queue(payload)) {
+      state.sent = true;
+      submit.textContent = 'Sent ✓';
+      submit.classList.add('pulse-ok');
+      setTimeout(function () { location.href = thanksUrl + '&q=1'; }, 350);
+      return;
+    }
     submit.textContent = 'Sending…';
 
     K.send(payload).then(function (res) {
@@ -544,7 +555,7 @@
     setTimeout(function () {
       ['s', 'q', 'h', 't', 'f', 'big', 'flex'].forEach(function (k) {
         var im = new Image();
-        im.src = 'img/' + IMG[k].name + (small ? '-800' : '') + '.jpg';
+        im.src = 'img/' + IMG[k].name + (small ? '-800' : '') + '.webp';
       });
     }, 1200);
   });

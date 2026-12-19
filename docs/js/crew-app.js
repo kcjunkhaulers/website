@@ -21,7 +21,7 @@
   function isPrac(d) { return d.req === PRAC || d.rid === PRAC || d.key === 'R' + PRAC || (d.type === 'crew_finish' && d.customer === 'Practice' && !d.job && !d.req); }
   function fake(d) {
     var r = { ok: true };
-    if (d.type === 'crew_finish') { var t = (d.lines || []).reduce(function (a, l) { return a + l[1] * l[2]; }, 0); r = { ok: true, total: t, method: d.method, invoice: 'PRACTICE', emailed: false, pay: d.method === 'card' ? 'practice' : '', practice: true }; }
+    if (d.type === 'crew_finish') { var t = (d.lines || []).reduce(function (a, l) { return a + l[1] * l[2]; }, 0); r = { ok: true, total: t, method: d.method, invoice: 'PRACTICE', lines: d.lines || [], emailed: false, pay: d.method === 'card' ? 'practice' : '', practice: true }; }
     if (d.type === 'crew_clock') {
       var L = PCLOCK[d.key] = PCLOCK[d.key] || [], o = L.filter(function (e) { return e.me && e.open; })[0], n = new Date(), hm = ('0' + n.getHours()).slice(-2) + ('0' + n.getMinutes()).slice(-2);
       if (d.act === 'start' && !o) L.push({ who: 'You (practice)', start: hm, end: '', hrs: null, me: true, open: true });
@@ -58,7 +58,7 @@
   var DONE = null;         // last finish result
   var busy = false;
   var c = null;            // calculator state (saved on this phone)
-  function freshCalc(key) { return { key: key || '', loads: [], extra: [], adds: {}, trip: 0, haz: false, haznote: '', demo: 0, demonote: '', disc: 0, dnote: '', pay: '', chk: '', cust: '', email: '' }; }
+  function freshCalc(key) { return { key: key || '', loads: [], extra: [], adds: {}, trip: 0, haz: false, haznote: '', demo: 0, demonote: '', disc: 0, dnote: '', mil: false, pay: '', chk: '', cust: '', email: '' }; }
   function loadCalc() { try { c = JSON.parse(localStorage.getItem(CKEY) || 'null'); } catch (e) { c = null; } if (!c || !Array.isArray(c.loads)) c = freshCalc(); }
   function saveCalc() { try { localStorage.setItem(CKEY, JSON.stringify(c)); } catch (e) {} }
   function finishedToday() { try { var f = JSON.parse(localStorage.getItem(FKEY) || '{}'); return f.day === dayKey() ? f.ids || [] : []; } catch (e) { return []; } }
@@ -100,11 +100,16 @@
       if (/^electronics/i.test(n)) { c.adds.tv = (c.adds.tv || 0) + q; return; }
       if (/^stairs/i.test(n)) { c.adds.st = (c.adds.st || 0) + q; return; }
       if (/^trip fee/i.test(n) && p > 0) { c.trip = p; return; }
+      if (/^military discount/i.test(n)) { c.mil = true; return; } // recomputed from the toggle below
       c.extra.push([n, q, p]); // e.g. "Mattress pickup" $99, "1.75 trailers"; $0 'price on site' + negative lines stay visible
     });
     c.loads.sort(function (a, b) { return (b.k === 'f') - (a.k === 'f'); });
     saveCalc();
   }
+  // Military / first responder 10% off (moved off the website 12/19; crew lead only). 10% of everything but the trip fee,
+  // whole dollars. The backend (crewFinish_) does the same math again and never trusts this number.
+  var MIL = 'Military discount 10%';
+  function milOff(ls) { var b = Math.round(ls.filter(function (l) { return !/^trip fee/i.test(l[0]) && l[0] !== MIL; }).reduce(function (t, l) { return t + l[1] * l[2]; }, 0) * 100) / 100; return b > 0 ? Math.round(b * 0.1) : 0; }
   function lines() {
     var out = c.extra.slice();
     c.loads.forEach(function (x) { var l = ld(x.k); out.push([l[1], 1, l[2]]); if (x.h) out.push(['Heavy material (' + l[1] + ')', 1, O.heavyPerLoad]); });
@@ -116,6 +121,7 @@
     var sub = out.reduce(function (t, l) { return t + l[1] * l[2]; }, 0);
     var pct = Math.min(100, Math.max(0, +c.disc || 0));
     if (pct > 0 && sub > 0) out.push(['Discount ' + pct + '%' + (c.dnote ? ' (' + c.dnote + ')' : ''), 1, -Math.round(sub * pct) / 100]);
+    if (c.mil) { var off = milOff(out); if (off > 0) out.push([MIL, 1, -off]); }
     if (+c.trip > 0) { var t = TRIPS.filter(function (x) { return x[0] === +c.trip; })[0]; out.push([t ? t[1] : 'Trip fee', 1, +c.trip]); }
     return out;
   }
@@ -299,9 +305,10 @@
         c.loads.map(function (o, i) { var l = ld(o.k); return '<div class="ld"><span>' + esc(l[1]) + (o.h ? ' + heavy' : '') + '</span><span class="bt"><button type="button" class="sm' + (o.h ? ' on' : '') + '" data-heavy="' + i + '" aria-pressed="' + !!o.h + '">Heavy</button><button type="button" class="sm" data-rm="' + i + '" aria-label="Remove ' + esc(l[1]) + '">✕</button></span></div>'; }).join('') +
         '<p class="sub" style="margin:10px 0 0">Full trailers stack. A smaller size replaces the last partial load. Heavy = rocks, concrete, dirt, brick: +' + money(O.heavyPerLoad) + ' per load.</p></div>' +
         '<div class="card"><div class="lbl">Add-ons</div>' + ADDS.map(function (a) { var n = +c.adds[a[0]] || 0; return '<div class="step"><span>' + esc(a[1]) + '<small>' + money(a[2]) + (a[3] ? ' · ' + a[3] : '') + '</small></span><span class="n"><button type="button" class="sm" data-add="' + a[0] + '" data-d="-1" aria-label="One less ' + esc(a[1]) + '">−</button><b aria-live="polite">' + n + '</b><button type="button" class="sm" data-add="' + a[0] + '" data-d="1" aria-label="One more ' + esc(a[1]) + '">+</button></span></div>'; }).join('') + '</div>' +
+        '<div class="card"><label class="step" style="cursor:pointer;margin:0"><span>Military / first responder 10% off<small>Ask for ID. Not on the trip fee. Shows on the invoice.</small></span><input type="checkbox" id="cmil"' + (c.mil ? ' checked' : '') + '></label></div>' +
         '<details class="card more"' + (c.trip || c.disc || c.haz || c.demo ? ' open' : '') + '><summary>Trip fee, discount, special</summary>' +
         '<label class="fld">Trip fee<select id="ctrip">' + TRIPS.map(function (t) { return '<option value="' + t[0] + '"' + (+c.trip === t[0] ? ' selected' : '') + '>' + esc(t[1]) + (t[0] ? ' · ' + money(t[0]) : '') + '</option>'; }).join('') + '</select></label>' +
-        '<div class="pair"><label class="fld">Discount %<input id="cdisc" type="number" inputmode="numeric" min="0" max="100" value="' + (+c.disc || '') + '"></label><label class="fld">Reason' + (+c.disc ? ' (required)' : '') + '<input id="cdnote" type="text" maxlength="60" placeholder="e.g. Veteran" value="' + esc(c.dnote) + '"' + (warn ? ' aria-invalid="true"' : '') + '></label></div>' +
+        '<div class="pair"><label class="fld">Discount %<input id="cdisc" type="number" inputmode="numeric" min="0" max="100" value="' + (+c.disc || '') + '"></label><label class="fld">Reason' + (+c.disc ? ' (required)' : '') + '<input id="cdnote" type="text" maxlength="60" placeholder="e.g. Repeat customer" value="' + esc(c.dnote) + '"' + (warn ? ' aria-invalid="true"' : '') + '></label></div>' +
         (warn ? '<p class="err" role="alert" style="margin-top:8px">Add a reason for the discount.</p>' : '') +
         '<label class="step" style="cursor:pointer;margin-top:6px"><span>Hazardous condition +' + O.hazardousPct + '%<small>hoarding, black mold, animal waste, soiled items</small></span><input type="checkbox" id="chaz"' + (c.haz ? ' checked' : '') + '></label>' +
         (c.haz ? '<label class="fld">What (shows on the invoice)<input id="chaznote" type="text" maxlength="60" value="' + esc(c.haznote) + '"></label>' : '') +
@@ -427,10 +434,10 @@
     var x = cur(), ls = lines(), tot = total(ls), who = x ? x.first : c.cust;
     ask('Finish ' + (who || 'this job') + ' for ' + money(tot) + '?', (c.pay === 'card' ? 'Card. We email them the invoice with a pay link.' : c.pay === 'check' ? 'Check #' + c.chk + '.' : 'Cash.') + (x && x.inv ? ' Invoice #' + x.inv.num + ' gets these lines.' : ''), 'Yes, Finish', function () {
       busy = true; keep();
-      api({ type: 'crew_finish', job: x && x.kind === 'job' ? x.num : '', req: x && x.kind === 'req' ? x.rid : '', customer: who, lines: ls, method: c.pay, check: c.chk, email: c.pay === 'card' ? String(c.email || '').trim() : '' }).then(function (r) {
+      api({ type: 'crew_finish', job: x && x.kind === 'job' ? x.num : '', req: x && x.kind === 'req' ? x.rid : '', customer: who, lines: ls, military: !!c.mil, method: c.pay, check: c.chk, email: c.pay === 'card' ? String(c.email || '').trim() : '' }).then(function (r) {
         busy = false;
         if (r && r.ok) {
-          DONE = { practice: !!r.practice, lines: ls, ck: ckey(x), label: x ? (x.kind === 'job' || x.jnum ? 'Job #' + (x.num || x.jnum) + ' ' : '') + who : who, who: who, total: r.total, method: r.method, invoice: r.invoice || '', emailed: !!r.emailed, rebuilt: !!r.rebuilt, chk: c.chk, pay: /^https:/.test(r.pay || '') ? r.pay : '', to: r.to || '' };
+          DONE = { practice: !!r.practice, lines: Array.isArray(r.lines) ? r.lines : ls, ck: ckey(x), label: x ? (x.kind === 'job' || x.jnum ? 'Job #' + (x.num || x.jnum) + ' ' : '') + who : who, who: who, total: r.total, method: r.method, invoice: r.invoice || '', emailed: !!r.emailed, rebuilt: !!r.rebuilt, chk: c.chk, pay: /^https:/.test(r.pay || '') ? r.pay : '', to: r.to || '' };
           if (x && !x.practice) markFinished(x.id); c = freshCalc(); saveCalc(); go('done'); refreshToday();
           if (r.practice && r.method !== 'card') pracMail('paid'); // cash/check: paid on the spot, so the receipt follows right away
           return;
@@ -499,6 +506,7 @@
     else if (id === 'cdisc') c.disc = Math.min(100, Math.max(0, Math.round(+t.value || 0)));
     else if (id === 'ctrip') c.trip = +t.value || 0;
     else if (id === 'chaz') c.haz = t.checked;
+    else if (id === 'cmil') c.mil = t.checked;
     else return;
     saveCalc();
     if (e.type === 'change' || t.type === 'number' || id === 'cchk' || id === 'ccust' || id === 'cdnote') { // refresh the total + button without losing the keyboard
@@ -542,16 +550,22 @@
   /* ---------- sign-in, profile, data ---------- */
   var LEADS = ['KCJH-001', 'KCJH-002', 'TESTCREW-LEAD', 'TEST-LEAD']; // server checks again
   var initials = function (n) { return String(n || '').trim().split(/\s+/).map(function (w) { return w.charAt(0); }).slice(0, 2).join('').toUpperCase() || '?'; };
-  function signedOut() { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); show('out'); }
+  // 12/19 speed fix: keep the last profile + jobs on this phone (tied to this sign-in) so the
+  // screen shows instantly, then refresh from the backend in the background.
+  var XKEY = 'kcjh_crewcache';
+  function cacheGet() { try { var c = JSON.parse(localStorage.getItem(XKEY) || 'null'); return c && c.s === getS() ? c : null; } catch (e) { return null; } }
+  function cachePut(k, v) { try { var c = cacheGet() || { s: getS() }; c[k] = v; c.at = Date.now(); localStorage.setItem(XKEY, JSON.stringify(c)); } catch (e) {} }
+  function signedOut() { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); localStorage.removeItem(XKEY); show('out'); }
   function refreshToday() {
     if (!LEAD) return;
     api({ type: 'crew_today' }).then(function (r) {
       if (r && r.auth === false) return signedOut();
       T = r && r.ok ? { jobs: r.jobs || [], reqs: r.reqs || [], arch: r.arch || [], shifts: r.shifts || [], home: r.home || '', clock: r.clock || {}, err: r.err } : { jobs: [], reqs: [], shifts: [], home: '', err: 1 };
+      if (r && r.ok) cachePut('T', T);
       if (/today|jobs/.test(V)) keep();
     });
   }
-  function render(d) {
+  function render(d, fromCache) {
     D = d; LEAD = LEADS.indexOf(String(d.kcjhId || '').trim().toUpperCase()) >= 0;
     var me = d.profile || { name: d.first };
     $('ini').textContent = $('ini2').textContent = initials(me.name);
@@ -561,11 +575,21 @@
     $('pob').textContent = me.onboarded ? 'Complete' : 'Not finished yet';
     $('obBtn').innerHTML = !me.onboarded && d.onboarding ? '<a class="cta wide" target="_blank" rel="noopener" href="' + esc(d.onboarding) + '">Finish Onboarding</a>' : '';
     show('in'); draw();
-    refreshToday();
+    if (!fromCache) cachePut('D', d);
   }
   function load() {
     if (!getS()) return signedOut();
-    api({ type: 'crew_data' }).then(function (d) { if (!d || !d.ok) return d && d.net ? ($('loading').textContent = 'No signal. Pull down to try again.') : signedOut(); render(d); });
+    var c = cacheGet();
+    if (c && c.D && Date.now() - c.at < 7 * 864e5) { // instant: last saved screen, then fresh data below
+      if (c.T && T === null) T = c.T;
+      render(c.D, true);
+      if (LEAD) refreshToday(); // start the jobs refresh now, alongside crew_data
+    }
+    api({ type: 'crew_data' }).then(function (d) {
+      if (!d || !d.ok) { if (d && d.net) { if (!c) $('loading').textContent = 'No signal. Pull down to try again.'; return; } return signedOut(); }
+      var wasLead = LEAD; render(d);
+      if (!(c && c.D && wasLead && LEAD)) refreshToday();
+    });
   }
   function err(id, m) { $(id).textContent = m || ''; $(id).hidden = !m; }
   var okEmail = function (v) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v); };
@@ -606,7 +630,8 @@
     });
   });
   $('chpw').addEventListener('click', function () { show('setpw'); $('pw1').focus(); });
-  $('signout').addEventListener('click', signedOut);
+  // Sign Out also ends the session on the server (best effort, 12/19), so a copied token stops working.
+  $('signout').addEventListener('click', function () { var s = getS(); if (s) post({ type: 'crew_logout', s: s }); signedOut(); });
   $('me').addEventListener('click', function () { history.pushState({ v: V, k: c.key }, ''); show('prof'); window.scrollTo(0, 0); });
   $('profBack').addEventListener('click', function () { show('in'); draw(); });
 

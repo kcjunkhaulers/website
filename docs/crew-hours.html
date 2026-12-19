@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Log Hours | KC Junk Haulers</title>
+<html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Log Hours | KC Junk Haulers</title>
 <link rel="stylesheet" href="css/base.css?v=1">
 <style>
 :root{--g:#1F3324;--g2:#2C4733;--s:#5E7353;--o:#A04714;--c:#F6F1E7;--ink:#1A1A1A;--mute:#7A7F78;--line:#E4E0D6;--field:#FAF8F3}
@@ -84,7 +84,7 @@ textarea{width:100%;margin-top:8px;font-size:16px;padding:12px;border:1.5px soli
 .x{border:0;background:#ECE9E1;color:var(--g);font:700 14px Inter,Arial,sans-serif;border-radius:999px;padding:9px 14px;cursor:pointer}
 </style></head><body>
 <a class="skip-link" href="#main">Skip to content</a>
-<div class="top"><img src="img/logo-kc-junk-haulers-wide.png" alt="KC Junk Haulers"><button class="x" id="close" type="button">Close</button></div>
+<div class="top"><img src="img/logo-kc-junk-haulers-wide.webp" alt="KC Junk Haulers"><button class="x" id="close" type="button">Close</button></div>
 <div class="hero" id="hero"><div class="tx"><h1 id="hi"></h1><p id="sub">Log your hours</p></div></div>
 <main id="main" tabindex="-1">
 <div id="form">
@@ -108,7 +108,7 @@ textarea{width:100%;margin-top:8px;font-size:16px;padding:12px;border:1.5px soli
 <div class="cal-bg" id="calbg"><div class="cal"><div class="cal-h"><button type="button" id="calprev">&lsaquo;</button><b id="calt"></b><button type="button" id="calnext">&rsaquo;</button></div><div class="cal-w"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div><div class="cal-g" id="calg"></div></div></div>
 <div class="cal-bg" id="padbg"><div class="cal"><div class="padh"><span id="padl"></span><b id="padv"></b></div><div class="pad" id="pad"><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="del">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="ok">Done</button></div><p class="padhint">Type like 930 for 9:30, then pick AM or PM.</p></div></div>
 <div class="bar" id="bar"><div class="tot"><small id="tl">0 hrs</small><b id="tp">$0.00</b></div><button class="go" id="go">Submit</button></div>
-<script src="js/config.js?v=7"></script>
+<script src="js/config.js?v=10"></script>
 <script>
 var Q = new URLSearchParams(location.search);
 var SKEY = 'kcjh_crew', SESSION = localStorage.getItem(SKEY) || sessionStorage.getItem(SKEY);
@@ -259,7 +259,7 @@ el('go').onclick = function(){
   var fail = function(m){ btn.disabled = false; btn.textContent = 'Submit'; el('err').style.display = 'block'; el('err').textContent = m; };
   fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'crew_hours', s: SESSION, days: out, notes: el('notes').value }) })
     .then(function (x) { return x.json(); }).then(function (r) {
-      if (!r || !r.ok) return fail(r && r.auth === false ? 'You were signed out. Close this, sign in again, and resend.' : r && r.error === 'date' ? 'One of the dates is too far back or ahead. Check the dates.' : r && r.error === 'hours' ? 'One day has 0 or more than 16 hours. Check the times.' : 'That didn\'t go through. Try again in a minute.');
+      if (!r || !r.ok) return fail(r && r.auth === false ? 'You were signed out. Close this, sign in again, and resend.' : r && r.error === 'date' ? 'One of the dates is too far back or ahead. Check the dates.' : r && r.error === 'hours' ? 'One day has 0 or more than 16 hours. Check the times.' : r && r.error === 'overlap' ? (r.day ? r.day + ' overlaps' : 'One day overlaps') + ' hours you already logged (or your Start/End Job times). Check the times.' : 'That didn\'t go through. Try again in a minute.');
       done(r);
     }, function () { fail('No signal? Your times are still here. Try again in a minute.'); });
 };

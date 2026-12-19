@@ -421,3 +421,35 @@ img{height:auto}
 /* 12/10 launch blocker: AI images are labeled as illustrations */
 .illus-note{margin:6px 0 0;font-size:12px;opacity:.85;text-align:center;color:inherit}
 .form-note a{color:inherit;text-decoration:underline}
+/* 12/19 speed + feel pass */
+@keyframes pulseOk{0%{transform:scale(1);box-shadow:0 0 0 0 rgba(31,51,36,.55)}45%{transform:scale(1.04)}100%{transform:scale(1);box-shadow:0 0 0 16px rgba(31,51,36,0)}}
+.btn.pulse-ok{background:#1F3324;animation:pulseOk .45s ease-out;opacity:1}
+@media (prefers-reduced-motion:reduce){.btn.pulse-ok{animation:none}}
+.send-fail{margin:16px 0;padding:14px 16px;border:2px solid #A04714;border-radius:10px;background:#FBEBDD}
+.send-fail p{margin:0 0 10px}
+.mbar{display:none}
+@media (max-width:899px){
+  .mbar{display:flex;gap:8px;position:fixed;left:0;right:0;bottom:0;z-index:50;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(246,241,231,.97);box-shadow:0 -4px 16px rgba(0,0,0,.12)}
+  .mbar a{flex:1;display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:10px;font-weight:700;font-size:17px;text-decoration:none}
+  .mbar-call{color:#1F3324;border:2px solid #1F3324;background:#fff}
+  .mbar-quote{color:#fff;background:#A04714}
+  body.has-mbar{padding-bottom:72px}
+}
+/* Header: quiet phone + Join the crew links under the chip (owner 12/18) */
+.header-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.header-links{display:flex;gap:14px;align-items:center}
+.site-header .header-links a{display:inline-block;font-size:13px;font-weight:600;color:rgba(246,241,231,.85);text-decoration:none;padding:2px 0;white-space:nowrap}
+.site-header .header-links a:hover{color:#F6F1E7;text-decoration:underline}
+.site-header .header-links a:focus-visible{outline:2px solid #F6F1E7;outline-offset:2px;border-radius:3px}
+@media (max-width:520px){.header-links{gap:10px}.site-header .header-links a{font-size:12px}}
+/* 12/19 lead form on SEO pages (light background) */
+.lead-box{margin:18px 0 26px;padding:20px 18px;border-radius:16px;background:#1F3324;color:#F6F1E7;box-shadow:0 10px 28px rgba(31,51,36,.18);max-width:560px}
+.lead-box .lead-h{margin:0 0 4px;color:#F6F1E7;font-size:24px}
+.lead-box .lead-sub{margin:0 0 12px;font-size:15px;opacity:.9}
+.lead-box .card-form{padding:16px;color:#1F3324}
+.lead-box .reach{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:10px 16px;font-size:14px}
+.lead-box .reach legend{font-weight:700;margin-bottom:4px}
+.lead-box .reach-note,.lead-box .form-note{font-size:12px;color:#5B6157}
+.lead-box .thanks{display:flex;flex-direction:column;gap:4px;color:#1F3324}
+.lead-box .thanks[hidden]{display:none}
+.lead-box .form-error{color:#A04714;font-weight:600;margin:0}

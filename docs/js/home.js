@@ -18,6 +18,7 @@
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   var SRC = K.landingSrc();
   var sending = false;
+  var LOADED = Date.now();
 
   // "Get My Free Quote" links jump back to the form and focus the first field.
   Array.prototype.forEach.call(document.querySelectorAll(".js-to-form"), function (a) {
@@ -36,6 +37,9 @@
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     if (sending) return;
+    // Spam check (12/19): the backend drops forms sent under 3 s after the page opened. A very fast real person just waits the rest.
+    var since = Date.now() - LOADED;
+    if (since < 3000) { setTimeout(function () { form.dispatchEvent(new Event("submit", { cancelable: true })); }, 3050 - since); return; }
     var name = fName.value.trim();
     var email = fEmail.value.trim();
     var zip = fZip.value.replace(/\D/g, "").slice(0, 5);
@@ -56,36 +60,25 @@
     err.hidden = true;
     sending = true;
     btn.disabled = true;
-    btn.textContent = "Sending…";
-
-    K.send({
-      type: "lead",
-      name: name,
-      email: email,
-      zip: zip,
-      phone: digits,
-      reach: reach,
-      src: SRC,
-      visitor: window.KCJH_TRAFFIC ? window.KCJH_TRAFFIC.visitor() : "",
-      page: "home",
-      website: fHp ? fHp.value : ""
-    }).then(function (res) {
-      if (!res || !res.ok) {
-        sending = false;
-        btn.disabled = false;
-        btn.textContent = "Get My Free Quote";
-        err.textContent = K.SUPPORT;
-        err.hidden = false;
-        return;
-      }
-      var code = typeof res.code === "string" && /^[A-Za-z0-9_-]{4,32}$/.test(res.code) ? res.code : "";
-      K.saveLead({ code: code, first: K.firstName(name), name: name, email: email, zip: zip });
-      btn.hidden = true;
-      thanks.hidden = false;
-      thanks.focus();
-      setTimeout(function () {
-        location.href = "quote.html" + (code ? "#r=" + code : "");
-      }, 900);
-    });
+    // 12/19 instant: the page makes the quote code itself, saves + sends the lead in the background
+    // (keepalive survives the page change; the outbox resends it from the quote page if it was lost),
+    // and opens the quote page right away.
+    var CH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", code = "", rnd = new Uint8Array(16);
+    (window.crypto || window.msCrypto).getRandomValues(rnd);
+    for (var i = 0; i < 16; i++) code += CH.charAt(rnd[i] % 32);
+    var payload = {
+      type: "lead", cid: code,
+      name: name, email: email, zip: zip, phone: digits, reach: reach,
+      src: SRC, visitor: window.KCJH_TRAFFIC ? window.KCJH_TRAFFIC.visitor() : "",
+      page: (location.pathname.split("/").pop() || "index.html").replace(/\.html$/, "") || "home",
+      website: fHp ? fHp.value : "", ts: Date.now() - LOADED
+    };
+    K.queue(payload);
+    K.sendKeep(payload);
+    K.saveLead({ code: code, first: K.firstName(name), name: name, email: email, zip: zip });
+    btn.textContent = "Got it ✓";
+    btn.classList.add("pulse-ok");
+    thanks.hidden = false;
+    setTimeout(function () { location.href = "quote.html#r=" + code; }, 700);
   });
 })();
