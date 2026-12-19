@@ -188,7 +188,7 @@
   function cur() { return c.key && c.key !== 'other' ? byId(c.key) : null; }
 
   /* ---------- views ---------- */
-  function show(id) { ['out', 'in', 'loading', 'setpw', 'prof'].forEach(function (x) { $(x).hidden = x !== id; }); $('dock').hidden = id !== 'in'; $('me').hidden = !(id === 'in' || id === 'prof'); }
+  function show(id) { ['out', 'in', 'loading', 'setpw', 'prof', 'onb'].forEach(function (x) { $(x).hidden = x !== id; }); $('dock').hidden = id !== 'in'; $('me').hidden = !(id === 'in' || id === 'prof'); }
   function tabOf(v) { return { est: 'today', price: 'today', pay: 'today', done: 'today' }[v] || v; }
   // Each screen is a step the browser's own back arrow can return to (12/17).
   var JMSG = '', JMSGT = 0; // last archive / put-back result from Jobber, shown on Jobs for 30 s
@@ -252,6 +252,7 @@
         return [h, '<button type="button" class="cta2" data-go="jobs">All Jobs</button><button type="button" class="cta" data-item="other">Price a Job</button>'];
       }
       var m = (D.mine || [])[0], h2 = '<h1>Hi ' + esc(first()) + '</h1>';
+      if (!onb()) return [h2 + obCard(), '<button type="button" class="cta" data-onbstart="1">Start Onboarding</button>'];
       if (!m) return [h2 + '<div class="card today"><div class="lbl">Your next job</div><p style="margin:8px 0 0;font-size:17px">None yet. Open jobs go first come, first served.</p></div>', '<button type="button" class="cta" data-go="jobs">See Open Jobs' + (D.open && D.open.length ? ' (' + D.open.length + ')' : '') + '</button>'];
       h2 += '<div class="card today"><div class="lbl">Your next job · ' + esc(m.date) + '</div><div class="time">' + esc(m.start) + '</div><div class="who">' + esc(m.area) + (m.pay ? ' · ' + esc(m.pay) : '') + '</div>' +
         '<a class="addr" target="_blank" rel="noopener" href="' + esc(m.meet ? mapUrl(m.meet) : '#') + '"' + (m.meet ? '' : ' aria-disabled="true"') + '><span><small>Meet point</small><b>' + esc(m.meet || 'We\'ll text it to you') + '</b></span>' + (m.meet ? '<span class="go">Map ›</span>' : '') + '</a>' +
@@ -280,7 +281,7 @@
       }
       var mine = (D.mine || []), open = (D.open || []);
       h += '<div class="sec">My shifts</div>' + (mine.length ? mine.map(function (j) { return shift(j, true); }).join('') : '<div class="empty">No shifts yet.</div>');
-      h += '<div class="sec">Open shifts: first tap gets it</div>' + (open.length ? open.map(function (j) { return shift(j, false); }).join('') : '<div class="empty">None right now. We email the crew the moment one opens.</div>');
+      h += '<div class="sec">Open shifts: first tap gets it</div>' + (!onb() ? obCard() : open.length ? open.map(function (j) { return shift(j, false); }).join('') : '<div class="empty">None right now. We email the crew the moment one opens.</div>');
       return [h];
     },
     // What the customer was quoted, first. The calculator only opens from "Change Price" (his call 12/17).
@@ -358,22 +359,32 @@
         '<div class="card"><div class="lbl">History</div>' + (HOURS === null ? '<p class="sub" style="margin:8px 0 0">Loading your hours…</p>' : HOURS === false ? '<p class="sub" style="margin:8px 0 0">Couldn\'t load your hours. Try again in a minute.</p>' : !HOURS.length ? '<p class="sub" style="margin:8px 0 0">No hours yet. Tap Log My Hours after each job.</p>' :
           HOURS.map(function (x) { return '<details class="wk"><summary><span><b>' + esc(x.label) + '</b><small>' + esc(x.hrs) + ' hrs</small></span><span class="r"><b>$' + esc(x.pay) + '</b><span class="chip ' + (x.paid ? 'pd">Paid' : 'wn">Pending') + '</span></span></summary>' +
             x.days.map(function (y) { return '<div class="wkd"><span>' + esc(y.label) + (y.time ? '<small>' + esc(y.time) + '</small>' : '') + '</span><span>' + esc(y.hrs) + ' hrs · $' + esc(y.pay) + '</span></div>'; }).join('') + '</details>'; }).join('')) + '</div>' +
-        '<p class="sub">$20/hr from job start on site (crew lead: from trailer check) until the crew lead releases you. The 30-min lunch and driving your own car are unpaid. Paid weekly by direct deposit: Monday-Sunday hours go out the next Monday.</p>';
+        '<p class="sub">$20/hr for the hours you log. ' + esc((D && D.payLine) || PAY_LINE) + '</p>';
       return [h, '<button type="button" class="cta" data-hours="1">Log My Hours</button>'];
     },
     rules: function () {
       return ['<h1>Rules</h1><div class="card"><ol class="rules">' +
         '<li>Wear the gear: gloves, closed-toe work boots, safety glasses, and an N95 mask for dust or mold.</li>' +
-        '<li>Phone away in front of customers. Careful with walls and floors, and sweep up at the end.</li>' +
+        '<li>Protect customers\' walls, floors and doorways. Report any damage right away.</li>' +
         '<li>Team-lift anything over about 50 lb. Dolly and straps for appliances.</li>' +
         '<li>No alcohol, drugs or impairment on the job or while driving for a job.</li>' +
         '<li>No hazardous materials (paint, chemicals, propane, asbestos, needles, biohazards). Stop and call the crew lead.</li>' +
         '<li>Never take items home without asking. Once we haul it, it\'s the company\'s.</li>' +
         '<li>Follow traffic laws. Load trailers safely and strapped.</li>' +
         '<li>Report any injury, near miss or property damage to the crew lead right away.</li></ol></div>' +
-        '<p class="sub">From the Contractor Agreement, Section 4.</p>'];
+        '<p class="sub">Safety rules from your signed crew agreement.</p>'];
     }
   };
+  /* ---------- onboarding gate (12/19): no claims or job alerts until the paperwork is signed ---------- */
+  var PAY_LINE = 'Paid every Friday by direct deposit for the prior week\'s approved hours (Mon–Sun). If Friday is a bank holiday, pay arrives Thursday.';
+  function onb() { return !!(D && D.profile && D.profile.onboarded); }
+  function obCard() { return '<div class="card today"><div class="lbl">Finish onboarding first</div><p style="margin:8px 0 0;font-size:17px">Sign your crew paperwork to claim jobs and get job alerts. About 10 minutes, right here.</p></div>'; }
+  function startOnb() {
+    if (!window.KCJH_ONB) return;
+    show('onb'); $('me').hidden = true;
+    window.KCJH_ONB.open({ el: $('onbv'), api: api, onClose: function (out) { if (out) return signedOut(); show('in'); draw(); }, onDone: function () { show('loading'); load(); go('jobs'); } });
+  }
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-onbstart]'); if (b) { e.preventDefault(); startOnb(); } });
   // Only the owner archives straight from the list; a crew lead opens the request first (his call 12/17).
   var OWNER = function () { return /^KCJH-001$/i.test(String((D && D.kcjhId) || '').trim()); };
   function reqRow(x) {
@@ -523,6 +534,7 @@
     b.disabled = true; b.textContent = 'Claiming…';
     api({ type: 'crew_claim', id: id }).then(function (r) {
       if (r && r.auth === false) return signedOut();
+      if (r && r.error === 'onboard') { b.textContent = 'Finish onboarding first'; return startOnb(); }
       b.textContent = r && r.ok ? 'You\'re on!' : r && r.net ? 'No signal, checking…' : 'Taken'; setTimeout(load, 1000);
     });
   }
@@ -575,8 +587,8 @@
     $('pname').textContent = me.name || d.first || '';
     $('pid').textContent = d.kcjhId ? 'Crew ' + d.kcjhId : ''; $('pid').hidden = !d.kcjhId;
     $('pemail').textContent = me.email || '-'; $('pphone').textContent = me.phone || '-';
-    $('pob').textContent = me.onboarded ? 'Complete' : 'Not finished yet';
-    $('obBtn').innerHTML = !me.onboarded && d.onboarding ? '<a class="cta wide" target="_blank" rel="noopener" href="' + esc(d.onboarding) + '">Finish Onboarding</a>' : '';
+    $('pob').textContent = me.onboarded ? 'Complete (' + (d.mode === 'w2' ? 'W-2' : '1099') + ')' : 'Not finished yet';
+    $('obBtn').innerHTML = !me.onboarded ? '<button type="button" class="cta wide" data-onbstart="1">Start Onboarding</button>' : ''; // 12/19: in the crew page, not the old Google Form
     show('in'); draw();
     if (!fromCache) cachePut('D', d);
   }
