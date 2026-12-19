@@ -21,7 +21,8 @@
   function isPrac(d) { return d.req === PRAC || d.rid === PRAC || d.key === 'R' + PRAC || (d.type === 'crew_finish' && d.customer === 'Practice' && !d.job && !d.req); }
   function fake(d) {
     var r = { ok: true };
-    if (d.type === 'crew_finish') { var t = (d.lines || []).reduce(function (a, l) { return a + l[1] * l[2]; }, 0); r = { ok: true, total: t, method: d.method, invoice: 'PRACTICE', lines: d.lines || [], emailed: false, pay: d.method === 'card' ? 'practice' : '', practice: true }; }
+    if (d.type === 'crew_finish') { var t = (d.lines || []).reduce(function (a, l) { return a + l[1] * l[2]; }, 0); r = { ok: true, total: t, method: d.method, invoice: 'PRACTICE', lines: d.lines || [], emailed: false, pay: d.method === 'card' ? 'practice' : '', practice: true, quote: Math.abs(t - 250) > 0.005 ? 'practice: a real request would get a new quote with this price (nothing sent)' : '' }; }
+    if (d.type === 'crew_archive') r = { ok: true, practice: true, msg: d.undo ? 'Practice: put back. A real one puts the request back in Jobber.' : 'Practice: nothing changed. A real one archives the request and quote in Jobber and closes the job.' };
     if (d.type === 'crew_clock') {
       var L = PCLOCK[d.key] = PCLOCK[d.key] || [], o = L.filter(function (e) { return e.me && e.open; })[0], n = new Date(), hm = ('0' + n.getHours()).slice(-2) + ('0' + n.getMinutes()).slice(-2);
       if (d.act === 'start' && !o) L.push({ who: 'You (practice)', start: hm, end: '', hrs: null, me: true, open: true });
@@ -190,7 +191,9 @@
   function show(id) { ['out', 'in', 'loading', 'setpw', 'prof'].forEach(function (x) { $(x).hidden = x !== id; }); $('dock').hidden = id !== 'in'; $('me').hidden = !(id === 'in' || id === 'prof'); }
   function tabOf(v) { return { est: 'today', price: 'today', pay: 'today', done: 'today' }[v] || v; }
   // Each screen is a step the browser's own back arrow can return to (12/17).
-  function go(v) { var st = history.state || {}; if (st.v !== v || st.k !== c.key) history.pushState({ v: v, k: c.key }, ''); V = v; draw(); window.scrollTo(0, 0); }
+  var JMSG = '', JMSGT = 0; // last archive / put-back result from Jobber, shown on Jobs for 30 s
+  function jmsg(m) { JMSG = m; JMSGT = Date.now(); }
+  function go(v) { if (!LEAD && /^(est|price|pay)$/.test(v)) v = 'jobs'; var st = history.state || {}; if (st.v !== v || st.k !== c.key) history.pushState({ v: v, k: c.key }, ''); V = v; draw(); window.scrollTo(0, 0); }
   window.addEventListener('popstate', function (e) {
     if (!D || !getS() || busy) return;
     var st = e.state || {}, v = VIEWS[st.v] ? st.v : 'today';
@@ -270,7 +273,7 @@
           h += '<div class="sec">Requests: Thumbtack + website</div>' + (reqs.length ? reqs.map(reqRow).join('') : '<div class="empty">No requests in the last 30 days.</div>');
           h += '<button type="button" class="row" data-item="other"><span><b>Not listed</b><small>Price it, then type their first name</small></span><span class="r">›</span></button>';
           if ((T.arch || []).length) h += '<details class="card more"><summary>Archived (' + T.arch.length + ')</summary>' + T.arch.map(function (r) { return '<div class="step"><span>' + esc(r.first + (r.city ? ' · ' + r.city : '')) + '<small>' + esc(r.date) + '</small></span><button type="button" class="cta2" data-unarch="' + esc(r.rid) + '">Put Back</button></div>'; }).join('') + '</details>';
-          h += '<p class="err" id="uerr" role="alert"></p>';
+          h += (JMSG && Date.now() - JMSGT < 30000 ? '<div class="note pd" role="status">' + esc(JMSG) + '</div>' : '') + '<p class="err" id="uerr" role="alert"></p>';
           var sh = T.shifts || [];
           h += '<div class="sec">Meet points: crew see this after they claim</div>' + (sh.length ? sh.map(meetCard).join('') : '<div class="empty">No crew shifts posted.</div>');
         }
@@ -345,7 +348,7 @@
           : d.method === 'card' ? (d.pay ? '<p><a class="cta wide" style="display:block" target="_blank" rel="noopener" href="' + esc(d.pay) + '">Pay ' + money(d.total) + ' Now</a></p><p class="sub">Tap it and hand them your phone to enter their card.</p>' : '') + (d.emailed ? '<p>Pay link emailed to ' + esc(d.to || d.who) + '.</p>' : d.invoice ? '<p>The pay link email didn\'t go out, so take the card now.</p>' : '<p><b>Don\'t take the card yet.</b> Matthew will send them a pay link today.</p>') +
           (d.invoice ? '<p><b>Or tap their card:</b></p><ol class="tap"><li>Open the Jobber app</li><li>Invoices › #' + esc(d.invoice) + '</li><li>Collect payment › Tap to Pay</li></ol>' : '')
           : d.method === 'check' ? '<p>Check #' + esc(d.chk) + ' recorded. Hand it to Matthew for the bank.</p>' : '<p>Cash recorded. Hand it to Matthew for the bank.</p>') +
-        (d.invoice ? '' : '<p class="sub">Matthew will finish the invoice.</p>') + (d.ck && clog(d.ck).length ? '' : '<p class="sub" style="margin-top:14px">Your hours next. About 20 seconds.</p>') + '</div>' + (d.ck ? clockCard(d.ck, 'bottom') : '');
+        (d.invoice ? '' : '<p class="sub">Matthew will finish the invoice.</p>') + (d.quote ? '<p class="sub">Jobber ' + esc(d.quote) + '.</p>' : '') + (d.ck && clog(d.ck).length ? '' : '<p class="sub" style="margin-top:14px">Your hours next. About 20 seconds.</p>') + '</div>' + (d.ck ? clockCard(d.ck, 'bottom') : '');
       var run = d.ck && mine(d.ck), did = d.ck && clog(d.ck).some(function (e) { return e.me; });
       return [h, '<button type="button" class="cta2" data-go="today">Today</button>' + (run || did ? '' : '<button type="button" class="cta" data-hours="1">Log My Hours</button>')];
     },
@@ -437,7 +440,7 @@
       api({ type: 'crew_finish', job: x && x.kind === 'job' ? x.num : '', req: x && x.kind === 'req' ? x.rid : '', customer: who, lines: ls, military: !!c.mil, method: c.pay, check: c.chk, email: c.pay === 'card' ? String(c.email || '').trim() : '' }).then(function (r) {
         busy = false;
         if (r && r.ok) {
-          DONE = { practice: !!r.practice, lines: Array.isArray(r.lines) ? r.lines : ls, ck: ckey(x), label: x ? (x.kind === 'job' || x.jnum ? 'Job #' + (x.num || x.jnum) + ' ' : '') + who : who, who: who, total: r.total, method: r.method, invoice: r.invoice || '', emailed: !!r.emailed, rebuilt: !!r.rebuilt, chk: c.chk, pay: /^https:/.test(r.pay || '') ? r.pay : '', to: r.to || '' };
+          DONE = { practice: !!r.practice, lines: Array.isArray(r.lines) ? r.lines : ls, ck: ckey(x), label: x ? (x.kind === 'job' || x.jnum ? 'Job #' + (x.num || x.jnum) + ' ' : '') + who : who, who: who, total: r.total, method: r.method, invoice: r.invoice || '', emailed: !!r.emailed, rebuilt: !!r.rebuilt, quote: r.quote || '', chk: c.chk, pay: /^https:/.test(r.pay || '') ? r.pay : '', to: r.to || '' };
           if (x && !x.practice) markFinished(x.id); c = freshCalc(); saveCalc(); go('done'); refreshToday();
           if (r.practice && r.method !== 'card') pracMail('paid'); // cash/check: paid on the spot, so the receipt follows right away
           return;
@@ -465,11 +468,11 @@
     if (g('data-pass')) return ask('Pass on this job?', 'It comes off your list and you won\'t get asked again.', 'Yes, Pass', function () { pass(b, g('data-pass'), false); });
     if (g('data-drop')) return ask('Drop this job?', 'We\'ll offer it to the rest of the crew and let Matthew know.', 'Yes, Drop It', function () { pass(b, g('data-drop'), true); });
     if (b.id === 'fin') return finish();
-    if (g('data-arch')) { var ar = g('data-arch'), ax = byId('r:' + ar); return ask('Archive ' + ((ax && ax.first) || 'this request') + '?', 'It comes off this list. Nothing is deleted, and you can put it back from Jobs.', 'Yes, Archive', function () {
+    if (g('data-arch')) { var ar = g('data-arch'), ax = byId('r:' + ar); return ask('Archive ' + ((ax && ax.first) || 'this request') + '?', 'In Jobber this archives the request and its quote and closes the job. Invoices are never touched. Nothing is deleted, and you can put the request back from Jobs.', 'Yes, Archive', function () {
       api({ type: 'crew_archive', req: ar }).then(function (r) {
         if (r && r.auth === false) return signedOut();
         if (!r || !r.ok) return err($('aerr') ? 'aerr' : 'uerr', 'Couldn\'t archive it. Try again.');
-        var y = (T.reqs || []).filter(function (q) { return q.rid === ar; })[0];
+        var y = (T.reqs || []).filter(function (q) { return q.rid === ar; })[0]; jmsg(r.msg || 'Archived in Jobber.');
         T.reqs = (T.reqs || []).filter(function (q) { return q.rid !== ar; }); if (y) T.arch = [y].concat(T.arch || []);
         if (c.key === 'r:' + ar) { c = freshCalc(); saveCalc(); }
         if (V === 'jobs') keep(); else go('jobs');
@@ -478,7 +481,7 @@
     if (g('data-unarch')) { b.disabled = true; return api({ type: 'crew_archive', req: g('data-unarch'), undo: true }).then(function (r) {
       if (r && r.auth === false) return signedOut();
       if (!r || !r.ok) { b.disabled = false; return err('uerr', 'Couldn\'t put it back. Try again.'); }
-      T.arch = T.arch.filter(function (q) { return q.rid !== g('data-unarch'); }); keep(); refreshToday();
+      jmsg(r.msg || 'Put back in Jobber.'); T.arch = T.arch.filter(function (q) { return q.rid !== g('data-unarch'); }); keep(); refreshToday();
     }); }
     if (g('data-requote')) { seed(cur()); return keep(); }
     if (g('data-reset')) return ask('Start over?', 'This clears the loads and add-ons for this job.', 'Yes, Start Over', function () { var x = cur(); if (x) seed(x); else { c = freshCalc('other'); saveCalc(); } keep(); });
