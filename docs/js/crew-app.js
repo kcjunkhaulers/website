@@ -609,7 +609,7 @@
     if (!d.canTitle || !list || !list.length) { el.innerHTML = ''; el.hidden = true; return; }
     el.hidden = false; var mine = String(d.kcjhId || '').toUpperCase();
     el.innerHTML = '<h2 class="th">' + (d.owner ? 'Crew (admin)' : 'Crew titles') + '</h2>' + list.map(function (p) {
-      var who = '<span class="av sm" aria-hidden="true">' + avHtml(p.photo, p.first) + '</span><span>' + esc(p.first) + ' <span class="tid">' + esc(p.id) + '</span></span>';
+      var who = '<span class="av avs" aria-hidden="true">' + avHtml(p.photo, p.first) + '</span><span>' + esc(p.first) + ' <span class="tid">' + esc(p.id) + '</span></span>';
       var pick = p.owner || p.id.toUpperCase() === mine ? '<span class="tfix">' + esc(p.title) + '</span>' :
         '<select id="t_' + esc(p.id) + '" data-title="' + esc(p.id) + '" aria-label="Title for ' + esc(p.first) + '">' + ['Crew Leader', 'Crew'].map(function (t) { return '<option' + (t === p.title ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select>';
       var rej = p.photo && !p.owner ? '<button type="button" class="linkbtn" data-phrej="' + esc(p.id) + '">Reject photo</button>' : (!p.photo && !p.owner ? '<span class="tid">No photo yet</span>' : '');
