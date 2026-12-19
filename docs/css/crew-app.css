@@ -147,3 +147,6 @@ details.wk .r b{display:block;font-size:18px}
 .onb-rad{border:0;padding:0;margin:10px 0 0}.onb-rad legend{margin-bottom:4px}.onb-rad .tick{min-height:44px;align-items:flex-start}
 .onb-nav{display:flex;gap:10px;margin:16px 0}.onb-nav>*{flex:1}
 .onb-e{font-size:14px;margin:4px 0 0}
+
+/* 12/19 crew titles (owner) */
+.th{font-size:18px;margin:0 0 10px}.trow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.trow:first-of-type{border-top:0}.trow select{font:inherit;font-size:16px;min-height:44px;padding:6px 10px;border:1.5px solid #8D8572;border-radius:10px;background:var(--field);color:var(--ink)}.tid{color:var(--mute);font-size:13px;margin-left:6px}.tfix{font-weight:700;color:var(--o)}

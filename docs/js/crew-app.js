@@ -582,12 +582,36 @@
       if (/today|jobs/.test(V)) keep();
     });
   }
+  // 12/19 owner: he sets each person's title (Crew Leader / Crew) from his profile. Server checks he is the owner.
+  function team(list) {
+    var el = $('team'); if (!el) return;
+    if (!list || !list.length) { el.innerHTML = ''; el.hidden = true; return; }
+    var e = function (x) { return String(x).replace(/[&<>"]/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]; }); };
+    el.hidden = false;
+    el.innerHTML = '<h2 class="th">Crew titles</h2>' + list.map(function (p) {
+      var lab = e(p.first) + ' <span class="tid">' + e(p.id) + '</span>';
+      if (p.owner) return '<div class="trow"><span>' + lab + '</span><span class="tfix">Crew Leader</span></div>';
+      return '<div class="trow"><label for="t_' + e(p.id) + '">' + lab + '</label><select id="t_' + e(p.id) + '" data-title="' + e(p.id) + '">' +
+        ['Crew Leader', 'Crew'].map(function (t) { return '<option' + (t === p.title ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>';
+    }).join('') + '<p class="sub" id="tmsg" role="status" aria-live="polite"></p>';
+  }
+  document.addEventListener('change', function (ev) {
+    var sel = ev.target && ev.target.closest && ev.target.closest('select[data-title]'); if (!sel) return;
+    var id = sel.getAttribute('data-title'), was = sel.getAttribute('data-was') || (sel.value === 'Crew' ? 'Crew Leader' : 'Crew');
+    sel.disabled = true; $('tmsg').textContent = 'Saving...';
+    api({ type: 'crew_title', id: id, title: sel.value }).then(function (r) {
+      sel.disabled = false;
+      if (r && r.ok) { $('tmsg').textContent = 'Saved: ' + id + ' is now ' + sel.value + '.'; sel.setAttribute('data-was', sel.value); if (D) { D.team = r.team; cachePut('D', D); } }
+      else { sel.value = was; $('tmsg').textContent = 'Not saved. Try again.'; }
+    });
+  });
   function render(d, fromCache) {
-    D = d; LEAD = LEADS.indexOf(String(d.kcjhId || '').trim().toUpperCase()) >= 0;
+    D = d; LEAD = typeof d.lead === 'boolean' ? d.lead : LEADS.indexOf(String(d.kcjhId || '').trim().toUpperCase()) >= 0; // 12/19: server title decides
     var me = d.profile || { name: d.first };
     $('ini').textContent = $('ini2').textContent = initials(me.name);
-    $('pname').textContent = me.name || d.first || '';
-    $('pid').textContent = d.kcjhId ? 'Crew ' + d.kcjhId : ''; $('pid').hidden = !d.kcjhId;
+    $('pname').textContent = me.first || d.first || ''; // 12/19 owner: first names only on the crew page
+    $('pid').textContent = d.title || 'Crew'; $('pid').hidden = false;
+    team(d.team);
     $('pemail').textContent = me.email || '-'; $('pphone').textContent = me.phone || '-';
     $('pob').textContent = me.onboarded ? 'Complete (' + (d.mode === 'w2' ? 'W-2' : '1099') + ')' : 'Not finished yet';
     $('obBtn').innerHTML = !me.onboarded ? '<button type="button" class="cta wide" data-onbstart="1">Start Onboarding</button>' : ''; // 12/19: in the crew page, not the old Google Form
