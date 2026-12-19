@@ -253,6 +253,7 @@
       }
       var m = (D.mine || [])[0], h2 = '<h1>Hi ' + esc(first()) + '</h1>';
       if (!onb()) return [h2 + obCard(), '<button type="button" class="cta" data-onbstart="1">Start Onboarding</button>'];
+      if (D.needPhoto) return [h2 + photoCard(), '<button type="button" class="cta" data-prof="photo">Add My Photo</button>'];
       if (!m) return [h2 + '<div class="card today"><div class="lbl">Your next job</div><p style="margin:8px 0 0;font-size:17px">None yet. Open jobs go first come, first served.</p></div>', '<button type="button" class="cta" data-go="jobs">See Open Jobs' + (D.open && D.open.length ? ' (' + D.open.length + ')' : '') + '</button>'];
       h2 += '<div class="card today"><div class="lbl">Your next job · ' + esc(m.date) + '</div><div class="time">' + esc(m.start) + '</div><div class="who">' + esc(m.area) + (m.pay ? ' · ' + esc(m.pay) : '') + '</div>' +
         '<a class="addr" target="_blank" rel="noopener" href="' + esc(m.meet ? mapUrl(m.meet) : '#') + '"' + (m.meet ? '' : ' aria-disabled="true"') + '><span><small>Meet point</small><b>' + esc(m.meet || 'We\'ll text it to you') + '</b></span>' + (m.meet ? '<span class="go">Map ›</span>' : '') + '</a>' +
@@ -537,6 +538,7 @@
     api({ type: 'crew_claim', id: id }).then(function (r) {
       if (r && r.auth === false) return signedOut();
       if (r && r.error === 'onboard') { b.textContent = 'Finish onboarding first'; return startOnb(); }
+      if (r && r.error === 'photo') { b.textContent = 'Add your photo first'; history.pushState({ v: V }, ''); show('prof'); var pc = $('photoCard'); if (pc) pc.scrollIntoView(); return; }
       b.textContent = r && r.ok ? 'You\'re on!' : r && r.net ? 'No signal, checking…' : 'Taken'; setTimeout(load, 1000);
     });
   }
@@ -582,36 +584,109 @@
       if (/today|jobs/.test(V)) keep();
     });
   }
-  // 12/19 owner: he sets each person's title (Crew Leader / Crew) from his profile. Server checks he is the owner.
-  function team(list) {
-    var el = $('team'); if (!el) return;
-    if (!list || !list.length) { el.innerHTML = ''; el.hidden = true; return; }
-    var e = function (x) { return String(x).replace(/[&<>"]/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]; }); };
-    el.hidden = false;
-    el.innerHTML = '<h2 class="th">Crew titles</h2>' + list.map(function (p) {
-      var lab = e(p.first) + ' <span class="tid">' + e(p.id) + '</span>';
-      if (p.owner) return '<div class="trow"><span>' + lab + '</span><span class="tfix">Crew Leader</span></div>';
-      return '<div class="trow"><label for="t_' + e(p.id) + '">' + lab + '</label><select id="t_' + e(p.id) + '" data-title="' + e(p.id) + '">' +
-        ['Crew Leader', 'Crew'].map(function (t) { return '<option' + (t === p.title ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>';
+  // 12/19 owner: Matthew + McCoy set titles; Matthew (admin) sees and edits everyone. Every crew member adds a real face photo.
+  var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], TIMES = ['Mornings', 'Afternoons', 'Evenings'];
+  function avHtml(photo, name) { return photo ? '<img src="' + esc(photo) + '" alt="">' : esc(initials(name)); }
+  function checks(nm, all, have) { var h = String(have || '').split(/,\s*/); return '<div class="chips" role="group" aria-label="' + (nm === 'days' ? 'Days you can work' : 'Times you can work') + '">' + all.map(function (x) { return '<label class="chip"><input type="checkbox" name="' + nm + '" value="' + x + '"' + (h.indexOf(x) >= 0 ? ' checked' : '') + '> ' + x + '</label>'; }).join('') + '</div>'; }
+  function profileCards(d) {
+    var me = d.profile || {}, a = d.avail || {};
+    var ph = '<div class="card" id="photoCard"><h2 class="th">Your face photo</h2>' +
+      (d.photo ? '<p class="sub">On file. Take a new one any time.</p>' : '<p class="sub">' + (/reject/i.test(d.photoStatus || '') ? 'Your last photo was not accepted. Please take a new one.' : 'Required to claim jobs, so customers and crew know who is coming.') + '</p>') +
+      '<p class="sub">Use your phone camera. A real, current photo of your face only: no AI, filters or edits.</p>' +
+      '<input type="file" id="phIn" accept="image/*" capture="user" hidden><button type="button" class="cta2 wide" id="phTake">' + (d.photo ? 'Retake Photo' : 'Take Photo') + '</button>' +
+      '<div id="phPrev" hidden><img id="phImg" alt="Your new photo" class="phprev"><label class="chip attest"><input type="checkbox" id="phOk"> This is a real, current photo of my face. Not AI-made, filtered or edited.</label><button type="button" class="cta wide" id="phSave">Save Photo</button></div>' +
+      '<p class="sub" id="phMsg" role="status" aria-live="polite"></p></div>';
+    var info = '<form class="card" id="meForm"><h2 class="th">My info</h2>' +
+      '<label class="fld">Name you go by<input id="mGoes" autocomplete="nickname" maxlength="20" value="' + esc(d.goesBy || '') + '" placeholder="' + esc(me.first || '') + '"></label>' +
+      '<label class="fld">Phone<input id="mPhone" type="tel" autocomplete="tel" value="' + esc(me.phone || '') + '"></label>' +
+      '<div class="fld">Days you can work' + checks('days', DAYS, a.days) + '</div><div class="fld">Times you can work' + checks('times', TIMES, a.times) + '</div>' +
+      '<button type="submit" class="cta wide">Save My Info</button><p class="sub" id="mMsg" role="status" aria-live="polite"></p>' +
+      '<p class="sub">Need to change your address, bank or tax forms? Text Matthew and he\'ll send you the right form.</p></form>';
+    return ph + info;
+  }
+  function team(d) {
+    var el = $('team'), list = d.team; if (!el) return;
+    if (!d.canTitle || !list || !list.length) { el.innerHTML = ''; el.hidden = true; return; }
+    el.hidden = false; var mine = String(d.kcjhId || '').toUpperCase();
+    el.innerHTML = '<h2 class="th">' + (d.owner ? 'Crew (admin)' : 'Crew titles') + '</h2>' + list.map(function (p) {
+      var who = '<span class="av sm" aria-hidden="true">' + avHtml(p.photo, p.first) + '</span><span>' + esc(p.first) + ' <span class="tid">' + esc(p.id) + '</span></span>';
+      var pick = p.owner || p.id.toUpperCase() === mine ? '<span class="tfix">' + esc(p.title) + '</span>' :
+        '<select id="t_' + esc(p.id) + '" data-title="' + esc(p.id) + '" aria-label="Title for ' + esc(p.first) + '">' + ['Crew Leader', 'Crew'].map(function (t) { return '<option' + (t === p.title ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select>';
+      var rej = p.photo && !p.owner ? '<button type="button" class="linkbtn" data-phrej="' + esc(p.id) + '">Reject photo</button>' : (!p.photo && !p.owner ? '<span class="tid">No photo yet</span>' : '');
+      if (!d.owner) return '<div class="trow"><span class="tw">' + who + '</span><span class="tr">' + pick + rej + '</span></div>';
+      return '<details class="trow full"><summary><span class="tw">' + who + '</span><span class="tid">' + esc(p.title) + '</span></summary>' +
+        (p.photo ? '<img class="phprev" src="' + esc(p.photo) + '" alt="Photo of ' + esc(p.first) + '">' : '') +
+        '<dl class="pdl"><dt>Name</dt><dd>' + esc(p.name || '') + '</dd><dt>Email</dt><dd>' + esc(p.email || '-') + '</dd><dt>Onboarding</dt><dd>' + (p.onboarded ? 'Complete' : 'Not finished') + '</dd><dt>Days</dt><dd>' + esc(p.days || '-') + '</dd><dt>Times</dt><dd>' + esc(p.times || '-') + '</dd><dt>Photo</dt><dd>' + esc(p.photo ? (p.photoStatus || 'On file') : (p.photoStatus || 'None')) + '</dd></dl>' +
+        (p.owner ? '' : '<div class="trow"><span>Title</span><span class="tr">' + pick + '</span></div>') +
+        '<label class="fld">Goes by<input data-ag="' + esc(p.id) + '" maxlength="20" value="' + esc(p.goesBy || '') + '"></label><label class="fld">Phone<input type="tel" data-ap="' + esc(p.id) + '" value="' + esc(p.phone || '') + '"></label>' +
+        '<button type="button" class="cta2 wide" data-asave="' + esc(p.id) + '">Save ' + esc(p.first) + '</button>' + (p.photo && !p.owner ? '<button type="button" class="linkbtn" data-phrej="' + esc(p.id) + '">Reject photo</button>' : '') + '</details>';
     }).join('') + '<p class="sub" id="tmsg" role="status" aria-live="polite"></p>';
   }
+  function tmsg(t) { var m = $('tmsg'); if (m) m.textContent = t; }
+  function teamBack(r) { if (r && r.team && D) { D.team = r.team; cachePut('D', D); team(D); } }
   document.addEventListener('change', function (ev) {
     var sel = ev.target && ev.target.closest && ev.target.closest('select[data-title]'); if (!sel) return;
-    var id = sel.getAttribute('data-title'), was = sel.getAttribute('data-was') || (sel.value === 'Crew' ? 'Crew Leader' : 'Crew');
-    sel.disabled = true; $('tmsg').textContent = 'Saving...';
+    var id = sel.getAttribute('data-title'), was = sel.value === 'Crew' ? 'Crew Leader' : 'Crew';
+    sel.disabled = true; tmsg('Saving...');
     api({ type: 'crew_title', id: id, title: sel.value }).then(function (r) {
       sel.disabled = false;
-      if (r && r.ok) { $('tmsg').textContent = 'Saved: ' + id + ' is now ' + sel.value + '.'; sel.setAttribute('data-was', sel.value); if (D) { D.team = r.team; cachePut('D', D); } }
-      else { sel.value = was; $('tmsg').textContent = 'Not saved. Try again.'; }
+      if (r && r.ok) { var v = sel.value; teamBack(r); tmsg('Saved: ' + id + ' is now ' + v + '.'); } else { sel.value = was; tmsg('Not saved. Try again.'); }
     });
   });
+  document.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target : null; if (!t) return;
+    var rj = t.closest('[data-phrej]'), sv = t.closest('[data-asave]');
+    if (rj) { var id = rj.getAttribute('data-phrej'); rj.disabled = true; tmsg('Rejecting...');
+      api({ type: 'crew_photo_reject', id: id }).then(function (r) { rj.disabled = false; if (r && r.ok) { teamBack(r); tmsg(id + ' photo rejected. They\'ll be asked for a new one.'); } else tmsg('Not saved. Try again.'); }); }
+    if (sv) { var i2 = sv.getAttribute('data-asave'), g = document.querySelector('[data-ag="' + i2 + '"]'), p = document.querySelector('[data-ap="' + i2 + '"]');
+      sv.disabled = true; tmsg('Saving...');
+      api({ type: 'crew_profile', id: i2, goesBy: g ? g.value : '', phone: p ? p.value : '' }).then(function (r) { sv.disabled = false; tmsg(r && r.ok ? 'Saved ' + i2 + '.' : r && r.error === 'phone' ? 'Phone needs 10 digits.' : r && r.error === 'goesBy' ? 'Goes by: one first name, letters only.' : 'Not saved. Try again.'); if (r && r.ok) load(); }); }
+    if (t.closest('[data-prof]')) { $('me').click(); setTimeout(function () { var pc = $('photoCard'); if (pc) pc.scrollIntoView(); }, 50); }
+    if (t.closest('#phTake')) $('phIn').click();
+    if (t.closest('#phSave')) savePhoto();
+  });
+  document.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'phIn') readPhoto(ev.target.files && ev.target.files[0]); });
+  document.addEventListener('submit', function (ev) {
+    if (!ev.target || ev.target.id !== 'meForm') return; ev.preventDefault();
+    var f = ev.target, b = f.querySelector('button[type=submit]'), got = function (n) { return [].slice.call(f.querySelectorAll('input[name=' + n + ']:checked')).map(function (x) { return x.value; }); };
+    b.disabled = true; $('mMsg').textContent = 'Saving...';
+    api({ type: 'crew_profile', goesBy: $('mGoes').value, phone: $('mPhone').value, days: got('days'), times: got('times') }).then(function (r) {
+      b.disabled = false;
+      if (r && r.auth === false) return signedOut();
+      $('mMsg').textContent = r && r.ok ? 'Saved.' : r && r.error === 'phone' ? 'Phone needs 10 digits.' : r && r.error === 'goesBy' ? 'Name you go by: one first name, letters only.' : 'Not saved. Try again.';
+      if (r && r.ok) load();
+    });
+  });
+  var PHOTO = '';
+  function readPhoto(file) {
+    if (!file) return; $('phMsg').textContent = 'Getting your photo ready...';
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function () {
+      var sz = 256, c = document.createElement('canvas'), w = img.naturalWidth, h = img.naturalHeight, m = Math.min(w, h);
+      c.width = c.height = sz; c.getContext('2d').drawImage(img, (w - m) / 2, (h - m) / 2, m, m, 0, 0, sz, sz);
+      var q = 0.85, out = c.toDataURL('image/jpeg', q); while (out.length > 44000 && q > 0.4) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+      URL.revokeObjectURL(url); PHOTO = out; $('phImg').src = out; $('phPrev').hidden = false; $('phMsg').textContent = 'Check the photo, tick the box, then Save Photo.';
+    };
+    img.onerror = function () { $('phMsg').textContent = 'That file did not open. Try the camera again.'; };
+    img.src = url;
+  }
+  function savePhoto() {
+    if (!PHOTO) return; if (!$('phOk').checked) { $('phMsg').textContent = 'Tick the box to confirm it is a real photo of you.'; $('phOk').focus(); return; }
+    $('phSave').disabled = true; $('phMsg').textContent = 'Saving...';
+    api({ type: 'crew_photo', img: PHOTO, attest: true }).then(function (r) {
+      $('phSave').disabled = false;
+      if (r && r.auth === false) return signedOut();
+      if (r && r.ok) { $('phMsg').textContent = 'Saved. Thanks!'; PHOTO = ''; load(); } else $('phMsg').textContent = 'Not saved. Try again.';
+    });
+  }
+  function photoCard() { return '<div class="card today"><div class="lbl">Add your face photo</div><p style="margin:8px 0 0;font-size:17px">Needed before you can claim jobs. Takes a minute in your profile.</p></div>'; }
   function render(d, fromCache) {
     D = d; LEAD = typeof d.lead === 'boolean' ? d.lead : LEADS.indexOf(String(d.kcjhId || '').trim().toUpperCase()) >= 0; // 12/19: server title decides
     var me = d.profile || { name: d.first };
-    $('ini').textContent = $('ini2').textContent = initials(me.name);
     $('pname').textContent = me.first || d.first || ''; // 12/19 owner: first names only on the crew page
     $('pid').textContent = d.title || 'Crew'; $('pid').hidden = false;
-    team(d.team);
+    team(d); $('mine').innerHTML = profileCards(d);
+    $('ini').innerHTML = avHtml(d.photo, me.first || d.first); $('ini2').innerHTML = avHtml(d.photo, me.first || d.first);
     $('pemail').textContent = me.email || '-'; $('pphone').textContent = me.phone || '-';
     $('pob').textContent = me.onboarded ? 'Complete (' + (d.mode === 'w2' ? 'W-2' : '1099') + ')' : 'Not finished yet';
     $('obBtn').innerHTML = !me.onboarded ? '<button type="button" class="cta wide" data-onbstart="1">Start Onboarding</button>' : ''; // 12/19: in the crew page, not the old Google Form
