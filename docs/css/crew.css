@@ -12,7 +12,7 @@
 .crew-card .hint{margin:-6px 0 4px;color:#5B6157;font-size:14px}
 .crew-card fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .crew-card legend{font-size:15px;font-weight:600;margin-bottom:8px;width:100%}
-.crew-card fieldset label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid #B9B4A8;border-radius:10px;font-size:16px;cursor:pointer;background:#FFFFFF}
+.crew-card fieldset label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid #8D8572;border-radius:10px;font-size:16px;cursor:pointer;background:#FFFFFF}
 .crew-card fieldset label:has(input:checked){border-color:#1F3324;background:#EEF1E8;font-weight:600}
 .crew-card fieldset input{width:18px;height:18px;accent-color:#1F3324}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
@@ -22,7 +22,7 @@
 .portal{max-width:760px;margin:0 auto;padding:8px 20px 64px;display:flex;flex-direction:column;gap:20px}
 .portal h1{margin:0;font-family:Fraunces,Georgia,serif;font-size:clamp(32px,7vw,44px);line-height:1.08}
 .tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
-.tabs button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:10px 16px;border-radius:999px;border:1px solid #B9B4A8;background:#FFFFFF;color:#1F3324;cursor:pointer;white-space:nowrap}
+.tabs button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:10px 16px;border-radius:999px;border:1px solid #8D8572;background:#FFFFFF;color:#1F3324;cursor:pointer;white-space:nowrap}
 .tabs button[aria-selected="true"]{background:#1F3324;color:#FFFFFF;border-color:#1F3324}
 .panel{display:flex;flex-direction:column;gap:12px}
 .job{background:#FFFFFF;border-radius:14px;padding:18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 4px 14px rgba(31,51,36,.06)}
@@ -40,7 +40,7 @@
 .crew-id{margin:-8px 0 4px;font-size:14px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#A04714}
 /* 12/9: Claim + Can't Make It side by side; drop button on My Jobs */
 .job-btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
-.btn-ghost{background:transparent;color:#1F3324;border:1px solid #B9B4A8;box-shadow:none}
+.btn-ghost{background:transparent;color:#1F3324;border:1px solid #8D8572;box-shadow:none}
 
 /* 12/13: password sign-in + crew lead Job Calculator */
 .stay{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;cursor:pointer}
@@ -49,7 +49,7 @@
 .linkbtn{background:none;border:0;padding:8px 0;font:inherit;font-size:15px;color:#A04714;text-decoration:underline;text-align:left;cursor:pointer;min-height:44px}
 .calc .chint{font-size:14px;color:#5B6157}
 .cloads{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
-.cbtn{font:inherit;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:64px;padding:10px 6px;border-radius:12px;border:1px solid #B9B4A8;background:#FFFFFF;color:#1F3324;font-weight:600;font-size:15px;cursor:pointer}
+.cbtn{font:inherit;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:64px;padding:10px 6px;border-radius:12px;border:1px solid #8D8572;background:#FFFFFF;color:#1F3324;font-weight:600;font-size:15px;cursor:pointer}
 .cbtn small{font-weight:500;font-size:12px;color:#5B6157}
 .cbtn b{color:#A04714}
 .clist,.clines{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
@@ -60,10 +60,10 @@
 .crow{display:flex;align-items:center;gap:8px}
 .crow.wrap{flex-wrap:wrap}
 .crow b{min-width:22px;text-align:center}
-.csm{font:inherit;font-size:15px;font-weight:600;min-width:44px;min-height:44px;padding:6px 12px;border-radius:10px;border:1px solid #B9B4A8;background:#FFFFFF;color:#1F3324;cursor:pointer}
+.csm{font:inherit;font-size:15px;font-weight:600;min-width:44px;min-height:44px;padding:6px 12px;border-radius:10px;border:1px solid #8D8572;background:#FFFFFF;color:#1F3324;cursor:pointer}
 .csm.on{background:#1F3324;color:#FFFFFF;border-color:#1F3324}
 .cfield{display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:600}
-.cfield input,.cfield select{font:inherit;font-size:16px;font-weight:400;min-height:48px;padding:10px 12px;border:1px solid #B9B4A8;border-radius:10px;background:#FFFFFF;width:100%;box-sizing:border-box}
+.cfield input,.cfield select{font:inherit;font-size:16px;font-weight:400;min-height:48px;padding:10px 12px;border:1px solid #8D8572;border-radius:10px;background:#FFFFFF;width:100%;box-sizing:border-box}
 .cpair{display:grid;grid-template-columns:1fr 2fr;gap:10px}
 .ccheck{display:flex;gap:10px;align-items:flex-start;font-size:16px;cursor:pointer}
 .ccheck input{width:22px;height:22px;margin-top:2px;accent-color:#1F3324}

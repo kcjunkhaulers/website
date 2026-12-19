@@ -431,10 +431,12 @@
   }
 
   /* ---------- confirm sheet (no browser pop-ups) ---------- */
-  var sheetYes = null;
-  function ask(title, text, yes, fn) { $('shh').textContent = title; $('shp').textContent = text; $('shy').textContent = yes; sheetYes = fn; $('sheet').hidden = false; $('shy').focus(); }
-  $('shn').addEventListener('click', function () { $('sheet').hidden = true; sheetYes = null; });
-  $('shy').addEventListener('click', function () { $('sheet').hidden = true; var f = sheetYes; sheetYes = null; if (f) f(); });
+  var sheetYes = null, sheetBack = null;
+  function sheetClose() { $('sheet').hidden = true; if (sheetBack && document.body.contains(sheetBack)) sheetBack.focus(); sheetBack = null; } // a11y 12/19: focus goes back to what opened it
+  function ask(title, text, yes, fn) { sheetBack = document.activeElement; $('shh').textContent = title; $('shp').textContent = text; $('shy').textContent = yes; sheetYes = fn; $('sheet').hidden = false; $('shy').focus(); }
+  $('shn').addEventListener('click', function () { sheetYes = null; sheetClose(); });
+  $('shy').addEventListener('click', function () { var f = sheetYes; sheetYes = null; sheetClose(); if (f) f(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('sheet').hidden) { sheetYes = null; sheetClose(); } });
 
   /* ---------- actions ---------- */
   function openItem(id) {

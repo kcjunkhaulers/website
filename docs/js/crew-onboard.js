@@ -226,25 +226,30 @@
         return true;
       });
     }
-    function draw() {
+    function draw(focusTop) {
       var ids = stepsOf(D), id = ids[i];
-      el.innerHTML = '<p class="lbl">' + (D.mode === 'w2' ? 'Employee (W-2) paperwork' : 'Contractor (1099) paperwork') + ' · step ' + (i + 1) + ' of ' + ids.length + '</p><div class="onb-bar"><i style="width:' + Math.round((i + 1) / ids.length * 100) + '%"></i></div>' +
+      el.innerHTML = '<p class="lbl" tabindex="-1">' + (D.mode === 'w2' ? 'Employee (W-2) paperwork' : 'Contractor (1099) paperwork') + ' · step ' + (i + 1) + ' of ' + ids.length + '</p><div class="onb-bar"><i style="width:' + Math.round((i + 1) / ids.length * 100) + '%"></i></div>' +
         stepHtml(D, S, id) + '<p class="err" id="onbErr" role="alert" hidden></p><div class="onb-nav"><button type="button" class="cta2" data-onb="' + (i ? 'back' : 'close') + '">' + (i ? 'Back' : 'Later') + '</button>' +
         '<button type="button" class="cta" data-onb="' + (id === 'review' ? 'submit' : 'next') + '">' + (id === 'review' ? 'Submit and Sign' : 'Next') + '</button></div>';
       window.scrollTo(0, 0);
+      if (focusTop) { var top = el.querySelector('p.lbl'); if (top) top.focus({ preventScroll: true }); } // a11y 12/19: keyboard/screen reader users land on the new step
     }
     function show(list) {
       [].forEach.call(el.querySelectorAll('.onb-e'), function (p) { p.hidden = true; p.textContent = ''; });
-      var first = null;
-      list.forEach(function (e) { var p = el.querySelector('[data-e="' + e.k + '"]'); if (p) { p.textContent = e.m; p.hidden = false; first = first || p; } });
+      [].forEach.call(el.querySelectorAll('[aria-invalid]'), function (x) { x.removeAttribute('aria-invalid'); x.removeAttribute('aria-describedby'); });
+      var first = null, firstIn = null;
+      list.forEach(function (e, n) { var p = el.querySelector('[data-e="' + e.k + '"]'); if (p) { p.textContent = e.m; p.hidden = false; first = first || p; p.id = 'onbe-' + n;
+        [].forEach.call(el.querySelectorAll('[data-k]'), function (x) { var xk = x.getAttribute('data-k'); if (xk === e.k || xk === 'f.' + e.k) { x.setAttribute('aria-invalid', 'true'); x.setAttribute('aria-describedby', p.id); firstIn = firstIn || x; } }); } });
       var g = el.querySelector('#onbErr'); if (g) { g.hidden = !list.length; g.textContent = list.length ? 'Fix the ' + (list.length === 1 ? 'item' : list.length + ' items') + ' marked in red.' : ''; }
       if (first) first.scrollIntoView({ block: 'center' });
+      if (firstIn) firstIn.focus({ preventScroll: true });
     }
     function check(id) { return errsFor(id, validate(D.mode, D.docs, S.f, S.sig, D.today)); }
     el.oninput = el.onchange = function (e) {
       var t = e.target, k = t.getAttribute && t.getAttribute('data-k'); if (!k || (t.type === 'radio' && !t.checked)) return;
       put(S, k, t.type === 'checkbox' ? t.checked : t.value);
-      if (e.type === 'change' && (t.type === 'radio' || /cls|tinType|i9\.status|i9\.preparer/.test(k))) { var y = window.scrollY; draw(); window.scrollTo(0, y); }
+      if (e.type === 'change' && (t.type === 'radio' || /cls|tinType|i9\.status|i9\.preparer/.test(k))) { var y = window.scrollY, fk = k, fv = t.value, rad = t.type === 'radio'; draw(); window.scrollTo(0, y);
+        [].some.call(el.querySelectorAll('[data-k]'), function (x) { if (x.getAttribute('data-k') === fk && (!rad || x.value === fv)) { x.focus({ preventScroll: true }); return true; } }); } // keep keyboard focus after the re-draw
     };
     el.onclick = function (e) {
       var b = e.target.closest && e.target.closest('button'); if (!b) return;
@@ -252,12 +257,12 @@
       var a = b.getAttribute('data-onb'); if (!a || busy) return;
       if (a === 'close') { wipe(); return o.onClose && o.onClose(); }
       if (a === 'finish') return o.onDone && o.onDone();
-      if (a === 'back') { i--; return draw(); }
+      if (a === 'back') { i--; return draw(true); }
       var id = stepsOf(D)[i], errs = check(id);
       if (errs.length) return show(errs);
       if (a === 'next') {
-        if (id === 'about' && D.mode === 'w2') { busy = true; return load(get(S, 'f.about.state')).then(function (ok) { busy = false; if (ok) { i++; draw(); } }); } // the state form follows the home state
-        i++; return draw();
+        if (id === 'about' && D.mode === 'w2') { busy = true; return load(get(S, 'f.about.state')).then(function (ok) { busy = false; if (ok) { i++; draw(true); } }); } // the state form follows the home state
+        i++; return draw(true);
       }
       busy = true; b.disabled = true; b.textContent = 'Signing…';
       var versions = {}; D.docs.forEach(function (d) { versions[d.id] = d.version; });

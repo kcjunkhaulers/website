@@ -28,7 +28,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 /* Form fields */
 .card-form{background:#FFFFFF;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:14px}
 .field{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
-.field input,.field textarea{font:inherit;font-weight:400;font-size:16px;padding:14px;border:1px solid #B9B4A8;border-radius:10px;min-height:48px;background:#FFFFFF;color:#1F3324;width:100%}
+.field input,.field textarea{font:inherit;font-weight:400;font-size:16px;padding:14px;border:1px solid #8D8572;border-radius:10px;min-height:48px;background:#FFFFFF;color:#1F3324;width:100%}
 .field textarea{resize:vertical}
 .field input[aria-invalid="true"],.field textarea[aria-invalid="true"]{border-color:#A04714;border-width:2px}
 .form-note{margin:0;font-size:13px;color:#5B6157;text-align:center}
@@ -132,7 +132,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .kc-big-note{margin:0;font-size:14px;line-height:1.45;color:#1F3324;font-weight:600;min-height:4.35em}
 
 .stepper{display:flex;align-items:center;gap:8px}
-.step-btn{width:44px;height:44px;border-radius:10px;border:1.5px solid #B9B4A8;background:#F6F1E7;color:#1F3324;font:700 22px Inter,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.step-btn{width:44px;height:44px;border-radius:10px;border:1.5px solid #8D8572;background:#F6F1E7;color:#1F3324;font:700 22px Inter,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
 .step-btn.plus{border:0;background:#1F3324;color:#F6F1E7}
 .qty{width:28px;text-align:center;font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
 
@@ -289,7 +289,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .home-hero .card-form{background:rgba(246,241,231,.12);border:1px solid rgba(246,241,231,.28);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);box-shadow:0 18px 50px rgba(0,0,0,.35)}
 .home-hero .card-form .field{color:#F6F1E7}
 .home-hero .card-form .form-note{color:#E4E9DF}
-.home-hero .card-form .form-error{color:#FFC9A6}
+.home-hero .card-form .form-error,.home-hero .card-form .field-error{color:#FFC9A6}
 
 /* readable light text over photos */
 .home-hero h1,.photo-hero h1{text-shadow:0 2px 4px rgba(0,0,0,.45),0 6px 24px rgba(0,0,0,.45)}
@@ -311,6 +311,10 @@ details.faq-item summary::after{content:"+";flex:none;width:28px;height:28px;bor
 details.faq-item[open] summary::after{transform:rotate(45deg)}
 details.faq-item p{padding:0 20px 18px}
 details.faq-item summary:focus-visible{outline:3px solid #A04714;outline-offset:-3px}
+/* focus ring on dark backgrounds: cream (rust is only 2.2-2.7:1 on forest); white cards inside keep rust (WCAG 1.4.11) */
+.site-footer :focus-visible,.band-forest :focus-visible,.band-white :focus-visible,#quote :focus-visible,.home-hero :focus-visible,.photo-hero :focus-visible,.on-hero :focus-visible,.dark-header :focus-visible,.lead-box :focus-visible{outline-color:#F6F1E7}
+#quote .card-form :focus-visible,.lead-box .card-form :focus-visible{outline-color:#A04714}
+.reach label:has(input:checked) input:focus-visible{outline-color:#F6F1E7}
 
 /* ---------- v2 lower-page upgrades (12/7) ---------- */
 .rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.2,1)}
@@ -367,14 +371,15 @@ details.faq-item[open]{border-color:#D9CBB0;box-shadow:0 10px 26px rgba(31,51,36
 .site-footer .footer-3{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24px}
 .site-footer .f-left{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#C9D3C3}
 .site-footer .f-right{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:14px}
-.site-footer .f-links{display:flex;gap:16px}
+.site-footer .f-links{display:flex;flex-wrap:wrap;justify-content:flex-end;column-gap:16px}
 .site-footer .f-right a{min-height:36px}
 .site-footer .footer-logo img{height:64px}
 @media (max-width:760px){
-  .site-footer .footer-3{grid-template-columns:1fr;justify-items:center;text-align:center;gap:14px}
+  .site-footer .footer-3{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:14px}
   .site-footer .footer-logo{order:-1}
   .site-footer .f-left{align-items:center}
   .site-footer .f-right{align-items:center}
+  .site-footer .f-links{justify-content:center}
 }
 
 @media (min-width:960px){.faq{row-gap:0}.faq>.faq-item{margin-bottom:14px}.faq>.btn{margin-top:6px}}
@@ -412,7 +417,7 @@ img{height:auto}
 .reach{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .reach legend{font-size:13px;font-weight:600;margin-bottom:6px;padding:0;color:inherit}
 .home-hero .reach legend{color:#F6F1E7}
-.reach label{display:flex;align-items:center;gap:6px;padding:9px 14px;min-height:44px;border:1px solid #B9B4A8;border-radius:999px;background:#F6F1E7;color:#1F3324;font-size:14px;font-weight:600;cursor:pointer}
+.reach label{display:flex;align-items:center;gap:6px;padding:9px 14px;min-height:44px;border:1px solid #8D8572;border-radius:999px;background:#F6F1E7;color:#1F3324;font-size:14px;font-weight:600;cursor:pointer}
 .reach input{accent-color:#1F3324;width:18px;height:18px;margin:0}
 .reach label:has(input:checked){background:#1F3324;color:#F6F1E7;border-color:#1F3324}
 .reach-note{flex-basis:100%;font-size:13px;font-weight:400;opacity:.85}
@@ -438,7 +443,7 @@ img{height:auto}
 /* Header: quiet phone + Join the crew links under the chip (owner 12/18) */
 .header-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .header-links{display:flex;gap:14px;align-items:center}
-.site-header .header-links a{display:inline-block;font-size:13px;font-weight:600;color:rgba(246,241,231,.85);text-decoration:none;padding:2px 0;white-space:nowrap}
+.site-header .header-links a{display:inline-block;font-size:13px;font-weight:600;color:#F6F1E7;text-decoration:none;padding:2px 0;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 8px rgba(0,0,0,.6)}
 .site-header .header-links a:hover{color:#F6F1E7;text-decoration:underline}
 .site-header .header-links a:focus-visible{outline:2px solid #F6F1E7;outline-offset:2px;border-radius:3px}
 @media (max-width:520px){.header-links{gap:10px}.site-header .header-links a{font-size:12px}}
