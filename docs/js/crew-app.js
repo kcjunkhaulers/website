@@ -188,7 +188,7 @@
   function cur() { return c.key && c.key !== 'other' ? byId(c.key) : null; }
 
   /* ---------- views ---------- */
-  function show(id) { ['out', 'in', 'loading', 'setpw', 'prof', 'onb'].forEach(function (x) { $(x).hidden = x !== id; }); $('dock').hidden = id !== 'in'; $('me').hidden = !(id === 'in' || id === 'prof'); }
+  function show(id) { if (id !== 'prof' && typeof stopCam === 'function') stopCam(); ['out', 'in', 'loading', 'setpw', 'prof', 'onb'].forEach(function (x) { $(x).hidden = x !== id; }); $('dock').hidden = id !== 'in'; $('me').hidden = !(id === 'in' || id === 'prof'); }
   function tabOf(v) { return { est: 'today', price: 'today', pay: 'today', done: 'today' }[v] || v; }
   // Each screen is a step the browser's own back arrow can return to (12/17).
   var JMSG = '', JMSGT = 0; // last archive / put-back result from Jobber, shown on Jobs for 30 s
@@ -592,16 +592,17 @@
     var me = d.profile || {}, a = d.avail || {};
     var ph = '<div class="card" id="photoCard"><h2 class="th">Your face photo</h2>' +
       (d.photo ? '<p class="sub">On file. Take a new one any time.</p>' : '<p class="sub">' + (/reject/i.test(d.photoStatus || '') ? 'Your last photo was not accepted. Please take a new one.' : 'Required to claim jobs, so customers and crew know who is coming.') + '</p>') +
-      '<p class="sub">Use your phone camera. A real, current photo of your face only: no AI, filters or edits.</p>' +
-      '<input type="file" id="phIn" accept="image/*" capture="user" hidden><button type="button" class="cta2 wide" id="phTake">' + (d.photo ? 'Retake Photo' : 'Take Photo') + '</button>' +
-      '<div id="phPrev" hidden><img id="phImg" alt="Your new photo" class="phprev"><label class="chip attest"><input type="checkbox" id="phOk"> This is a real, current photo of my face. Not AI-made, filtered or edited.</label><button type="button" class="cta wide" id="phSave">Save Photo</button></div>' +
+      '<p class="sub">Taken live with your camera. Face the camera in good light, no hat or sunglasses.</p>' +
+      '<button type="button" class="cta2 wide" id="phTake">' + (d.photo ? 'Retake Photo' : 'Take Photo') + '</button>' +
+      '<div id="phCam" hidden><video id="phVid" class="phprev" playsinline muted aria-label="Camera preview"></video><button type="button" class="cta wide" id="phSnap">Snap</button></div>' +
+      '<div id="phPrev" hidden><img id="phImg" alt="Your new photo" class="phprev"><button type="button" class="cta wide" id="phSave">Save Photo</button><button type="button" class="cta2 wide" id="phTake2">Try Again</button></div>' +
       '<p class="sub" id="phMsg" role="status" aria-live="polite"></p></div>';
     var info = '<form class="card" id="meForm"><h2 class="th">My info</h2>' +
       '<label class="fld">Name you go by<input id="mGoes" autocomplete="nickname" maxlength="20" value="' + esc(d.goesBy || '') + '" placeholder="' + esc(me.first || '') + '"></label>' +
       '<label class="fld">Phone<input id="mPhone" type="tel" autocomplete="tel" value="' + esc(me.phone || '') + '"></label>' +
       '<div class="fld">Days you can work' + checks('days', DAYS, a.days) + '</div><div class="fld">Times you can work' + checks('times', TIMES, a.times) + '</div>' +
       '<button type="submit" class="cta wide">Save My Info</button><p class="sub" id="mMsg" role="status" aria-live="polite"></p>' +
-      '<p class="sub">Need to change your address, bank or tax forms? Text Matthew and he\'ll send you the right form.</p></form>';
+      '</form>';
     return ph + info;
   }
   function team(d) {
@@ -642,10 +643,10 @@
       sv.disabled = true; tmsg('Saving...');
       api({ type: 'crew_profile', id: i2, goesBy: g ? g.value : '', phone: p ? p.value : '' }).then(function (r) { sv.disabled = false; tmsg(r && r.ok ? 'Saved ' + i2 + '.' : r && r.error === 'phone' ? 'Phone needs 10 digits.' : r && r.error === 'goesBy' ? 'Goes by: one first name, letters only.' : 'Not saved. Try again.'); if (r && r.ok) load(); }); }
     if (t.closest('[data-prof]')) { $('me').click(); setTimeout(function () { var pc = $('photoCard'); if (pc) pc.scrollIntoView(); }, 50); }
-    if (t.closest('#phTake')) $('phIn').click();
+    if (t.closest('#phTake') || t.closest('#phTake2')) startCam();
+    if (t.closest('#phSnap')) snap();
     if (t.closest('#phSave')) savePhoto();
   });
-  document.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'phIn') readPhoto(ev.target.files && ev.target.files[0]); });
   document.addEventListener('submit', function (ev) {
     if (!ev.target || ev.target.id !== 'meForm') return; ev.preventDefault();
     var f = ev.target, b = f.querySelector('button[type=submit]'), got = function (n) { return [].slice.call(f.querySelectorAll('input[name=' + n + ']:checked')).map(function (x) { return x.value; }); };
@@ -657,23 +658,28 @@
       if (r && r.ok) load();
     });
   });
-  var PHOTO = '';
-  function readPhoto(file) {
-    if (!file) return; $('phMsg').textContent = 'Getting your photo ready...';
-    var img = new Image(), url = URL.createObjectURL(file);
-    img.onload = function () {
-      var sz = 256, c = document.createElement('canvas'), w = img.naturalWidth, h = img.naturalHeight, m = Math.min(w, h);
-      c.width = c.height = sz; c.getContext('2d').drawImage(img, (w - m) / 2, (h - m) / 2, m, m, 0, 0, sz, sz);
-      var q = 0.85, out = c.toDataURL('image/jpeg', q); while (out.length > 44000 && q > 0.4) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
-      URL.revokeObjectURL(url); PHOTO = out; $('phImg').src = out; $('phPrev').hidden = false; $('phMsg').textContent = 'Check the photo, tick the box, then Save Photo.';
-    };
-    img.onerror = function () { $('phMsg').textContent = 'That file did not open. Try the camera again.'; };
-    img.src = url;
+  // 12/19 owner: photo comes only from the live camera (no uploads), so it is a real photo taken right then.
+  var PHOTO = '', CAM = null;
+  function stopCam() { if (CAM) { CAM.getTracks().forEach(function (t) { t.stop(); }); CAM = null; } }
+  function startCam() {
+    $('phPrev').hidden = true; PHOTO = '';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('phMsg').textContent = 'This browser can\'t open the camera. Open the crew page on your phone in Safari or Chrome.'; return; }
+    $('phMsg').textContent = 'Opening your camera...';
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 720 } }, audio: false }).then(function (st) {
+      stopCam(); CAM = st; var v = $('phVid'); v.srcObject = st; v.play(); $('phCam').hidden = false; $('phMsg').textContent = 'Center your face, then tap Snap.'; $('phSnap').focus();
+    }).catch(function () { $('phMsg').textContent = 'Camera blocked. Allow camera access for kcjunkhaulers.com in your browser settings, then tap Take Photo again.'; });
+  }
+  function snap() {
+    var v = $('phVid'), w = v.videoWidth, h = v.videoHeight; if (!w) return;
+    var sz = 256, c = document.createElement('canvas'), m = Math.min(w, h); c.width = c.height = sz;
+    var x = c.getContext('2d'); x.translate(sz, 0); x.scale(-1, 1); x.drawImage(v, (w - m) / 2, (h - m) / 2, m, m, 0, 0, sz, sz); // mirror, like a selfie
+    var q = 0.85, out = c.toDataURL('image/jpeg', q); while (out.length > 44000 && q > 0.4) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+    stopCam(); $('phCam').hidden = true; PHOTO = out; $('phImg').src = out; $('phPrev').hidden = false; $('phMsg').textContent = 'Look good? Tap Save Photo.'; $('phSave').focus();
   }
   function savePhoto() {
-    if (!PHOTO) return; if (!$('phOk').checked) { $('phMsg').textContent = 'Tick the box to confirm it is a real photo of you.'; $('phOk').focus(); return; }
+    if (!PHOTO) return;
     $('phSave').disabled = true; $('phMsg').textContent = 'Saving...';
-    api({ type: 'crew_photo', img: PHOTO, attest: true }).then(function (r) {
+    api({ type: 'crew_photo', img: PHOTO, live: true }).then(function (r) {
       $('phSave').disabled = false;
       if (r && r.auth === false) return signedOut();
       if (r && r.ok) { $('phMsg').textContent = 'Saved. Thanks!'; PHOTO = ''; load(); } else $('phMsg').textContent = 'Not saved. Try again.';
@@ -689,7 +695,8 @@
     $('ini').innerHTML = avHtml(d.photo, me.first || d.first); $('ini2').innerHTML = avHtml(d.photo, me.first || d.first);
     $('pemail').textContent = me.email || '-'; $('pphone').textContent = me.phone || '-';
     $('pob').textContent = me.onboarded ? 'Complete (' + (d.mode === 'w2' ? 'W-2' : '1099') + ')' : 'Not finished yet';
-    $('obBtn').innerHTML = !me.onboarded ? '<button type="button" class="cta wide" data-onbstart="1">Start Onboarding</button>' : ''; // 12/19: in the crew page, not the old Google Form
+    $('obBtn').innerHTML = !me.onboarded ? '<button type="button" class="cta wide" data-onbstart="1">Start Onboarding</button>' :
+      '<button type="button" class="cta2 wide" data-onbstart="1">Update My Forms</button><span class="sub" style="display:block;margin-top:6px">Address, bank or tax info changed? Redo and re-sign your paperwork here. The new signed copy replaces the old one.</span>'; // 12/19 owner: crew update their own forms // 12/19: in the crew page, not the old Google Form
     show('in'); draw();
     if (!fromCache) cachePut('D', d);
   }
