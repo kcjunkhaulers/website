@@ -95,7 +95,7 @@ var FORM_ENDPOINT = "https://script.google.com/macros/s/AKfycbyrVvJMt2_WgYAlTHsa
     try {
       var v = new URLSearchParams(location.search).get("src") || "";
       if (/^[A-Za-z0-9_-]{1,40}$/.test(v)) return v.toLowerCase();
-      // No tag: use the traffic counter's channel (visit.js), e.g. instagram, google, trailer-assumed.
+      // No tag: use the traffic counter's channel (visit.js), e.g. instagram, google, direct (= KCJH.COM).
       return window.KCJH_TRAFFIC ? window.KCJH_TRAFFIC.channel() : "";
     } catch (e) { return ""; }
   }

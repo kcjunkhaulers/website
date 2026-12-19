@@ -4,7 +4,7 @@
  * no names, no ad trackers: only page, channel, referring site, phone/computer and a
  * random visitor number kept in this browser.
  * Channel order: ?src= tag  >  in-app browser (Instagram/Facebook/TikTok)  >  referring site  >  direct.
- * Direct = typed in, pasted, bookmark or an untagged QR. Since 12/9 untagged = the trailer QR.
+ * Direct = typed in, pasted, bookmark or an untagged QR = "KCJH.COM" (owner rule 12/19). Only ?src=trailer / ?src=magnet count as QR.
  * The first channel a browser arrives by is kept (first touch) and rides along with every form.
  * Owner visits: open any page with ?notrack=1 once on each of our devices to stop counting them.
  */
@@ -18,7 +18,7 @@
     [/(^|\.)nextdoor\.com$/, "nextdoor"], [/(^|\.)yelp\.com$/, "yelp"], [/(^|\.)(youtube\.com|youtu\.be)$/, "youtube"],
     [/(^|\.)(t\.co|x\.com|twitter\.com)$/, "x"], [/(^|\.)linkedin\.com$/, "linkedin"], [/(^|\.)getjobber\.com$/, "jobber"]
   ];
-  var LABEL = { "trailer-assumed": "Trailer QR / typed in (no tag)", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok",
+  var LABEL = { direct: "KCJH.COM", "trailer-assumed": "KCJH.COM", trailer: "Trailer QR", magnet: "Truck magnet QR", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok",
     google: "Google", bing: "Bing", thumbtack: "Thumbtack", nextdoor: "Nextdoor", yelp: "Yelp", youtube: "YouTube" };
 
   function get(store, k) { try { return window[store].getItem(k); } catch (e) { return null; } }
@@ -42,7 +42,7 @@
     if (h && h === location.hostname) return { channel: "", how: "internal" };
     for (var i = 0; i < REF.length; i++) if (REF[i][0].test(h)) return { channel: REF[i][1], how: "referrer" };
     if (h) return { channel: "web-" + h.replace(/^www\./, "").replace(/[^a-z0-9-]/g, "-").slice(0, 30), how: "referrer" };
-    return { channel: "trailer-assumed", how: "direct" };
+    return { channel: "direct", how: "direct" };
   }
 
   var now = detect();
@@ -55,7 +55,7 @@
 
   // Public helpers for the forms: channel of this visit (falls back to first touch).
   window.KCJH_TRAFFIC = {
-    channel: function () { return get("sessionStorage", "kcjh_src") || (first && first.channel) || "trailer-assumed"; },
+    channel: function () { return get("sessionStorage", "kcjh_src") || (first && first.channel) || "direct"; },
     first: function () { return first; },
     label: function (c) { return LABEL[c] || c; },
     visitor: function () { return vid; }
