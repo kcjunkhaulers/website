@@ -386,7 +386,11 @@
   function startOnb() {
     if (!window.KCJH_ONB) return;
     show('onb'); $('me').hidden = true;
-    window.KCJH_ONB.open({ el: $('onbv'), api: api, onClose: function (out) { if (out) return signedOut(); show('in'); draw(); }, onDone: function () { show('loading'); load(); go('jobs'); } });
+    window.KCJH_ONB.open({ el: $('onbv'), api: api, onClose: function (out) { if (out) return signedOut(); show('in'); draw(); }, onDone: function () { show('loading'); load(); go('jobs'); },
+      needPhoto: function () { return !!(D && D.needPhoto); }, // 12/22: real crew still need a face photo before they can claim
+      onPhoto: function () { show('loading'); api({ type: 'crew_data' }).then(function (d) {
+        if (!d || !d.ok || d.needPw) return load();
+        render(d); history.pushState({ v: V, k: c.key }, ''); show('prof'); var pc = $('photoCard'); if (pc) pc.scrollIntoView(); else window.scrollTo(0, 0); }); } });
   }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-onbstart]'); if (b) { e.preventDefault(); startOnb(); } });
   // Only the owner archives straight from the list; a crew lead opens the request first (his call 12/17).
@@ -698,7 +702,9 @@
     $('ini').innerHTML = avHtml(d.photo, me.first || d.first); $('ini2').innerHTML = avHtml(d.photo, me.first || d.first);
     $('pemail').textContent = me.email || '-'; $('pphone').textContent = me.phone || '-';
     $('pob').textContent = me.onboarded ? 'Complete (' + (d.mode === 'w2' ? 'W-2' : '1099') + ')' : 'Not finished yet';
-    $('obBtn').innerHTML = !me.onboarded ? '<button type="button" class="cta wide" data-onbstart="1">Start Onboarding</button>' :
+    var obTop = $('obTop'); // 12/22: Start Onboarding sits at the top of Profile until it's done
+    if (obTop) { obTop.hidden = !!me.onboarded; obTop.innerHTML = me.onboarded ? '' : '<p style="margin:0 0 10px">Sign your crew paperwork to claim jobs. About 10 minutes, right here.</p><button type="button" class="cta wide" data-onbstart="1">Start Onboarding</button>'; }
+    $('obBtn').innerHTML = !me.onboarded ? (obTop ? '' : '<button type="button" class="cta wide" data-onbstart="1">Start Onboarding</button>') :
       '<button type="button" class="cta2 wide" data-onbstart="1">Update My Forms</button><span class="sub" style="display:block;margin-top:6px">Address, bank or tax info changed? Redo and re-sign your paperwork here. The new signed copy replaces the old one.</span>'; // 12/19 owner: crew update their own forms // 12/19: in the crew page, not the old Google Form
     show('in'); draw();
     if (!fromCache) cachePut('D', d);
@@ -713,6 +719,7 @@
     }
     api({ type: 'crew_data' }).then(function (d) {
       if (!d || !d.ok) { if (d && d.net) { if (!c) $('loading').textContent = 'No signal. Pull down to try again.'; return; } return signedOut(); }
+      if (d.needPw) { localStorage.removeItem(XKEY); show('setpw'); $('pw1').focus(); return; } // 12/22 (B4): no password yet = set it first, even after a refresh
       var wasLead = LEAD; render(d);
       if (!(c && c.D && wasLead && LEAD)) refreshToday();
     });

@@ -245,9 +245,18 @@
       if (firstIn) firstIn.focus({ preventScroll: true });
     }
     function check(id) { return errsFor(id, validate(D.mode, D.docs, S.f, S.sig, D.today)); }
+    function clearFixed() { // 12/22: hide a red message the moment its field is fixed (new errors still wait for Next)
+      var shown = [].filter.call(el.querySelectorAll('.onb-e'), function (p) { return !p.hidden; }); if (!shown.length) return;
+      var left = check(stepsOf(D)[i]).map(function (e) { return e.k; });
+      shown.forEach(function (p) { var k = p.getAttribute('data-e'); if (left.indexOf(k) >= 0) return; p.hidden = true; p.textContent = '';
+        [].forEach.call(el.querySelectorAll('[aria-describedby="' + p.id + '"]'), function (x) { x.removeAttribute('aria-invalid'); x.removeAttribute('aria-describedby'); }); });
+      var still = [].filter.call(el.querySelectorAll('.onb-e'), function (p) { return !p.hidden; }).length, g = el.querySelector('#onbErr');
+      if (g && !g.hidden) { g.hidden = !still; g.textContent = still ? 'Fix the ' + (still === 1 ? 'item' : still + ' items') + ' marked in red.' : ''; }
+    }
     el.oninput = el.onchange = function (e) {
       var t = e.target, k = t.getAttribute && t.getAttribute('data-k'); if (!k || (t.type === 'radio' && !t.checked)) return;
       put(S, k, t.type === 'checkbox' ? t.checked : t.value);
+      if (D) clearFixed();
       if (e.type === 'change' && (t.type === 'radio' || /cls|tinType|i9\.status|i9\.preparer/.test(k))) { var y = window.scrollY, fk = k, fv = t.value, rad = t.type === 'radio'; draw(); window.scrollTo(0, y);
         [].some.call(el.querySelectorAll('[data-k]'), function (x) { if (x.getAttribute('data-k') === fk && (!rad || x.value === fv)) { x.focus({ preventScroll: true }); return true; } }); } // keep keyboard focus after the re-draw
     };
@@ -257,6 +266,7 @@
       var a = b.getAttribute('data-onb'); if (!a || busy) return;
       if (a === 'close') { wipe(); return o.onClose && o.onClose(); }
       if (a === 'finish') return o.onDone && o.onDone();
+      if (a === 'photo') return o.onPhoto && o.onPhoto();
       if (a === 'back') { i--; return draw(true); }
       var id = stepsOf(D)[i], errs = check(id);
       if (errs.length) return show(errs);
@@ -268,7 +278,11 @@
       var versions = {}; D.docs.forEach(function (d) { versions[d.id] = d.version; });
       o.api({ type: 'crew_onboard', mode: D.mode, versions: versions, f: S.f, sig: S.sig }).then(function (r) {
         busy = false;
-        if (r && r.ok) { wipe(); el.innerHTML = '<div class="done"><h1>You\'re all set</h1><p>Signed: ' + (r.docs || []).map(esc).join(', ') + '.</p><p class="sub">A receipt is in your email. ' + esc(D.payLine) + '</p><button type="button" class="cta wide" data-onb="finish">See Open Jobs</button></div>'; return; }
+        if (r && r.ok) { wipe(); var np = !!(o.needPhoto && o.needPhoto() && o.onPhoto); // 12/22: claiming also needs a face photo, so say so here
+          el.innerHTML = '<div class="done"><h1>' + (np ? 'Paperwork signed' : 'You\'re all set') + '</h1><p>Signed: ' + (r.docs || []).map(esc).join(', ') + '.</p>' +
+            (np ? '<p><strong>Last step: add a face photo.</strong> Customers and crew see who\'s coming. You can claim jobs right after.</p>' : '') +
+            '<p class="sub">A receipt is in your email. ' + esc(D.payLine) + '</p>' +
+            (np ? '<button type="button" class="cta wide" data-onb="photo">Add My Photo</button>' : '<button type="button" class="cta wide" data-onb="finish">See Open Jobs</button>') + '</div>'; return; }
         if (r && r.auth === false) { wipe(); return o.onClose && o.onClose(true); }
         b.disabled = false; b.textContent = 'Submit and Sign';
         if (r && r.error === 'invalid') { var all = r.errs || []; for (var n = 0; n < stepsOf(D).length; n++) if (errsFor(stepsOf(D)[n], all).length && stepsOf(D)[n] !== 'review') { i = n; draw(); return show(errsFor(stepsOf(D)[n], all)); } return show(all); }
