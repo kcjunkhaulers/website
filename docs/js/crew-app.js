@@ -295,9 +295,11 @@
         (x.addr ? '<p class="sub"><a href="' + esc(mapUrl(x.addr + (x.city ? ', ' + x.city : ''))) + '" target="_blank" rel="noopener">' + esc(x.addr + (x.city ? ', ' + x.city : '')) + '</a></p>' : '') +
         '<div class="card"><ul class="lines">' + ls.map(function (l) { return '<li><span>' + esc(lbl(l[0])) + (l[1] > 1 ? ' × ' + l[1] : '') + '</span><b>' + money(l[1] * l[2]) + '</b></li>'; }).join('') + '<li><b>Total</b><b>' + money(t) + '</b></li></ul>' +
         (changed ? '<p class="sub" style="margin:10px 0 0">You changed this. Their quote was ' + money(x.quote) + '. <button type="button" class="lnk" data-requote="1">Go back to their quote</button></p>' : '') +
-        '<button type="button" class="cta2 wide" style="margin-top:12px" data-go="price">Change Price</button></div>' + photos(x) +
+        (isPaid(x) ? '<div class="note pd">Prepaid: invoice #' + esc(x.inv.num) + ' (' + money(x.inv.total) + ') is <b>PAID</b>. Anything they add on site goes on a separate invoice.</div>' : '') +
+        '<button type="button" class="cta2 wide" style="margin-top:12px" data-go="price">' + (isPaid(x) ? 'Add Items' : 'Change Price') + '</button></div>' + photos(x) +
         (x.kind === 'req' ? '<button type="button" class="cta2 wide" style="margin-top:14px" data-arch="' + esc(x.rid) + '">Archive This Request</button><p class="err" id="aerr" role="alert"></p>' : '');
-      return [h, '<div class="tot"><small>Tell them before you load</small><b>' + money(t) + '</b></div><button type="button" class="cta" data-go="pay"' + (ok ? '' : ' disabled') + '>Next: Payment</button>'];
+      var pre = isPaid(x) && x.inv.total != null ? Math.round((t - x.inv.total) * 100) / 100 : null; // 12/22: prepaid shows what's still owed
+      return [h, '<div class="tot"><small>' + (pre == null ? 'Tell them before you load' : pre > 0 ? 'Added items to collect' : 'Prepaid, nothing to collect') + '</small><b>' + money(pre == null ? t : Math.max(0, pre)) + '</b></div><button type="button" class="cta" data-go="pay"' + (ok ? '' : ' disabled') + '>Next: Payment</button>'];
     },
     price: function () {
       var x = cur(), ls = lines(), warn = +c.disc > 0 && !String(c.dnote).trim();
@@ -326,21 +328,22 @@
     },
     pay: function () {
       var x = cur(), ls = lines(), paid = isPaid(x), who = x ? x.first : c.cust;
+      var add = paid && x.inv.total != null ? Math.round((total(ls) - x.inv.total) * 100) / 100 : 0, due = add > 0 ? add : total(ls); // 12/22: prepaid + items added on site
       var h = '<button type="button" class="back" data-go="' + (hasEst(x) ? 'est' : 'price') + '">‹ Back</button><h1>Get paid</h1>' +
         '<div class="card"><div class="lbl">' + esc(who) + (x && x.city ? ' · ' + esc(x.city) : '') + '</div><ul class="lines">' +
         ls.map(function (l) { return '<li><span>' + esc(lbl(l[0])) + (l[1] > 1 ? ' × ' + l[1] : '') + '</span><b>' + money(l[1] * l[2]) + '</b></li>'; }).join('') + '<li><b>Total</b><b>' + money(total(ls)) + '</b></li></ul>' +
-        (x && x.inv ? (paid ? '<div class="note pd">Invoice #' + esc(x.inv.num) + ' is <b>PAID</b>. Nothing to collect, and we leave it alone.</div>'
+        (x && x.inv ? (paid ? (add > 0 ? '<div class="note wn">Invoice #' + esc(x.inv.num) + ' (' + money(x.inv.total) + ') is <b>PAID</b>. You added items, so finishing bills only the extra <b>' + money(add) + '</b> on a new invoice.</div>' : '<div class="note pd">Invoice #' + esc(x.inv.num) + ' is <b>PAID</b>. Nothing to collect. Did they add anything? Tap Add Items.</div>')
           : '<div class="note wn">Invoice #' + esc(x.inv.num) + (x.inv.total != null ? ' (' + money(x.inv.total) + ')' : '') + ' isn\'t paid yet. Finishing makes a <b>new invoice</b> with these lines and closes the old #' + esc(x.inv.num) + ' so they only see one.</div>')
           : '<div class="note">Finishing makes the invoice' + (x && c.pay === 'card' ? ' and emails ' + esc(x.first) + ' the pay link' : '') + '.</div>') + '</div>';
-      if (paid) return [h, '<button type="button" class="cta" data-go="today">Done</button>'];
+      if (paid && !(add > 0)) return [h, '<button type="button" class="cta2 wide" data-go="price" style="margin-bottom:8px">Add Items</button><button type="button" class="cta" data-go="today">Done</button>'];
       var pb = function (k, t, s) { return '<button type="button" class="big' + (c.pay === k ? ' on' : '') + '" data-pay="' + k + '" aria-pressed="' + (c.pay === k) + '">' + t + '<small>' + s + '</small></button>'; };
       h += '<div class="card"><div class="lbl">How are they paying?</div><p class="sub" style="margin:4px 0 10px">Ask for cash or check first.</p><div class="pay3">' +
         pb('cash', 'Cash', 'no fee') + pb('check', 'Check', 'to KC Junk Haulers LLC') + pb('card', 'Card', 'only if they ask') + '</div>' +
         (c.pay === 'check' ? '<label class="fld" style="margin-top:10px">Check number<input id="cchk" type="text" inputmode="numeric" maxlength="20" autocomplete="off" value="' + esc(c.chk) + '"></label>' : '') +
-        (c.pay === 'card' ? '<div class="note">They pay ' + money(total(ls)) + ' on a secure Jobber page: on your phone (next screen) or from the link we email. No card fee for them, ever.</div><label class="fld" style="margin-top:10px">Email the pay link to<input id="cemail" type="email" inputmode="email" autocapitalize="off" maxlength="120" autocomplete="off" placeholder="Blank = email on file" value="' + esc(c.email || '') + '"></label>' : '') +
+        (c.pay === 'card' ? '<div class="note">They pay ' + money(due) + ' on a secure Jobber page: on your phone (next screen) or from the link we email. No card fee for them, ever.</div><label class="fld" style="margin-top:10px">Email the pay link to<input id="cemail" type="email" inputmode="email" autocapitalize="off" maxlength="120" autocomplete="off" placeholder="Blank = email on file" value="' + esc(c.email || '') + '"></label>' : '') +
         '<p class="sub" style="margin:10px 0 0">No Zelle, Venmo or Cash App.</p></div><p class="err" id="ferr" role="alert"></p>';
       var ok = c.pay && (c.pay !== 'check' || c.chk) && !busy;
-      return [h, '<button type="button" class="cta o" id="fin"' + (ok ? '' : ' disabled') + '>' + (busy ? 'Sending…' : 'Finish Job · ' + money(total(ls))) + '</button>'];
+      return [h, '<button type="button" class="cta o" id="fin"' + (ok ? '' : ' disabled') + '>' + (busy ? 'Sending…' : 'Finish Job · ' + money(due)) + '</button>'];
     },
     done: function () {
       var d = DONE || {};
@@ -445,7 +448,7 @@
     var x = byId(id); if (!x) return;
     if (c.key !== x.id) seed(x);
     var pk0 = x.qid || x.rid; if (PH[pk0] && PH[pk0].bad) delete PH[pk0];
-    go(isPaid(x) ? 'pay' : hasEst(x) ? 'est' : 'price');
+    go(hasEst(x) ? 'est' : isPaid(x) ? 'pay' : 'price'); // 12/22: prepaid jobs open their quote too, with Add Items in place of Change Price
   }
   function finish() {
     var x = cur(), ls = lines(), tot = total(ls), who = x ? x.first : c.cust;
