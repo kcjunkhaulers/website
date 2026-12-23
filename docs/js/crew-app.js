@@ -601,7 +601,7 @@
       (d.photo ? '<p class="sub">On file. Take a new one any time.</p>' : '<p class="sub">' + (/reject/i.test(d.photoStatus || '') ? 'Your last photo was not accepted. Please take a new one.' : 'Required to claim jobs, so customers and crew know who is coming.') + '</p>') +
       '<p class="sub">Taken live with your camera. Face the camera in good light, no hat or sunglasses.</p>' +
       '<button type="button" class="cta2 wide" id="phTake">' + (d.photo ? 'Retake Photo' : 'Take Photo') + '</button>' +
-      '<div id="phCam" hidden><video id="phVid" class="phprev" playsinline muted aria-label="Camera preview"></video><button type="button" class="cta wide" id="phSnap">Snap</button></div>' +
+      '<div id="phCam" hidden><div class="phwin"><video id="phVid" playsinline muted aria-label="Camera preview"></video></div><button type="button" class="cta wide" id="phSnap">Snap</button></div>' +
       '<div id="phPrev" hidden><img id="phImg" alt="Your new photo" class="phprev"><button type="button" class="cta wide" id="phSave">Save Photo</button><button type="button" class="cta2 wide" id="phTake2">Try Again</button></div>' +
       '<p class="sub" id="phMsg" role="status" aria-live="polite"></p></div>';
     var info = '<form class="card" id="meForm"><h2 class="th">My info</h2>' +
@@ -666,20 +666,23 @@
     });
   });
   // 12/19 owner: photo comes only from the live camera (no uploads), so it is a real photo taken right then.
-  var PHOTO = '', CAM = null;
+  var PHOTO = '', CAM = null, PH_ZOOM = 0.6, PH_UP = 0.08;
   function stopCam() { if (CAM) { CAM.getTracks().forEach(function (t) { t.stop(); }); CAM = null; } }
   function startCam() {
     $('phPrev').hidden = true; PHOTO = '';
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('phMsg').textContent = 'This browser can\'t open the camera. Open the crew page on your phone in Safari or Chrome.'; return; }
     $('phMsg').textContent = 'Opening your camera...';
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 720 } }, audio: false }).then(function (st) {
-      stopCam(); CAM = st; var v = $('phVid'); v.srcObject = st; v.play(); $('phCam').hidden = false; $('phMsg').textContent = 'Center your face, then tap Snap.'; $('phSnap').focus();
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false }).then(function (st) {
+      stopCam(); CAM = st; var v = $('phVid'); v.srcObject = st; v.play(); $('phCam').hidden = false; $('phMsg').textContent = 'Hold your phone at arm\'s length, eye level. Fit your face in the circle, then tap Snap.'; $('phSnap').focus();
     }).catch(function () { $('phMsg').textContent = 'Camera blocked. Allow camera access for kcjunkhaulers.com in your browser settings, then tap Take Photo again.'; });
   }
   function snap() {
     var v = $('phVid'), w = v.videoWidth, h = v.videoHeight; if (!w) return;
-    var sz = 256, c = document.createElement('canvas'), m = Math.min(w, h); c.width = c.height = sz;
-    var x = c.getContext('2d'); x.translate(sz, 0); x.scale(-1, 1); x.drawImage(v, (w - m) / 2, (h - m) / 2, m, m, 0, 0, sz, sz); // mirror, like a selfie
+    // 12/23 owner: zoom in so the face fills the photo at arm's length (close-up selfies distort the face).
+    // Crop = the middle ZOOM share of the square, a little above center; the preview (.phwin) shows the same crop.
+    var sz = 320, c = document.createElement('canvas'), m = Math.min(w, h) * PH_ZOOM; c.width = c.height = sz;
+    var sx = (w - m) / 2, sy = Math.max(0, (h - m) / 2 - m * PH_UP);
+    var x = c.getContext('2d'); x.translate(sz, 0); x.scale(-1, 1); x.drawImage(v, sx, sy, m, m, 0, 0, sz, sz); // mirror, like a selfie
     var q = 0.85, out = c.toDataURL('image/jpeg', q); while (out.length > 44000 && q > 0.4) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
     stopCam(); $('phCam').hidden = true; PHOTO = out; $('phImg').src = out; $('phPrev').hidden = false; $('phMsg').textContent = 'Look good? Tap Save Photo.'; $('phSave').focus();
   }
