@@ -153,3 +153,20 @@ details.wk .r b{display:block;font-size:18px}
 .av img{width:100%;height:100%;border-radius:50%;object-fit:cover}.av.avs{width:36px;height:36px;min-width:0;min-height:0;padding:0;border:0;border-radius:50%;background:var(--g);color:var(--c);font-size:13px;flex:none}.tw{display:flex;align-items:center;gap:10px}.tr{display:flex;align-items:center;gap:10px}.trow.full{display:block}.trow.full summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;min-height:44px;list-style:none}.trow.full[open]{padding-bottom:14px}.phprev{display:block;width:160px;height:160px;border-radius:50%;object-fit:cover;margin:12px auto}.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 12px;border:1.5px solid #8D8572;border-radius:12px;background:var(--field);font-weight:500}.chip.attest{display:flex;margin:6px 0 12px}.linkbtn{background:none;border:0;color:var(--o);font:inherit;font-weight:700;text-decoration:underline;min-height:44px;cursor:pointer}
 .av>span{display:contents}
 .phwin{position:relative;width:220px;height:220px;border-radius:50%;overflow:hidden;margin:12px auto;background:#1F3324;box-shadow:0 0 0 3px #A04714}#phVid{position:absolute;left:50%;top:50%;width:100%;height:100%;object-fit:cover;transform:translate(-50%,-42%) scale(1.667) scaleX(-1)}
+
+/* 12/22 crew app: "Near A & B" intersection link (never the house) */
+.near{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:10px 14px;background:var(--field);border:1.5px solid var(--line);border-radius:14px;min-height:52px;text-decoration:none;color:var(--ink);font-weight:600}
+.near small{display:block;color:var(--mute);font-size:13px;font-weight:500}
+.near .go{flex:none;color:var(--o);font-weight:700;font-size:15px}
+@media (display-mode: standalone){.top{padding-top:calc(8px + env(safe-area-inset-top))}}
+
+/* 12/22 onboarding "Check your info": amber = passes the checks but looks off (owner: forms filled accurately) */
+.onb-sum .onb-row{align-items:flex-start}.onb-row>span{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+.onb-lab{color:var(--mute);font-size:13px}.onb-edit{flex:none;padding:0 4px;min-height:44px}
+.onb-row.amber{background:#FFF1D6;border-left:4px solid #B86E00;border-radius:8px;padding:8px 10px;margin:4px 0}
+.onb-flag{color:#6E4300;font-size:14px;font-weight:600}
+.old{margin-top:10px}.old summary{cursor:pointer}
+/* 12/22 owner: license photo (onboarding + profile). The file input sits inside a button-styled label: camera or photo library. */
+.onb-file{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer}.onb-file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.onb-file:focus-within{outline:3px solid var(--o);outline-offset:2px}
+.licprev{display:block;width:100%;max-width:420px;height:auto;border-radius:10px;margin:12px auto;border:1px solid #D8D2C4}

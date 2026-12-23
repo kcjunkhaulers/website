@@ -6,6 +6,9 @@
  * Crew never see a customer address, only the meet point (crew rule 12/7). */
 (function () {
   'use strict';
+  // 12/22: the crew page never runs inside another site's frame (a meta CSP can't send frame-ancestors on GitHub Pages).
+  // Same-site frames (the _phone preview pages) still work: reading top's origin throws for any other site.
+  if (window.top !== window.self) { var sameTop = false; try { sameTop = window.top.location.origin === location.origin; } catch (e) {} if (!sameTop) { document.documentElement.innerHTML = ''; return; } }
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var money = function (n) { n = Math.round((+n || 0) * 100) / 100; return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
@@ -37,7 +40,13 @@
     if (!DONE || !DONE.practice) return;
     post({ type: 'crew_practice', s: getS(), act: act, note: note || '', method: DONE.method, lines: DONE.lines || [] }).then(function (r) { if (r && r.ok && act === 'paid' && r.to && DONE) { DONE.rto = r.to; keep(); } });
   }
-  var api = function (d) { if (isPrac(d)) return fake(d); d.s = getS(); return post(d); };
+  // 12/22 crew app: crew leads send today's Face ID check (sv). A "stepup" answer locks customer info until they confirm again.
+  var PUSH = window.KCJH_PUSH || null, STEP = window.KCJH_STEP || null, APP = !!(PUSH && PUSH.standalone);
+  var api = function (d) {
+    if (isPrac(d)) return fake(d); d.s = getS();
+    var sv = STEP && STEP.get(); if (sv) d.sv = sv;
+    return post(d).then(function (r) { if (r && r.stepup) needStep(r); return r; });
+  };
 
   /* ---------- prices (master price book) ---------- */
   var P = window.KCJH_PRICES || {};
@@ -188,8 +197,8 @@
   function cur() { return c.key && c.key !== 'other' ? byId(c.key) : null; }
 
   /* ---------- views ---------- */
-  function show(id) { if (id !== 'prof' && typeof stopCam === 'function') stopCam(); ['out', 'in', 'loading', 'setpw', 'prof', 'onb'].forEach(function (x) { $(x).hidden = x !== id; }); $('dock').hidden = id !== 'in'; $('me').hidden = !(id === 'in' || id === 'prof'); }
-  function tabOf(v) { return { est: 'today', price: 'today', pay: 'today', done: 'today' }[v] || v; }
+  function show(id) { if (id !== 'prof' && typeof stopCam === 'function') stopCam(); ['out', 'in', 'loading', 'setkey', 'prof', 'onb', 'tlink'].forEach(function (x) { $(x).hidden = x !== id; }); $('dock').hidden = id !== 'in'; $('me').hidden = !(id === 'in' || id === 'prof'); }
+  function tabOf(v) { return { est: 'today', price: 'today', pay: 'today', done: 'today', claim: 'jobs' }[v] || v; }
   // Each screen is a step the browser's own back arrow can return to (12/17).
   var JMSG = '', JMSGT = 0; // last archive / put-back result from Jobber, shown on Jobs for 30 s
   function jmsg(m) { JMSG = m; JMSGT = Date.now(); }
@@ -214,6 +223,7 @@
       PH[pk] = p = { wait: true };
       api(x.qid ? { type: 'crew_photos', qid: x.qid } : { type: 'crew_photos', rid: x.rid }).then(function (r) {
         if (r && r.auth === false) return signedOut();
+        if (r && r.stepup) { delete PH[pk]; return; }
         PH[pk] = r && r.ok ? { list: r.photos || [] } : { bad: true };
         if (V === 'est' || V === 'price') keep();
       });
@@ -234,6 +244,7 @@
     today: function () {
       if (LEAD) {
         if (T === null) return ['<h1>Hi ' + esc(first()) + '</h1><div class="empty">Loading today\'s jobs…</div>'];
+        if (T.lock) return ['<h1>Hi ' + esc(first()) + '</h1>' + lockCard()];
         var j = nextJob();
         var later = items().filter(function (x) { return (!j || x.id !== j.id) && !isPaid(x) && finishedToday().indexOf(x.id) < 0; }).slice(0, 3);
         var h = '<h1>Hi ' + esc(first()) + '</h1>';
@@ -254,13 +265,15 @@
       var m = (D.mine || [])[0], h2 = '<h1>Hi ' + esc(first()) + '</h1>';
       if (!onb()) return [h2 + obCard(), '<button type="button" class="cta" data-onbstart="1">Start Onboarding</button>'];
       if (D.needPhoto) return [h2 + photoCard(), '<button type="button" class="cta" data-prof="photo">Add My Photo</button>'];
-      if (!m) return [h2 + '<div class="card today"><div class="lbl">Your next job</div><p style="margin:8px 0 0;font-size:17px">None yet. Open jobs go first come, first served.</p></div>', '<button type="button" class="cta" data-go="jobs">See Open Jobs' + (D.open && D.open.length ? ' (' + D.open.length + ')' : '') + '</button>'];
-      h2 += '<div class="card today"><div class="lbl">Your next job · ' + esc(m.date) + '</div><div class="time">' + esc(m.start) + '</div><div class="who">' + esc(m.area) + (m.pay ? ' · ' + esc(m.pay) : '') + '</div>' +
+      if (D.needLicense) return [h2 + licHomeCard(), '<button type="button" class="cta" data-prof="lic">Add My License</button>']; // 12/22: crew onboarded before the license rule
+      if (D.registry === 'pending') h2 += regCard(); // 12/22: claims open once the owner's registry check is done
+      if (!m) return [h2 + '<div class="card today"><div class="lbl">Your next job</div><p style="margin:8px 0 0;font-size:17px">None yet. Open jobs go first come, first served.</p></div>' + alertPrompt(), '<button type="button" class="cta" data-go="jobs">See Open Jobs' + (D.open && D.open.length ? ' (' + D.open.length + ')' : '') + '</button>'];
+      h2 += '<div class="card today"><div class="lbl">Your next job · ' + esc(m.date) + '</div><div class="time">' + esc(m.start) + '</div><div class="who">' + esc(m.area) + (m.pay ? ' · ' + esc(m.pay) : '') + '</div>' + nearLine(m) +
         '<a class="addr" target="_blank" rel="noopener" href="' + esc(m.meet ? mapUrl(m.meet) : '#') + '"' + (m.meet ? '' : ' aria-disabled="true"') + '><span><small>Meet point</small><b>' + esc(m.meet || 'We\'ll text it to you') + '</b></span>' + (m.meet ? '<span class="go">Map ›</span>' : '') + '</a>' +
         (m.notes ? '<p class="sub" style="margin:10px 0 0">' + esc(m.notes) + '</p>' : '') +
         '<div class="chips"><span class="chip">Bring gloves, boots, glasses</span></div></div>' +
         (calLink(m) ? '<a class="cta2 wide" target="_blank" rel="noopener" href="' + esc(calLink(m)) + '">Add to Calendar</a>' : '') +
-        '<button type="button" class="cta2 wide" data-drop="' + esc(m.id) + '">Can\'t Make It</button>';
+        '<button type="button" class="cta2 wide" data-drop="' + esc(m.id) + '">Can\'t Make It</button>' + alertPrompt();
       return [h2, m.meet ? '<a class="cta" target="_blank" rel="noopener" href="' + esc(mapUrl(m.meet)) + '">Directions to Meet Point</a>' : '<button type="button" class="cta" data-go="hours">Log My Hours</button>'];
     },
     jobs: function () {
@@ -270,6 +283,7 @@
         h += '<p class="sub">Tap one to price it and get paid.</p>';
         var jobs = it.filter(function (x) { return x.kind === 'job'; }), reqs = it.filter(function (x) { return x.kind === 'req'; });
         if (T === null) h += '<div class="empty">Loading…</div>';
+        else if (T.lock) h += lockCard();
         else {
           h += '<div class="sec">Today</div>' + (jobs.length ? jobs.map(jrow).join('') : '<div class="empty">No scheduled jobs today.</div>');
           h += '<div class="sec">Requests: Thumbtack + website</div>' + (reqs.length ? reqs.map(reqRow).join('') : '<div class="empty">No requests in the last 30 days.</div>');
@@ -282,7 +296,7 @@
       }
       var mine = (D.mine || []), open = (D.open || []);
       h += '<div class="sec">My shifts</div>' + (mine.length ? mine.map(function (j) { return shift(j, true); }).join('') : '<div class="empty">No shifts yet.</div>');
-      h += '<div class="sec">Open shifts: first tap gets it</div>' + (!onb() ? obCard() : open.length ? open.map(function (j) { return shift(j, false); }).join('') : '<div class="empty">None right now. We email the crew the moment one opens.</div>');
+      h += '<div class="sec">Open shifts: first tap gets it</div>' + (onb() && D.registry === 'pending' ? regCard() : '') + (!onb() ? obCard() : open.length ? open.map(function (j) { return shift(j, false); }).join('') : '<div class="empty">None right now. We email the crew the moment one opens.</div>');
       return [h];
     },
     // What the customer was quoted, first. The calculator only opens from "Change Price" (his call 12/17).
@@ -366,6 +380,19 @@
         '<p class="sub">$20/hr for the hours you log. ' + esc((D && D.payLine) || PAY_LINE) + '</p>';
       return [h, '<button type="button" class="cta" data-hours="1">Log My Hours</button>'];
     },
+    // 12/22 crew app: a job alert (or the email button) opens straight to that job. Meet point still shows only after claiming.
+    claim: function () {
+      var id = CLAIM, j = (D.open || []).filter(function (x) { return x.id === id; })[0], m = (D.mine || []).filter(function (x) { return x.id === id; })[0];
+      var h = '<button type="button" class="back" data-go="jobs">‹ All Jobs</button>';
+      if (m) return [h + '<h1>You\'re on this one</h1>' + shift(m, true), '<button type="button" class="cta" data-go="today">Today</button>'];
+      if (!onb()) return [h + '<h1>New job</h1>' + obCard(), '<button type="button" class="cta" data-onbstart="1">Start Onboarding</button>'];
+      if (!j) return [h + '<h1>New job</h1><div class="card today"><div class="lbl">Taken</div><p style="margin:8px 0 0;font-size:17px">Someone already claimed it, or it closed. We\'ll send the next one as soon as it posts.</p></div>', '<button type="button" class="cta" data-go="jobs">See Open Jobs</button>'];
+      h += '<h1>New job</h1><div class="card today"><div class="lbl">Open · ' + esc(j.date) + '</div><div class="time">' + esc(t12(j.start)) + '</div>' + nearLine(j) +
+        '<div class="chips">' + (j.load ? '<span class="chip">' + esc(j.load) + '</span>' : '') + (j.hrs ? '<span class="chip">About ' + esc(j.hrs) + ' hrs</span>' : '') + (j.pay ? '<span class="chip pd">' + esc(j.pay) + '</span>' : '') + '</div>' +
+        '<p class="sub" style="margin:12px 0 0">The meet point shows after you claim it. First to claim gets it.</p></div>' +
+        '<button type="button" class="cta2 wide" data-pass="' + esc(j.id) + '">Not This One</button>';
+      return [h, '<button type="button" class="cta" data-claim="' + esc(j.id) + '">Claim This Job</button>'];
+    },
     rules: function () {
       return ['<h1>Rules</h1><div class="card"><ol class="rules">' +
         '<li>Wear the gear: gloves, closed-toe work boots, safety glasses, and an N95 mask for dust or mold.</li>' +
@@ -382,15 +409,24 @@
   /* ---------- onboarding gate (12/19): no claims or job alerts until the paperwork is signed ---------- */
   var PAY_LINE = 'Paid every Friday by direct deposit for the prior week\'s approved hours (Mon–Sun). If Friday is a bank holiday, pay arrives Thursday.';
   function onb() { return !!(D && D.profile && D.profile.onboarded); }
-  function obCard() { return '<div class="card today"><div class="lbl">Finish onboarding first</div><p style="margin:8px 0 0;font-size:17px">Sign your crew paperwork to claim jobs and get job alerts. About 10 minutes, right here.</p></div>'; }
+  function obCard() { return '<div class="card today"><div class="lbl">Finish onboarding first</div><p style="margin:8px 0 0;font-size:17px">Sign your crew paperwork to claim jobs and get job alerts. About 10 minutes' + (APP ? ', on the website.' : ', right here.') + '</p></div>'; }
+  // 12/22 owner: in the installed app, onboarding opens on the website in the browser (sign in there with the same email + password).
+  var ONB_URL = 'https://kcjunkhaulers.com/crew-portal.html';
+  function onbAppCard() {
+    return '<button type="button" class="back" data-onbback="1">‹ Back</button><h1>Onboarding</h1><div class="card"><p style="margin:0 0 12px">Onboarding opens on the website. Sign in there with the same email and password, sign your paperwork, then come back to the app.</p>' +
+      '<a class="cta wide" href="' + ONB_URL + '" target="_blank" rel="noopener">Open Onboarding in Browser</a><p class="sub" style="margin:8px 0 0">About 10 minutes. Have your bank and tax info handy.</p></div>';
+  }
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-onbback]'); if (b) { e.preventDefault(); show('in'); draw(); } });
   function startOnb() {
+    if (APP) { show('onb'); $('me').hidden = true; $('onbv').innerHTML = onbAppCard(); window.scrollTo(0, 0); return; }
     if (!window.KCJH_ONB) return;
     show('onb'); $('me').hidden = true;
     window.KCJH_ONB.open({ el: $('onbv'), api: api, onClose: function (out) { if (out) return signedOut(); show('in'); draw(); }, onDone: function () { show('loading'); load(); go('jobs'); },
-      needPhoto: function () { return !!(D && D.needPhoto); }, // 12/22: real crew still need a face photo before they can claim
-      onPhoto: function () { show('loading'); api({ type: 'crew_data' }).then(function (d) {
-        if (!d || !d.ok || d.needPw) return load();
-        render(d); history.pushState({ v: V, k: c.key }, ''); show('prof'); var pc = $('photoCard'); if (pc) pc.scrollIntoView(); else window.scrollTo(0, 0); }); } });
+      // 12/22 no passwords: a paperwork redo is confirmed with Face ID right before Submit, or (no passkey) started from a fresh emailed link
+      verify: function () { return STEP ? STEP.verify(api) : Promise.resolve({ ok: false, error: 'nokey' }); },
+      sendLink: function () { return post({ type: 'crew_login', email: (D && D.profile && D.profile.email) || '' }); },
+      face: IOS ? 'Face ID' : 'your fingerprint',
+      onPhotoSaved: function (p) { if (D && p) { D.photo = p; D.needPhoto = false; } } }); // 12/22: the face photo is taken inside onboarding now
   }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-onbstart]'); if (b) { e.preventDefault(); startOnb(); } });
   // Only the owner archives straight from the list; a crew lead opens the request first (his call 12/17).
@@ -421,12 +457,13 @@
     b.disabled = true; b.textContent = 'Saving…';
     api({ type: 'crew_meet', id: id, meet: v, home: MHOME }).then(function (r) {
       if (r && r.auth === false) return signedOut();
+      if (r && r.stepup) return; // needStep() locked the screen: confirm it's you, then save again
       if (r && r.ok) { (T.shifts || []).forEach(function (x) { if (x.id === id) x.meet = r.meet; }); if (MHOME) T.home = r.meet; MEDIT = null; keep(); }
       else { b.disabled = false; b.textContent = (r && r.error) || 'Try again'; }
     });
   }
   function shift(j, mine) {
-    return '<div class="card shift" data-id="' + esc(j.id) + '"><b>' + esc(j.date + ' · ' + j.start) + '</b><small style="display:block;color:var(--mute);font-size:13px">' + esc(j.area + (j.pay ? ' · ' + j.pay : '')) + (mine && j.meet ? '<br>Meet point: ' + esc(j.meet) : '') + '</small><div class="btns">' +
+    return '<div class="card shift" data-id="' + esc(j.id) + '"><b>' + esc(j.date + ' · ' + j.start) + '</b><small style="display:block;color:var(--mute);font-size:13px">' + esc(j.area + (j.pay ? ' · ' + j.pay : '')) + (j.load || j.hrs ? '<br>' + esc([j.load, j.hrs ? 'about ' + j.hrs + ' hrs' : ''].filter(String).join(' · ')) : '') + (mine && j.meet ? '<br>Meet point: ' + esc(j.meet) : '') + '</small>' + nearLine(j) + '<div class="btns">' +
       (mine ? '<button type="button" class="cta2" data-drop="' + esc(j.id) + '">Can\'t Make It</button>' : '<button type="button" class="cta" data-claim="' + esc(j.id) + '">Claim It</button><button type="button" class="cta2" data-pass="' + esc(j.id) + '">Pass</button>') + '</div></div>';
   }
   function calLink(j) {
@@ -467,6 +504,7 @@
           return;
         }
         if (r && r.auth === false) return signedOut();
+        if (r && r.stepup) return;
         keep(); $('ferr').textContent = r && r.net ? 'No signal? Your numbers are saved on this phone. Try again in a minute.' : 'That didn\'t go through. Your numbers are saved. Try again, or text Matthew the total.';
       });
     });
@@ -492,6 +530,7 @@
     if (g('data-arch')) { var ar = g('data-arch'), ax = byId('r:' + ar); return ask('Archive ' + ((ax && ax.first) || 'this request') + '?', 'In Jobber this archives the request and its quote and closes the job. Invoices are never touched. Nothing is deleted, and you can put the request back from Jobs.', 'Yes, Archive', function () {
       api({ type: 'crew_archive', req: ar }).then(function (r) {
         if (r && r.auth === false) return signedOut();
+        if (r && r.stepup) return;
         if (!r || !r.ok) return err($('aerr') ? 'aerr' : 'uerr', 'Couldn\'t archive it. Try again.');
         var y = (T.reqs || []).filter(function (q) { return q.rid === ar; })[0]; jmsg(r.msg || 'Archived in Jobber.');
         T.reqs = (T.reqs || []).filter(function (q) { return q.rid !== ar; }); if (y) T.arch = [y].concat(T.arch || []);
@@ -501,6 +540,7 @@
     }); }
     if (g('data-unarch')) { b.disabled = true; return api({ type: 'crew_archive', req: g('data-unarch'), undo: true }).then(function (r) {
       if (r && r.auth === false) return signedOut();
+      if (r && r.stepup) return;
       if (!r || !r.ok) { b.disabled = false; return err('uerr', 'Couldn\'t put it back. Try again.'); }
       jmsg(r.msg || 'Put back in Jobber.'); T.arch = T.arch.filter(function (q) { return q.rid !== g('data-unarch'); }); keep(); refreshToday();
     }); }
@@ -545,13 +585,15 @@
     api({ type: 'crew_claim', id: id }).then(function (r) {
       if (r && r.auth === false) return signedOut();
       if (r && r.error === 'onboard') { b.textContent = 'Finish onboarding first'; return startOnb(); }
+      if (r && r.error === 'license') { b.textContent = 'Add your license first'; if (D) { D.needLicense = true; render(D); } history.pushState({ v: V }, ''); show('prof'); var lc = $('licCard'); if (lc) lc.scrollIntoView(); return; } // 12/22 owner: legacy crew too
+      if (r && r.error === 'registry') { b.textContent = 'Registry check not done yet'; if (D) D.registry = 'pending'; return; } // 12/22: the Jobs and Today cards explain it
       if (r && r.error === 'photo') { b.textContent = 'Add your photo first'; history.pushState({ v: V }, ''); show('prof'); var pc = $('photoCard'); if (pc) pc.scrollIntoView(); return; }
       b.textContent = r && r.ok ? 'You\'re on!' : r && r.net ? 'No signal, checking…' : 'Taken'; setTimeout(load, 1000);
     });
   }
   function pass(b, id, drop) {
     b.disabled = true; b.textContent = drop ? 'Dropping…' : 'Saving…';
-    api({ type: 'crew_decline', id: id }).then(function (r) { if (r && r.auth === false) return signedOut(); setTimeout(load, 600); });
+    api({ type: 'crew_decline', id: id }).then(function (r) { if (r && r.auth === false) return signedOut(); if (V === 'claim') { V = 'jobs'; history.replaceState({ v: 'jobs', k: c.key }, ''); } setTimeout(load, 600); });
   }
 
   /* ---------- hours ---------- */
@@ -573,6 +615,122 @@
     if (e.data.refresh) { loadHours(); go('hours'); }
   });
 
+  /* ---------- 12/22 crew app: job location, alerts, Face ID check for leads ---------- */
+  var CLAIM = '', PEND = '', LOCK = null, KEYOK = false, OFFER = false, LASTLOAD = 0;
+  if (STEP) STEP.available().then(function (v) { KEYOK = !!v; });
+  function t12(s) { var x = hhmm(s); return x.ap ? x.t + ' ' + x.ap : String(s || ''); }
+  // "Near A & B" links to the intersection on Google Maps (never the house). No intersection found = city + ZIP only.
+  var NEAR_RE = /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/;
+  function nearLine(j) {
+    if (j && j.near && NEAR_RE.test(j.nearUrl || '')) return '<a class="near" target="_blank" rel="noopener" href="' + esc(j.nearUrl) + '"><span>Near ' + esc(j.near) + (j.place ? '<small>' + esc(String(j.place).replace(/\s*\d{5}(-\d{4})?$/, '')) + '</small>' : '') + '</span><span class="go">Map ›</span></a>';
+    return j && j.place ? '<p class="sub" style="margin:8px 0 0">' + esc(j.place) + '</p>' : '';
+  }
+  function needStep(r) {
+    LOCK = { keys: (r && r.keys) || (LOCK && LOCK.keys) || (D && D.keys) || 0 }; if (STEP) STEP.clear();
+    if (LEAD) { T = { lock: true, jobs: [], reqs: [], arch: [], shifts: [], home: '', clock: {} }; busy = false; if (/^(est|price|pay|done)$/.test(V)) go('today'); else if (!$('in').hidden) keep(); }
+  }
+  function lockCard() {
+    var keys = LOCK && LOCK.keys, IOSX = PUSH ? PUSH.ios : IOS;
+    var h = '<div class="card today" id="lockCard"><div class="lbl">Confirm it\'s you</div><p style="margin:8px 0 0;font-size:17px">Customer names, addresses and phones stay locked until you confirm. Once a day.</p>';
+    if (OFFER) return h + '<p class="sub" style="margin:12px 0 0"><b>Unlocked.</b> Set up ' + (IOSX ? 'Face ID' : 'your fingerprint') + ' now? Your password stops working after that, and ' + (IOSX ? 'Face ID' : 'your fingerprint') + ' becomes your sign-in.</p><button type="button" class="cta wide" style="margin-top:10px" data-addkey="1">Set Up ' + (IOSX ? 'Face ID' : 'Fingerprint') + '</button><button type="button" class="cta2 wide" data-addkey="">Not Now</button><p class="err" id="ulerr" role="alert"></p></div>';
+    if (KEYOK && keys) h += '<button type="button" class="cta wide" style="margin-top:12px" data-unlock="key">Use ' + (IOSX ? 'Face ID' : 'Fingerprint') + '</button>';
+    // 12/22 no passwords: the old password works here only until this lead sets up Face ID. No passkey on this phone = recovery by link.
+    if (D && D.legacyPw) return h + '<form id="unlockPw" style="margin-top:12px" novalidate><input type="email" autocomplete="username" hidden value="' + esc((D && D.profile && D.profile.email) || '') + '"><label class="fld">Password<input id="ulpw" type="password" autocomplete="current-password" maxlength="100"></label>' +
+      '<button type="submit" class="cta2 wide" style="margin-top:10px">Unlock with Password</button></form><p class="err" id="ulerr" role="alert"></p></div>';
+    return h + '<p class="sub" style="margin:12px 0 0">' + (keys ? 'New phone?' : 'No ' + (IOSX ? 'Face ID' : 'fingerprint') + ' set up yet?') + ' Email yourself a sign-in link, open it on this phone, then tap Set Up ' + (IOSX ? 'Face ID' : 'Fingerprint') + '.</p>' +
+      '<button type="button" class="cta2 wide" style="margin-top:10px" data-unlock="link">Email Me a Sign-In Link</button><p class="err" id="ulerr" role="alert"></p></div>';
+  }
+  function unlocked(r) {
+    LOCK = { keys: (r && r.keys != null) ? r.keys : (LOCK && LOCK.keys) || 0 }; T = null; keep(); refreshToday();
+    if (D && D.canTitle) api({ type: 'crew_data' }).then(function (d) { if (d && d.ok && d.team && D) { D.team = d.team; D.teamLocked = undefined; team(D); } }); // 12/22 M1: crew list comes after the check
+  }
+  function ulerr(t) { var e = $('ulerr'); if (e) e.textContent = t; }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-unlock],[data-addkey]'); if (!b || !STEP) return;
+    if (b.getAttribute('data-unlock') === 'link') {
+      b.disabled = true; ulerr('');
+      post({ type: 'crew_login', email: (D && D.profile && D.profile.email) || '' }).then(function (r) { ulerr(r && r.ok ? 'Sent. Open the link in your email on this phone within 15 minutes.' : 'Couldn\'t send it. Check your signal and try again.'); });
+    } else if (b.hasAttribute('data-unlock')) {
+      b.disabled = true; ulerr('');
+      STEP.verify(api).then(function (r) { b.disabled = false; if (r && r.auth === false) return signedOut(); if (r && r.ok) return unlocked(r); ulerr(r && r.error === 'cancel' ? 'Cancelled. Try again.' : r && r.error === 'busy' ? 'Too many tries. Wait a few minutes.' : 'That didn\'t work. Try again, or text Matthew.'); });
+    } else if (b.getAttribute('data-addkey') === '1') {
+      b.disabled = true; ulerr('');
+      STEP.addKey(api).then(function (r) { b.disabled = false; if (r && r.ok) { OFFER = false; LOCK = { keys: r.keys || 1 }; keep(); return; } ulerr(r && r.error === 'cancel' ? 'Cancelled. You can set it up tomorrow.' : 'Setup didn\'t finish. You can try again tomorrow.'); });
+    } else { OFFER = false; keep(); }
+  });
+  document.addEventListener('submit', function (e) {
+    if (!e.target || e.target.id !== 'unlockPw' || !STEP) return; e.preventDefault();
+    var pw = $('ulpw').value, b = e.target.querySelector('button[type=submit]'); if (!pw) return ulerr('Enter your password.');
+    b.disabled = true; ulerr('');
+    STEP.password(api, pw).then(function (r) {
+      b.disabled = false; if (r && r.auth === false) return signedOut();
+      if (r && r.ok) { $('ulpw').value = ''; OFFER = KEYOK && !r.keys; return unlocked(r); }
+      ulerr(r && r.error === 'locked' ? 'Too many tries. Wait 15 minutes.' : r && r.error === 'bad' ? 'Wrong password. Try again.' : 'Couldn\'t reach the server. Try again.');
+    });
+  });
+  // Job alerts: Profile card + a Today reminder until this phone has them.
+  var ASTATE_TXT = {
+    install: '<div class="note">On iPhone: tap Share, then Add to Home Screen. Open KCJH Crew from your home screen and turn alerts on there.</div>',
+    denied: '<div class="note wn">Alerts are blocked for this app. Turn on notifications for KCJH Crew in your phone\'s Settings, then come back.</div>',
+    unsupported: '<p class="sub" style="margin:8px 0 0">This browser can\'t show job alerts. You still get every job by email.</p>',
+    soon: '<p class="sub" style="margin:8px 0 0">Phone alerts are coming soon. You get every job by email.</p>'
+  };
+  function alertsCard(d) {
+    var st = PUSH ? PUSH.state() : 'unsupported', a = d.alerts || { phone: true, email: true };
+    var h = '<div class="card" id="alertsCard"><h2 class="th">Job alerts</h2>';
+    if (!(d.profile && d.profile.onboarded)) return h + '<p class="sub" style="margin:0">Finish onboarding to get job alerts.</p></div>';
+    h += '<label class="step" style="cursor:pointer"><span>Phone alerts<small>New jobs on your lock screen</small></span><input type="checkbox" id="aPhone"' + (a.phone ? ' checked' : '') + '></label>' +
+      '<label class="step" style="cursor:pointer"><span>Email alerts<small>The backup. Stays on until a phone has alerts.</small></span><input type="checkbox" id="aEmail"' + (a.email ? ' checked' : '') + '></label>';
+    if (st === 'on') h += '<p class="sub" style="margin:8px 0 0"><b>On for this phone.</b>' + (a.phone ? '' : ' Phone alerts are switched off above.') + '</p><button type="button" class="linkbtn" data-push="off">Turn off alerts on this phone</button>';
+    else if (st === 'off') h += '<button type="button" class="cta wide" style="margin-top:10px" data-push="on">Turn On Alerts on This Phone</button>';
+    else h += ASTATE_TXT[st] || '';
+    if (PUSH && PUSH.canInstall()) h += '<button type="button" class="cta2 wide" style="margin-top:10px" data-push="install">Install the Crew App</button>';
+    return h + '<p class="sub" id="aMsg" role="status" aria-live="polite"></p></div>';
+  }
+  function redrawAlerts(msg) { var el = $('alertsCard'); if (el && D) { el.outerHTML = alertsCard(D); if (msg && $('aMsg')) $('aMsg').textContent = msg; } if (!$('in').hidden && V === 'today') keep(); }
+  function alertPrompt() {
+    var st = PUSH ? PUSH.state() : 'unsupported'; if (!onb() || (st !== 'off' && st !== 'install')) return '';
+    try { if (Number(localStorage.getItem('kcjh_push_hide') || 0) > Date.now()) return ''; } catch (e) {}
+    return '<div class="card"><div class="lbl">Job alerts</div><p style="margin:8px 0 0">Get new jobs on your lock screen the minute they post. Email stays on too.</p>' +
+      (st === 'off' ? '<button type="button" class="cta2 wide" style="margin-top:10px" data-push="on">Turn On Job Alerts</button>' : ASTATE_TXT.install) +
+      '<button type="button" class="linkbtn" data-push="hide">Not now</button><p class="sub" id="aMsg2" role="status" aria-live="polite"></p></div>';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-push]'); if (!b || !PUSH) return;
+    var k = b.getAttribute('data-push'), say = function (t) { var m = $('aMsg2') || $('aMsg'); if (m) m.textContent = t; };
+    if (k === 'hide') { try { localStorage.setItem('kcjh_push_hide', String(Date.now() + 7 * 864e5)); } catch (x) {} return keep(); }
+    if (k === 'install') return PUSH.install();
+    b.disabled = true;
+    if (k === 'off') return PUSH.off(api).then(function () { redrawAlerts('Alerts are off for this phone.'); });
+    say('Turning on…');
+    PUSH.enable(api).then(function (r) { // must start inside the tap (iPhone permission rule)
+      b.disabled = false;
+      if (r && r.auth === false) return signedOut();
+      if (r && r.ok) { if (D && r.alerts) D.alerts = r.alerts; return redrawAlerts('Alerts are on for this phone.'); }
+      say(r && r.error === 'denied' ? 'Alerts were not allowed. Turn on notifications for KCJH Crew in your phone\'s Settings.' : r && r.error === 'onboard' ? 'Finish onboarding first.' : 'That didn\'t work. Try again in a minute.');
+    });
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t || (t.id !== 'aPhone' && t.id !== 'aEmail')) return;
+    var p = $('aPhone'), m = $('aEmail'); p.disabled = m.disabled = true;
+    api({ type: 'crew_alerts', phone: !!p.checked, email: !!m.checked }).then(function (r) {
+      p.disabled = m.disabled = false;
+      if (r && r.auth === false) return signedOut();
+      if (r && r.ok) { D.alerts = r.alerts; redrawAlerts(!r.alerts.email && !(r.alerts.phone && r.devices) ? 'Saved. Email stays on until a phone has alerts.' : 'Saved.'); }
+      else { t.checked = !t.checked; var x = $('aMsg'); if (x) x.textContent = 'Not saved. Try again.'; }
+    });
+  });
+  if (PUSH) PUSH.onMessage(function (msg) {
+    if (msg.install) return redrawAlerts();
+    if (msg.job) { PEND = msg.job; if (getS()) load(); return; }
+    if (msg.push && D && getS() && !$('in').hidden && /^(today|jobs|claim)$/.test(V)) load(); // new job posted while the app is open
+  });
+  // Back in the app after a while (or after onboarding on the website): fresh data, without leaving the screen they're on.
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible' || !D || !getS() || $('in').hidden || !/^(today|jobs|claim)$/.test(V) || busy) return;
+    if (Date.now() - LASTLOAD > 120000) load();
+  });
+
   /* ---------- sign-in, profile, data ---------- */
   var LEADS = ['KCJH-001', 'KCJH-002', 'TESTCREW-LEAD', 'TEST-LEAD']; // server checks again
   var initials = function (n) { return String(n || '').trim().split(/\s+/).map(function (w) { return w.charAt(0); }).slice(0, 2).join('').toUpperCase() || '?'; };
@@ -581,13 +739,14 @@
   var XKEY = 'kcjh_crewcache';
   function cacheGet() { try { var c = JSON.parse(localStorage.getItem(XKEY) || 'null'); return c && c.s === getS() ? c : null; } catch (e) { return null; } }
   function cachePut(k, v) { try { var c = cacheGet() || { s: getS() }; c[k] = v; c.at = Date.now(); localStorage.setItem(XKEY, JSON.stringify(c)); } catch (e) {} }
-  function signedOut() { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); localStorage.removeItem(XKEY); show('out'); }
+  function signedOut() { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); localStorage.removeItem(XKEY); if (STEP) STEP.clear(); T = null; LOCK = null; show('out'); }
   function refreshToday() {
     if (!LEAD) return;
     api({ type: 'crew_today' }).then(function (r) {
       if (r && r.auth === false) return signedOut();
+      if (r && r.stepup) return; // needStep() already locked the screen
       T = r && r.ok ? { jobs: r.jobs || [], reqs: r.reqs || [], arch: r.arch || [], shifts: r.shifts || [], home: r.home || '', clock: r.clock || {}, err: r.err } : { jobs: [], reqs: [], shifts: [], home: '', err: 1 };
-      if (r && r.ok) cachePut('T', T);
+      // 12/22: customer jobs are no longer saved on the phone (only kept in memory while the page is open).
       if (/today|jobs/.test(V)) keep();
     });
   }
@@ -614,6 +773,7 @@
   }
   function team(d) {
     var el = $('team'), list = d.team; if (!el) return;
+    if (d.canTitle && d.teamLocked) { el.hidden = false; el.innerHTML = '<h2 class="th">' + (d.owner ? 'Crew (admin)' : 'Crew titles') + '</h2><p class="sub" style="margin:0">Locked until you confirm it\'s you on the Today screen (once a day).</p>'; return; }
     if (!d.canTitle || !list || !list.length) { el.innerHTML = ''; el.hidden = true; return; }
     el.hidden = false; var mine = String(d.kcjhId || '').toUpperCase();
     el.innerHTML = '<h2 class="th">' + (d.owner ? 'Crew (admin)' : 'Crew titles') + '</h2>' + list.map(function (p) {
@@ -624,32 +784,36 @@
       if (!d.owner) return '<div class="trow"><span class="tw">' + who + '</span><span class="tr">' + pick + rej + '</span></div>';
       return '<details class="trow full"><summary><span class="tw">' + who + '</span><span class="tid">' + esc(p.title) + '</span></summary>' +
         (p.photo ? '<img class="phprev" src="' + esc(p.photo) + '" alt="Photo of ' + esc(p.first) + '">' : '') +
-        '<dl class="pdl"><dt>Name</dt><dd>' + esc(p.name || '') + '</dd><dt>Email</dt><dd>' + esc(p.email || '-') + '</dd><dt>Onboarding</dt><dd>' + (p.onboarded ? 'Complete' : 'Not finished') + '</dd><dt>Days</dt><dd>' + esc(p.days || '-') + '</dd><dt>Times</dt><dd>' + esc(p.times || '-') + '</dd><dt>Photo</dt><dd>' + esc(p.photo ? (p.photoStatus || 'On file') : (p.photoStatus || 'None')) + '</dd></dl>' +
+        '<dl class="pdl"><dt>Name</dt><dd>' + esc(p.name || '') + '</dd><dt>Email</dt><dd>' + esc(p.email || '-') + '</dd><dt>Onboarding</dt><dd>' + (p.onboarded ? 'Complete' : 'Not finished') + '</dd><dt>Days</dt><dd>' + esc(p.days || '-') + '</dd><dt>Times</dt><dd>' + esc(p.times || '-') + '</dd><dt>Photo</dt><dd>' + esc(p.photo ? (p.photoStatus || 'On file') : (p.photoStatus || 'None')) + '</dd><dt>License</dt><dd>' + esc(p.license || '-') + '</dd><dt>Registry</dt><dd>' + esc(p.registry || '-') + '</dd></dl>' +
         (p.owner ? '' : '<div class="trow"><span>Title</span><span class="tr">' + pick + '</span></div>') +
         '<label class="fld">Goes by<input data-ag="' + esc(p.id) + '" maxlength="20" value="' + esc(p.goesBy || '') + '"></label><label class="fld">Phone<input type="tel" data-ap="' + esc(p.id) + '" value="' + esc(p.phone || '') + '"></label>' +
         '<button type="button" class="cta2 wide" data-asave="' + esc(p.id) + '">Save ' + esc(p.first) + '</button>' + (p.photo && !p.owner ? '<button type="button" class="linkbtn" data-phrej="' + esc(p.id) + '">Reject photo</button>' : '') + '</details>';
     }).join('') + '<p class="sub" id="tmsg" role="status" aria-live="polite"></p>';
   }
   function tmsg(t) { var m = $('tmsg'); if (m) m.textContent = t; }
-  function teamBack(r) { if (r && r.team && D) { D.team = r.team; cachePut('D', D); team(D); } }
+  function nosave(r) { return r && r.stepup ? 'Confirm it\'s you on the Today screen first, then try again.' : 'Not saved. Try again.'; }
+  function teamBack(r) { if (r && r.team && D) { D.team = r.team; team(D); } }
+  // 12/22 M1: the crew list (emails, phones) is never saved on the phone; only kept in memory while the page is open.
+  function noTeam(d) { var o = {}; for (var k in d) if (Object.prototype.hasOwnProperty.call(d, k) && k !== 'team') o[k] = d[k]; if (d.canTitle) o.teamLocked = true; return o; }
   document.addEventListener('change', function (ev) {
     var sel = ev.target && ev.target.closest && ev.target.closest('select[data-title]'); if (!sel) return;
     var id = sel.getAttribute('data-title'), was = sel.value === 'Crew' ? 'Crew Leader' : 'Crew';
     sel.disabled = true; tmsg('Saving...');
     api({ type: 'crew_title', id: id, title: sel.value }).then(function (r) {
       sel.disabled = false;
-      if (r && r.ok) { var v = sel.value; teamBack(r); tmsg('Saved: ' + id + ' is now ' + v + '.'); } else { sel.value = was; tmsg('Not saved. Try again.'); }
+      if (r && r.ok) { var v = sel.value; teamBack(r); tmsg('Saved: ' + id + ' is now ' + v + '.'); } else { sel.value = was; tmsg(nosave(r)); }
     });
   });
   document.addEventListener('click', function (ev) {
     var t = ev.target && ev.target.closest ? ev.target : null; if (!t) return;
     var rj = t.closest('[data-phrej]'), sv = t.closest('[data-asave]');
     if (rj) { var id = rj.getAttribute('data-phrej'); rj.disabled = true; tmsg('Rejecting...');
-      api({ type: 'crew_photo_reject', id: id }).then(function (r) { rj.disabled = false; if (r && r.ok) { teamBack(r); tmsg(id + ' photo rejected. They\'ll be asked for a new one.'); } else tmsg('Not saved. Try again.'); }); }
+      api({ type: 'crew_photo_reject', id: id }).then(function (r) { rj.disabled = false; if (r && r.ok) { teamBack(r); tmsg(id + ' photo rejected. They\'ll be asked for a new one.'); } else tmsg(nosave(r)); }); }
     if (sv) { var i2 = sv.getAttribute('data-asave'), g = document.querySelector('[data-ag="' + i2 + '"]'), p = document.querySelector('[data-ap="' + i2 + '"]');
       sv.disabled = true; tmsg('Saving...');
-      api({ type: 'crew_profile', id: i2, goesBy: g ? g.value : '', phone: p ? p.value : '' }).then(function (r) { sv.disabled = false; tmsg(r && r.ok ? 'Saved ' + i2 + '.' : r && r.error === 'phone' ? 'Phone needs 10 digits.' : r && r.error === 'goesBy' ? 'Goes by: one first name, letters only.' : 'Not saved. Try again.'); if (r && r.ok) load(); }); }
-    if (t.closest('[data-prof]')) { $('me').click(); setTimeout(function () { var pc = $('photoCard'); if (pc) pc.scrollIntoView(); }, 50); }
+      api({ type: 'crew_profile', id: i2, goesBy: g ? g.value : '', phone: p ? p.value : '' }).then(function (r) { sv.disabled = false; tmsg(r && r.ok ? 'Saved ' + i2 + '.' : r && r.stepup ? nosave(r) : r && r.error === 'phone' ? 'Phone needs 10 digits.' : r && r.error === 'goesBy' ? 'Goes by: one first name, letters only.' : 'Not saved. Try again.'); if (r && r.ok) load(); }); }
+    if (t.closest('[data-prof]')) { var lic = t.closest('[data-prof]').getAttribute('data-prof') === 'lic'; $('me').click(); setTimeout(function () { var pc = $(lic ? 'licCard' : 'photoCard'); if (pc) pc.scrollIntoView(); }, 50); }
+    if (t.closest('#licSave')) saveLic();
     if (t.closest('#phTake') || t.closest('#phTake2')) startCam();
     if (t.closest('#phSnap')) snap();
     if (t.closest('#phSave')) savePhoto();
@@ -695,89 +859,200 @@
       if (r && r.ok) { $('phMsg').textContent = 'Saved. Thanks!'; PHOTO = ''; load(); } else $('phMsg').textContent = 'Not saved. Try again.';
     });
   }
+  /* 12/22 owner: driver's license photo for crew onboarded before it was required (new crew add it inside onboarding).
+   * Camera or photo library; KCJH_ONB.shrink makes a JPEG; kept only in memory until Save; the server stores it only in the LOCKED folder. */
+  var LIC = '';
+  function licCard(d) {
+    if (!d.needLicense) return '';
+    return '<div class="card" id="licCard"><h2 class="th">Your driver\'s license</h2><p class="sub">Required for every crew member. Take a photo of the front, or pick one from your photos. It goes only into your private, locked file.</p>' +
+      (LIC ? '<img class="licprev" src="' + esc(LIC) + '" alt="Your driver\'s license photo">' : '') +
+      '<label class="cta2 wide onb-file">' + (LIC ? 'Use a Different Photo' : 'Add License Photo') + '<input type="file" accept="image/*" id="licFile"></label>' +
+      '<label class="tick"><input type="checkbox" id="licName"><span>The name on my license matches my legal name: ' + esc((d.profile || {}).name || '') + '.</span></label>' +
+      '<button type="button" class="cta wide" id="licSave"' + (LIC ? '' : ' hidden') + '>Save License</button><p class="sub" id="licMsg" role="status" aria-live="polite"></p></div>';
+  }
+  document.addEventListener('change', function (ev) {
+    var f = ev.target; if (!f || f.id !== 'licFile' || !f.files || !f.files[0] || !window.KCJH_ONB) return;
+    $('licMsg').textContent = 'Getting your photo ready...';
+    window.KCJH_ONB.shrink(f.files[0]).then(function (img) { LIC = img; var c = $('licCard'), nm = $('licName').checked; c.outerHTML = licCard(D); $('licName').checked = nm; $('licMsg').textContent = 'Got it. Make sure your name is easy to read, then tap Save License.'; },
+      function (er) { f.value = ''; $('licMsg').textContent = window.KCJH_ONB.shrinkMsg(er); });
+  });
+  function saveLic() {
+    if (!LIC) return; if (!$('licName').checked) { $('licMsg').textContent = 'Check the box if the name on your license matches.'; return; }
+    $('licSave').disabled = true; $('licMsg').textContent = 'Saving...';
+    withFresh(function () { return api({ type: 'crew_license', lic: LIC, nameOk: true }); }).then(function (r) { // 12/22 R4-3: replacing one on file needs Face ID
+      $('licSave').disabled = false;
+      if (r && r.auth === false) return signedOut();
+      if (r && r.ok) { LIC = ''; $('licMsg').textContent = 'Saved. Thanks!'; return load(); }
+      $('licMsg').textContent = r && (r.error === 'fresh' || r.error === 'verify' || r.error === 'cancel') ? 'A license is already on file. Changing it needs ' + FACE + ' on a phone already set up. No ' + FACE + '? Text Matthew.' : r && r.error === 'lic' ? 'That photo didn\'t work. Take a clear photo of the front.' : r && r.error === 'busy' ? 'Too many tries. Wait an hour, or text Matthew.' : 'Not saved. Check your signal and try again.';
+    });
+  }
+  function licHomeCard() { return '<div class="card today"><div class="lbl">Add your driver\'s license</div><p style="margin:8px 0 0;font-size:17px">Needed for every crew member. A photo of the front, in your profile.</p></div>'; }
+  function regCard() { return '<div class="card"><div class="lbl">Almost done</div><p style="margin:8px 0 0">Thanks, you\'re all submitted. We\'ll contact you shortly.</p></div>'; }
   function photoCard() { return '<div class="card today"><div class="lbl">Add your face photo</div><p style="margin:8px 0 0;font-size:17px">Needed before you can claim jobs. Takes a minute in your profile.</p></div>'; }
   function render(d, fromCache) {
     D = d; LEAD = typeof d.lead === 'boolean' ? d.lead : LEADS.indexOf(String(d.kcjhId || '').trim().toUpperCase()) >= 0; // 12/19: server title decides
     var me = d.profile || { name: d.first };
     $('pname').textContent = me.first || d.first || ''; // 12/19 owner: first names only on the crew page
     $('pid').textContent = d.title || 'Crew'; $('pid').hidden = false;
-    team(d); $('mine').innerHTML = profileCards(d);
+    team(d); $('mine').innerHTML = alertsCard(d) + licCard(d) + profileCards(d);
+    if ($('keysCard')) $('keysCard').innerHTML = keysCard(d); // 12/22: Face ID devices replace Change Password
+    if (LEAD && LOCK === null && d.keys != null) LOCK = { keys: d.keys };
     $('ini').innerHTML = avHtml(d.photo, me.first || d.first); $('ini2').innerHTML = avHtml(d.photo, me.first || d.first);
     $('pemail').textContent = me.email || '-'; $('pphone').textContent = me.phone || '-';
     $('pob').textContent = me.onboarded ? 'Complete (' + (d.mode === 'w2' ? 'W-2' : '1099') + ')' : 'Not finished yet';
     var obTop = $('obTop'); // 12/22: Start Onboarding sits at the top of Profile until it's done
-    if (obTop) { obTop.hidden = !!me.onboarded; obTop.innerHTML = me.onboarded ? '' : '<p style="margin:0 0 10px">Sign your crew paperwork to claim jobs. About 10 minutes, right here.</p><button type="button" class="cta wide" data-onbstart="1">Start Onboarding</button>'; }
+    if (obTop) { obTop.hidden = !!me.onboarded; obTop.innerHTML = me.onboarded ? '' : '<p style="margin:0 0 10px">Sign your crew paperwork to claim jobs. About 10 minutes' + (APP ? ', on the website.' : ', right here.') + '</p><button type="button" class="cta wide" data-onbstart="1">Start Onboarding</button>'; }
     $('obBtn').innerHTML = !me.onboarded ? (obTop ? '' : '<button type="button" class="cta wide" data-onbstart="1">Start Onboarding</button>') :
       '<button type="button" class="cta2 wide" data-onbstart="1">Update My Forms</button><span class="sub" style="display:block;margin-top:6px">Address, bank or tax info changed? Redo and re-sign your paperwork here. The new signed copy replaces the old one.</span>'; // 12/19 owner: crew update their own forms // 12/19: in the crew page, not the old Google Form
+    if (PEND && !fromCache) { CLAIM = PEND; PEND = null; V = 'claim'; history.pushState({ v: 'claim', k: c.key }, ''); } // 12/22: opened from a job alert
     show('in'); draw();
-    if (!fromCache) cachePut('D', d);
+    if (!fromCache) { cachePut('D', noTeam(d)); LASTLOAD = Date.now(); if (PUSH && me.onboarded) PUSH.refresh(api); }
   }
   function load() {
     if (!getS()) return signedOut();
     var c = cacheGet();
     if (c && c.D && Date.now() - c.at < 7 * 864e5) { // instant: last saved screen, then fresh data below
-      if (c.T && T === null) T = c.T;
+      if (c.T || c.D.team) { delete c.T; c.D = noTeam(c.D); try { localStorage.setItem(XKEY, JSON.stringify(c)); } catch (e) {} } // 12/22: drop customer jobs and the crew list saved by older versions
       render(c.D, true);
       if (LEAD) refreshToday(); // start the jobs refresh now, alongside crew_data
     }
     api({ type: 'crew_data' }).then(function (d) {
       if (!d || !d.ok) { if (d && d.net) { if (!c) $('loading').textContent = 'No signal. Pull down to try again.'; return; } return signedOut(); }
-      if (d.needPw) { localStorage.removeItem(XKEY); show('setpw'); $('pw1').focus(); return; } // 12/22 (B4): no password yet = set it first, even after a refresh
       var wasLead = LEAD; render(d);
       if (!(c && c.D && wasLead && LEAD)) refreshToday();
     });
   }
   function err(id, m) { $(id).textContent = m || ''; $(id).hidden = !m; }
   var okEmail = function (v) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v); };
+  /* ---------- 12/22 owner decision: NO PASSWORDS. Sign in with Face ID / fingerprint (passkey); backup = emailed one-time link,
+   * then "Use Face ID to sign in next time?". An old password still works only until that person sets up Face ID. ---------- */
+  var FACE = IOS ? 'Face ID' : 'fingerprint', FACEC = IOS ? 'Face ID' : 'Fingerprint';
+  $('kgo').textContent = 'Sign In with ' + FACEC;
+  $('lkey').textContent = 'Use ' + FACE + ' for this email';
+  function signedIn(r) { putS(r.session, true); if (STEP && r.sv) STEP.put(r.sv); show('loading'); load(); }
+  function keyLogin(email, btn, errId) {
+    if (!STEP) return err(errId, 'This browser can\'t use ' + FACE + '. Use Email Me a Sign-In Link below.');
+    err('kerr'); err('lerr'); btn.disabled = true;
+    STEP.login(post, email, APP).then(function (r) {
+      btn.disabled = false;
+      if (r && r.ok && r.session) return signedIn(r);
+      err(errId, r && r.error === 'nokey' ? 'This browser can\'t use ' + FACE + '. Use Email Me a Sign-In Link below.' :
+        r && r.error === 'cancel' ? 'No ' + FACE + ' sign-in for the crew page on this phone yet? Use Email Me a Sign-In Link below, then set it up.' :
+        r && r.error === 'busy' ? 'Too many tries. Wait a few minutes, or use Email Me a Sign-In Link below.' :
+        r && r.net ? 'No signal. Check your connection and try again.' : 'That didn\'t sign you in. Try again, or use Email Me a Sign-In Link below.');
+    });
+  }
+  $('kgo').addEventListener('click', function () { keyLogin('', this, 'kerr'); });
+  $('lkey').addEventListener('click', function () { var email = $('lemail').value.trim(); if (!okEmail(email)) { $('lemail').focus(); return err('lerr', 'Enter your crew email first.'); } keyLogin(email, this, 'lerr'); });
   $('login').addEventListener('submit', function (e) {
-    e.preventDefault(); err('lerr');
-    var email = $('lemail').value.trim(), pw = $('lpw').value;
-    if (!okEmail(email)) return err('lerr', 'Enter your email.');
-    if (!pw) return err('lerr', 'Enter your password.');
-    $('lgo').disabled = true; $('lgo').textContent = 'Signing in…';
-    post({ type: 'crew_pwlogin', email: email, pw: pw }).then(function (r) {
-      $('lgo').disabled = false; $('lgo').textContent = 'Sign In';
-      if (r && r.ok && r.session) { putS(r.session, $('lstay').checked); $('lpw').value = ''; show('loading'); load(); return; }
-      err('lerr', r && r.error === 'locked' ? 'Too many tries. Wait 15 minutes, or tap Forgot password below.' : (r && r.error === 'bad' ? 'That email and password don\'t match. Check the email, or tap Forgot password below.' : 'Couldn\'t reach the server. Check your signal and try again.'));
-    });
-  });
-  $('lforgot').addEventListener('click', function () {
-    err('lerr'); var email = $('lemail').value.trim();
-    if (!okEmail(email)) { $('lemail').focus(); return err('lerr', 'Enter your email first, then tap Forgot password again.'); }
-    $('lforgot').disabled = true; $('lforgot').textContent = 'Sending…';
+    e.preventDefault(); err('lerr'); var email = $('lemail').value.trim();
+    if (!okEmail(email)) { $('lemail').focus(); return err('lerr', 'Enter your crew email.'); }
+    $('lgo').disabled = true; $('lgo').textContent = 'Sending…';
     post({ type: 'crew_login', email: email }).then(function (r) {
-      $('lforgot').disabled = false;
-      if (!r || !r.ok) { $('lforgot').textContent = 'Forgot password or first time?'; return err('lerr', 'Couldn\'t reach the server. Check your signal and try again.'); }
-      $('lforgot').textContent = 'Send the link again'; $('lsent').hidden = false;
-      $('lsent').innerHTML = '<strong>Check the inbox for ' + esc(email) + '.</strong> If that\'s your crew email, a link to set your password is on its way. It works once and expires in 15 minutes.';
+      $('lgo').disabled = false;
+      if (!r || !r.ok) { $('lgo').textContent = 'Email Me a Sign-In Link'; return err('lerr', 'Couldn\'t reach the server. Check your signal and try again.'); }
+      $('lgo').textContent = 'Send It Again'; $('lsent').hidden = false;
+      $('lsent').innerHTML = '<strong>Check the inbox for ' + esc(email) + '.</strong> If that\'s your crew email, a sign-in link is on its way. Open it on this phone. It works once and expires in 15 minutes.';
     });
   });
-  $('pwform').addEventListener('submit', function (e) {
-    e.preventDefault(); err('pwerr');
-    var a = $('pw1').value, b = $('pw2').value;
-    if (a.length < 8) return err('pwerr', 'Use at least 8 characters.');
-    if (a !== b) return err('pwerr', 'The two passwords don\'t match.');
-    $('pwgo').disabled = true; $('pwgo').textContent = 'Saving…';
-    api({ type: 'crew_setpw', pw: a }).then(function (r) {
-      $('pwgo').disabled = false; $('pwgo').textContent = 'Save Password';
+  $('lpwgo').addEventListener('click', function () { // legacy: only crew who set a password before passkeys
+    err('lerr'); var email = $('lemail').value.trim(), pw = $('lpw').value, b = this;
+    if (!okEmail(email)) { $('lemail').focus(); return err('lerr', 'Enter your crew email.'); }
+    if (!pw) return err('lerr', 'Enter your password.');
+    b.disabled = true;
+    post({ type: 'crew_pwlogin', email: email, pw: pw, app: APP }).then(function (r) {
+      b.disabled = false;
+      if (r && r.ok && r.session) { $('lpw').value = ''; putS(r.session, true); return offerKey(true); }
+      err('lerr', r && r.error === 'locked' ? 'Too many tries. Wait 15 minutes, or use Email Me a Sign-In Link.' : r && r.error === 'bad' ? 'That didn\'t work. Passwords stop working once you set up ' + FACE + '. Use Email Me a Sign-In Link.' : 'Couldn\'t reach the server. Check your signal and try again.');
+    });
+  });
+  // After an emailed link or an old password: "Set up Face ID" (one big button). No passkey possible on this phone = plain message.
+  function offerKey(first) {
+    show('setkey'); err('skerr'); $('skgo').disabled = false;
+    (STEP ? STEP.available() : Promise.resolve(false)).then(function (can) {
+      if (!can) { $('skh').textContent = 'You\'re signed in'; $('skp').textContent = 'This phone or browser can\'t use ' + FACE + ' for the crew page. That\'s OK: each time you sign in, tap Email Me a Sign-In Link.'; $('skgo').hidden = true; $('skskip').textContent = 'Continue'; $('skskip').focus(); return; }
+      $('skgo').hidden = false; $('skskip').textContent = 'Not Now';
+      $('skh').textContent = first ? 'Set up ' + FACE : 'Use ' + FACE + ' to sign in next time?';
+      $('skp').textContent = 'Next time you sign in with one tap. Nothing to remember, nothing to type.';
+      $('skgo').textContent = 'Set Up ' + FACEC; $('skgo').focus();
+    });
+  }
+  $('skgo').addEventListener('click', function () {
+    var b = this; b.disabled = true; err('skerr');
+    STEP.addKey(api).then(function (r) {
+      b.disabled = false;
       if (r && r.auth === false) return signedOut();
-      if (!r || !r.ok) return err('pwerr', 'Couldn\'t save it. Try again.');
-      $('pw1').value = $('pw2').value = ''; show('loading'); load();
+      if (r && r.ok) { show('loading'); return load(); }
+      err('skerr', r && r.error === 'cancel' ? 'Cancelled. Tap Set Up ' + FACEC + ' to try again, or Not Now.' : r && r.error === 'fresh' ? (r.need === 'pw' ? 'Crew leads: tap Not Now, confirm it\'s you with your old password on the Today screen, then set up ' + FACE + ' from Profile.' : r.need === 'key' ? 'You already have ' + FACE + ' on another phone. Tap Not Now, confirm with it, then add this phone from Profile.' : 'This sign-in is more than 15 minutes old. Tap Not Now, then set it up from Profile after a new sign-in link.') : 'Setup didn\'t finish. Try again, or tap Not Now.');
     });
   });
-  $('chpw').addEventListener('click', function () { show('setpw'); $('pw1').focus(); });
-  // Sign Out also ends the session on the server (best effort, 12/19), so a copied token stops working.
-  $('signout').addEventListener('click', function () { var s = getS(); if (s) post({ type: 'crew_logout', s: s }); signedOut(); });
+  $('skskip').addEventListener('click', function () { show('loading'); load(); });
+  // Profile: Face ID devices (add this phone / remove one). Adding or removing needs a fresh check: Face ID on a phone already set
+  // up, or a sign-in link from the last 15 minutes.
+  var PLAT = { ios: 'iPhone or iPad', android: 'Android phone', desktop: 'Computer', other: 'Phone' };
+  function md(t) { var d = new Date(t); return t ? (d.getMonth() + 1) + '/' + d.getDate() : '-'; }
+  function keysCard(d) {
+    var ks = d.keyList || [];
+    return '<h2 class="th">' + FACEC + ' sign-in</h2>' + (ks.length ? '<ul class="lines">' + ks.map(function (k) { return '<li><span>' + esc(PLAT[k.p] || 'Phone') + '<small class="sub" style="display:block;margin:0">Added ' + md(k.at) + (k.used ? ', last used ' + md(k.used) : '') + '</small></span><button type="button" class="lnk" data-keyrm="' + esc(k.id) + '">Remove</button></li>'; }).join('') + '</ul>' :
+      '<p class="sub">None yet. You sign in with an emailed link until you set it up.</p>') +
+      (KEYOK ? '<button type="button" class="cta2 wide" data-keyadd="1">Add This Phone</button>' : '<p class="sub">This browser can\'t use ' + FACE + '.</p>') + '<p class="err" id="kmsg" role="status"></p>';
+  }
+  function kmsg(t) { var e = $('kmsg'); if (e) e.textContent = t; }
+  // 12/22 R3-1/R3-2: what the server still needs. need 'oldkey' = Face ID with a phone set up over a day ago (removing a device);
+  // 'pw' = a lead's old password first; 'key' = Face ID on a phone already set up; newkey = the phone used was set up under a day ago.
+  function freshMsg(r, add) {
+    if (r.need === 'pw') return 'Crew leads: confirm it\'s you with your old password on the Today screen first, then tap Add This Phone again.';
+    if (r.newkey || r.need === 'oldkey') return 'For your safety, removing a device needs ' + FACE + ' on a phone set up more than a day ago. Lost every phone? Text Matthew.';
+    if (r.need === 'key') return 'Confirm with ' + FACE + ' on a phone already set up. Lost every phone? Text Matthew.';
+    return add ? 'For your safety: sign out, sign in with an emailed link on this phone, then try again within 15 minutes.' : 'Confirm with ' + FACE + ' first, then try again.';
+  }
+  function withFresh(fn) { // run fn; if the server wants a fresh check, do Face ID (when there is a passkey) and run it once more
+    return fn().then(function (r) {
+      if (!(r && r.error === 'fresh')) return r;
+      if (!r.keys) return r;
+      return STEP.verify(api).then(function (v) { return v && v.ok ? fn().then(function (r2) { if (r2 && r2.error === 'fresh' && v.newkey) r2.newkey = true; return r2; }) : { ok: false, error: 'verify' }; });
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-keyadd],[data-keyrm]'); if (!b || !STEP) return;
+    b.disabled = true; kmsg('');
+    var add = b.hasAttribute('data-keyadd'), id = b.getAttribute('data-keyrm');
+    withFresh(function () { return add ? STEP.addKey(api) : api({ type: 'crew_key_remove', id: id }); }).then(function (r) {
+      b.disabled = false;
+      if (r && r.auth === false) return signedOut();
+      if (r && r.ok) { kmsg(add ? 'Added. Next time sign in with ' + FACE + '.' : 'Removed.'); return load(); }
+      kmsg(r && r.error === 'fresh' ? freshMsg(r, add) : r && (r.error === 'cancel' || r.error === 'verify') ? 'Cancelled.' : 'That didn\'t work. Try again.');
+    });
+  });
+  // Sign Out also ends the session on the server (best effort, 12/19), so a copied token stops working. 12/22: it ends every
+  // sign-in of this person, and first takes this phone off job alerts (L1) while the session still works.
+  $('signout').addEventListener('click', function () {
+    var s = getS(), bye = function () { if (s) post({ type: 'crew_logout', s: s }); signedOut(); };
+    if (!s || !PUSH) return bye();
+    this.disabled = true; var btn = this, done = false, fin = function () { if (done) return; done = true; btn.disabled = false; bye(); };
+    PUSH.off(api).then(fin, fin); setTimeout(fin, 5000);
+  });
   $('me').addEventListener('click', function () { history.pushState({ v: V, k: c.key }, ''); show('prof'); window.scrollTo(0, 0); });
   $('profBack').addEventListener('click', function () { show('in'); draw(); });
 
   loadCalc();
+  if (PUSH) PUSH.init();
+  var jm = /(?:^#|&)job=([A-Za-z0-9-]{1,40})/.exec(location.hash || '');
+  if (jm) { PEND = jm[1]; history.replaceState(null, '', location.pathname + location.search); }
   var m = /(?:^#|&)t=([A-Za-z0-9]{24,64})/.exec(location.hash || '');
   if (m) {
-    history.replaceState(null, '', location.pathname);
-    post({ type: 'crew_session', t: m[1] }).then(function (r) {
-      if (r && r.ok && r.session) { putS(r.session, true); if (r.needPw) { show('setpw'); $('pw1').focus(); } else load(); }
-      else { signedOut(); $('lsent').hidden = false; $('lsent').innerHTML = '<strong>That link expired or was already used.</strong> Enter your email and tap Forgot password for a new one.'; }
+    // 12/22 R3-6: the one-use link is spent only when the person taps Sign In (a POST), never on page load, so a mail scanner that
+    // opens links can't use it up. The token stays in this closure; the address bar and history lose it at once.
+    var tok = m[1]; history.replaceState(null, '', location.pathname);
+    show('tlink'); $('tgo').focus();
+    $('tgo').addEventListener('click', function () {
+      var b = this; if (b.disabled) return; b.disabled = true; b.textContent = 'Signing in…'; err('terr');
+      post({ type: 'crew_session', t: tok, app: APP }).then(function (r) {
+        if (r && r.ok && r.session) { tok = ''; putS(r.session, true); return offerKey(!r.keys); } // 12/22: then "Set up Face ID" / "Use Face ID next time?"
+        if (r && r.net) { b.disabled = false; b.textContent = 'Sign In'; return err('terr', 'No signal. Your link still works: try again in a minute.'); }
+        tok = ''; signedOut(); $('lsent').hidden = false; $('lsent').innerHTML = '<strong>That link expired or was already used.</strong> Enter your email and tap Email Me a Sign-In Link for a new one.';
+      });
     });
+    $('tno').addEventListener('click', function () { tok = ''; show('loading'); load(); });
   } else load();
 })();

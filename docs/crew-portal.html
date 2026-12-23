@@ -2,15 +2,25 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+<!-- 12/22 crew app CSP: scripts only from this site (Firebase SDK is copied into js/vendor). API calls only to OUR Apps Script deployment (exact path; its answer
+     comes back through a redirect to script.googleusercontent.com, which CSP checks by host only) and Firebase's two token hosts. img https: = customer photos from
+     Jobber (leads); their host isn't known offline, so it stays https: until a live check (BUILD.md). When the deployment URL in js/config.js changes, change it here too. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://script.google.com/macros/s/AKfycbyrVvJMt2_WgYAlTHsaNCGtLsZzQJcnHky3smyFKl_tfxBTIIYPbAX_KMb7aAwmsPKJfA/exec https://script.googleusercontent.com https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com; frame-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Crew Page | KC Junk Haulers</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="description" content="Sign in to the KC Junk Haulers crew page.">
 <meta name="theme-color" content="#F6F1E7">
 <link rel="icon" type="image/png" href="favicon.png">
+<link rel="manifest" href="crew-manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/app/crew-180.png?v=2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="KCJH Crew">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="css/base.css?v=1">
-<link rel="stylesheet" href="css/crew-app.css?v=11">
+<link rel="stylesheet" href="css/crew-app.css?v=14">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -19,32 +29,49 @@
 <main id="main" tabindex="-1">
   <p id="loading" class="sub" role="status">Loading…</p>
 
-  <!-- Signed out -->
+  <!-- Signed out (12/22 owner: no passwords. Face ID / fingerprint passkey first, emailed one-time link as the backup) -->
   <section id="out" hidden>
     <h1>Crew sign in</h1>
+    <div class="card">
+      <button class="cta wide" id="kgo" type="button">Sign In with Face ID</button>
+      <p class="err" id="kerr" role="alert" hidden></p>
+    </div>
     <form class="card" id="login" novalidate>
-      <label class="fld">Email<input id="lemail" type="email" autocomplete="username" inputmode="email" autocapitalize="off" required maxlength="120"></label>
-      <label class="fld">Password<input id="lpw" type="password" autocomplete="current-password" required maxlength="100"></label>
-      <label class="tick"><input id="lstay" type="checkbox" checked> Stay signed in today <small>(until midnight)</small></label>
+      <h2 class="th">New phone, or first time?</h2>
+      <label class="fld">Your crew email<input id="lemail" type="email" autocomplete="username webauthn" inputmode="email" autocapitalize="off" required maxlength="120"></label>
       <p class="err" id="lerr" role="alert" hidden></p>
-      <button class="cta wide" id="lgo" type="submit">Sign In</button>
-      <button class="lnk" id="lforgot" type="button">Forgot password or first time?</button>
+      <button class="cta2 wide" id="lgo" type="submit">Email Me a Sign-In Link</button>
+      <button class="lnk" id="lkey" type="button">Use Face ID for this email</button>
       <div class="note pd" id="lsent" role="status" hidden><strong>Check your email.</strong> If you're on the crew, a link is on its way. It works once and expires in 15 minutes.</div>
+      <details class="old" id="lold"><summary class="lnk">Set a password before? Sign in with it</summary>
+        <label class="fld">Password<input id="lpw" type="password" autocomplete="current-password" maxlength="100"></label>
+        <button class="cta2 wide" id="lpwgo" type="button">Sign In with Password</button>
+        <p class="sub">Works until you set up Face ID. After that, Face ID is your sign-in.</p>
+      </details>
     </form>
     <p class="sub center">Not on the crew yet? <a href="crew.html">Join the crew</a></p>
   </section>
 
-  <!-- Set password -->
-  <section id="setpw" hidden>
-    <h1>Set your password</h1>
-    <form class="card" id="pwform" novalidate>
-      <input type="email" id="pwuser" autocomplete="username" hidden>
-      <label class="fld">New password<input id="pw1" type="password" autocomplete="new-password" minlength="8" maxlength="100" required></label>
-      <label class="fld">Type it again<input id="pw2" type="password" autocomplete="new-password" minlength="8" maxlength="100" required></label>
-      <p class="sub">At least 8 characters. Your phone can save it.</p>
-      <p class="err" id="pwerr" role="alert" hidden></p>
-      <button class="cta wide" id="pwgo" type="submit">Save Password</button>
-    </form>
+  <!-- Emailed sign-in link (12/22 R3-6): spent only on this tap, never on page load, so mail scanners can't use it up -->
+  <section id="tlink" hidden>
+    <h1>Crew sign in</h1>
+    <div class="card">
+      <p>Tap Sign In to finish signing in on this phone.</p>
+      <p class="err" id="terr" role="alert" hidden></p>
+      <button class="cta wide" id="tgo" type="button">Sign In</button>
+      <button class="cta2 wide" id="tno" type="button">Cancel</button>
+    </div>
+  </section>
+
+  <!-- Set up Face ID (after an emailed link or an old password) -->
+  <section id="setkey" hidden>
+    <h1 id="skh">Set up Face ID</h1>
+    <div class="card">
+      <p id="skp">Next time you sign in with one tap. Nothing to remember, nothing to type.</p>
+      <p class="err" id="skerr" role="alert" hidden></p>
+      <button class="cta wide" id="skgo" type="button">Set Up Face ID</button>
+      <button class="cta2 wide" id="skskip" type="button">Not Now</button>
+    </div>
   </section>
 
   <!-- Signed in: one view at a time, picked by the tab bar -->
@@ -59,7 +86,7 @@
     <div class="card"><dl class="pdl"><dt>Email</dt><dd id="pemail"></dd><dt>Phone</dt><dd id="pphone"></dd><dt>Onboarding</dt><dd id="pob"></dd></dl></div>
     <div id="mine"></div>
     <p id="obBtn"></p>
-    <button class="cta2 wide" id="chpw" type="button">Change Password</button>
+    <div class="card" id="keysCard"></div>
     <button class="cta2 wide" id="signout" type="button">Sign Out</button>
   </section>
   <!-- Onboarding paperwork (12/19, replaces the Google Form) -->
@@ -80,7 +107,10 @@
 
 <script src="js/config.js?v=10"></script>
 <script src="js/prices.js?v=4"></script>
-<script src="js/crew-onboard.js?v=3"></script>
-<script src="js/crew-app.js?v=22"></script>
+<script src="js/crew-onboard.js?v=7"></script>
+<script src="js/crew-push-config.js?v=1"></script>
+<script src="js/crew-push.js?v=1"></script>
+<script src="js/crew-stepup.js?v=3"></script>
+<script src="js/crew-app.js?v=27"></script>
 </body>
 </html>
