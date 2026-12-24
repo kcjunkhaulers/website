@@ -82,11 +82,11 @@
         <img id="box-img" src="img/home-hero-junk-removal-kansas-city-800.webp" width="800" height="533" loading="lazy" decoding="async" alt="Illustration of a crew with a loaded trailer">
         <span class="badge" id="beyond-badge" hidden>We were born ready for this one.</span>
       </div>
-      <span class="kc-big-label" id="big-label" aria-live="polite">More than a full trailer</span>
+      <span class="kc-big-label" id="big-label">More than a full trailer</span>
       <p class="kc-big-note" id="big-note">Moving out, downsizing or clearing a whole house? This is your spot.</p>
       <div class="stepper">
-        <button type="button" class="step-btn" id="big-dec" aria-label="Smaller">−</button>
-        <button type="button" class="step-btn plus" id="big-inc" aria-label="Bigger">+</button>
+        <button type="button" class="step-btn" id="big-dec" aria-label="Bigger job: make it smaller">−</button>
+        <button type="button" class="step-btn plus" id="big-inc" aria-label="Bigger job: make it bigger">+</button>
       </div>
     </div>
   </section>
@@ -109,7 +109,8 @@
     <div class="kc-two">
       <div class="est">
         <h2>Your estimate</h2>
-        <div class="lines" id="lines" aria-live="polite"></div>
+        <div class="lines" id="lines"></div>
+        <span class="sr-only" id="est-live" role="status" aria-live="polite"></span>
         <div class="total-row">
           <span>Estimated total</span>
           <span class="kc-total" id="total">$0</span>
@@ -169,7 +170,7 @@
             <button type="button" class="btn photo-btn" aria-controls="photo-input">+ Add photos</button>
             <input type="file" id="photo-input" accept="image/*" multiple hidden>
             <div class="photo-thumbs" id="photo-thumbs"></div>
-            <p class="photo-count" id="photo-count" hidden></p>
+            <p class="photo-count" id="photo-count" role="status" hidden></p>
           </div>
           <label class="field">Anything else we should know? (optional)
             <textarea name="notes" rows="3" maxlength="1000" placeholder="Gate code, basement, items in the backyard..."></textarea>
@@ -229,7 +230,7 @@
 <script src="js/visit.js?v=3"></script>
 <script src="js/zip-tiers.js?v=1"></script>
 <script src="js/prices.js?v=4"></script>
-<script src="js/quote.js?v=22"></script>
+<script src="js/quote.js?v=23"></script>
 <script src="js/fx.js?v=3" defer></script>
 </body>
 </html>

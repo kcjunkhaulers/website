@@ -205,7 +205,7 @@
     txt.appendChild(el('span', null, a.note));
     var st = el('div', 'stepper');
     var dec = el('button', 'step-btn', '−'); dec.type = 'button'; dec.setAttribute('aria-label', 'Remove one: ' + a.name);
-    var qty = el('span', 'qty', '0'); qty.setAttribute('aria-live', 'polite');
+    var qty = el('span', 'qty', '0');
     var inc = el('button', 'step-btn plus', '+'); inc.type = 'button'; inc.setAttribute('aria-label', 'Add one: ' + a.name);
     dec.addEventListener('click', function () { setQty(a.id, -1); });
     inc.addEventListener('click', function () { setQty(a.id, 1); });
@@ -318,6 +318,20 @@
     };
   }
 
+  // Screen readers: one short sentence after the taps settle (items + new total), instead of every line re-read (12/24).
+  var sayTimer = null, lastSaid = null;
+  function announceTotal(c) {
+    var live = $('est-live');
+    if (!live) return;
+    var parts = c.lines.map(function (l) { return l.label + ', ' + l.amt; });
+    var say = parts.join('. ') + (parts.length ? '. ' : '') + 'Estimated total ' + c.totalText + '.';
+    if (lastSaid === null) { lastSaid = say; return; } // nothing on page load
+    if (say === lastSaid) return;
+    lastSaid = say;
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(function () { live.textContent = say; }, 600);
+  }
+
   function render() {
     var c = current = compute();
     var big = c.big, chosen = c.chosen, beyond = c.beyond, capped = c.capped, trailers = c.trailers;
@@ -342,7 +356,8 @@
     $('big').classList.toggle('on', !!big);
     // Same photo (10) for both bigger-job states, so it keeps the mock's alt for that photo.
     $('beyond-badge').hidden = !beyond;
-    $('big-label').textContent = beyond ? 'Okay, we need to see this in person' : big ? c.rTxt.replace(/^A /, '') + ' · ' + c.bigMoney : 'More than a full trailer';
+    var bigLabel = beyond ? 'Okay, we need to see this in person' : big ? c.rTxt.replace(/^A /, '') + ' · ' + c.bigMoney : 'More than a full trailer';
+    if ($('big-label').textContent !== bigLabel) $('big-label').textContent = bigLabel;
     $('big-note').textContent = !big ? 'Moving out, downsizing or clearing a whole house? This is your spot.'
       : beyond ? "At this point a calculator can't do it justice. We'll pop over for free, and no, you don't have to clean up first."
       : capped ? "Is there a basement? There's always a basement. We'll come count the boxes, no charge."
@@ -353,7 +368,7 @@
     // Step 2 extras
     EXTRAS.forEach(function (a, i) {
       var n = state.qty[a.id] || 0;
-      extraEls[i].qty.textContent = String(n);
+      if (extraEls[i].qty.textContent !== String(n)) extraEls[i].qty.textContent = String(n);
       extraEls[i].card.classList.toggle('on', n > 0);
     });
 
@@ -372,6 +387,7 @@
     var tot = $('total');
     tot.textContent = c.totalText;
     tot.classList.toggle('beyond', beyond);
+    announceTotal(c);
     $('est-note').textContent = beyond ? "We've gotta see it to price it. Free on-site estimate, and the snacks are optional (but appreciated)." : 'Final price is confirmed on site before we start.';
 
     // Bigger than a 3-bedroom house: switch the send form to the on-site estimate.
