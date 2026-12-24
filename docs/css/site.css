@@ -202,7 +202,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 /* ---------- Home hero v2: full-bleed photo, form above the fold (12/7) ---------- */
 .site-header.on-hero{position:absolute;top:0;left:0;right:0;z-index:5;max-width:1180px;margin:0 auto;padding:14px 20px;justify-content:space-between}
 .site-header.on-hero img{height:56px}
-.hero-chip{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#F6F1E7;border:1px solid rgba(246,241,231,.45);border-radius:999px;padding:7px 11px;background:rgba(20,35,26,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);white-space:nowrap}
+.hero-chip{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#F6F1E7;border:1px solid rgba(246,241,231,.45);border-radius:999px;padding:7px 11px;background:rgba(20,35,26,.82);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);white-space:nowrap}
 .home-hero{position:relative;max-width:none;margin:0;padding:92px 18px 22px;min-height:100svh;display:flex;align-items:flex-end;justify-content:center;gap:0;color:#F6F1E7;overflow:hidden;isolation:isolate}
 .home-hero .hero-media{position:absolute;inset:0;z-index:-2;flex:none}
 .home-hero .hero-media picture{display:block;width:100%;height:100%}
@@ -442,11 +442,11 @@ img{height:auto}
 }
 /* Header: quiet phone + Join the crew links under the chip (owner 12/18) */
 .header-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
-.header-links{display:flex;gap:14px;align-items:center}
-.site-header .header-links a{display:inline-block;font-size:13px;font-weight:600;color:#F6F1E7;text-decoration:none;padding:2px 0;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 8px rgba(0,0,0,.6)}
+.header-links{display:flex;gap:8px;align-items:center}
+.site-header .header-links a{display:inline-block;font-size:13px;font-weight:600;color:#F6F1E7;text-decoration:none;padding:5px 9px;line-height:18px;border-radius:999px;background:rgba(20,35,26,.82);white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 8px rgba(0,0,0,.6)}
 .site-header .header-links a:hover{color:#F6F1E7;text-decoration:underline}
 .site-header .header-links a:focus-visible{outline:2px solid #F6F1E7;outline-offset:2px;border-radius:3px}
-@media (max-width:520px){.header-links{gap:10px}.site-header .header-links a{font-size:12px}}
+@media (max-width:520px){.header-links{gap:6px}.site-header .header-links a{font-size:12px}}
 /* 12/19 lead form on SEO pages (light background) */
 .lead-box{margin:18px 0 26px;padding:20px 18px;border-radius:16px;background:#1F3324;color:#F6F1E7;box-shadow:0 10px 28px rgba(31,51,36,.18);max-width:560px}
 .lead-box .lead-h{margin:0 0 4px;color:#F6F1E7;font-size:24px}
@@ -458,3 +458,5 @@ img{height:auto}
 .lead-box .thanks{display:flex;flex-direction:column;gap:4px;color:#1F3324}
 .lead-box .thanks[hidden]{display:none}
 .lead-box .form-error{color:#A04714;font-weight:600;margin:0}
+/* 12/24 a11y: small orange line was unreadable over the phone photo */
+@media (max-width:760px){.home-hero .hero-eyebrow{display:block;width:fit-content;max-width:100%;justify-self:start;align-self:flex-start;color:#FFE1C7;background:rgba(20,35,26,.82);padding:3px 9px;border-radius:999px;text-shadow:none}}
